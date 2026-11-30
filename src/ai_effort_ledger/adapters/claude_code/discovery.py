@@ -57,9 +57,12 @@ def default_folders(
 
 
 def sessions(tool: str, folder: Path) -> list[SessionFiles]:
-    """The sessions that a folder of native logs holds, in the order of their identifiers: a
-    `<session>.jsonl` file is the file of the main agent of a session, and
-    `<session>/subagents/agent-<agent>.jsonl` the file of one subagent.
+    """The sessions that a folder of native logs holds, in the order of their identifiers:
+    the sessions lie in the launch folders below the folder, one for each working folder of
+    a session, and inside a launch folder a `<session>.jsonl` file is the file of the main
+    agent of a session, and `<session>/subagents/agent-<agent>.jsonl` the file of one
+    subagent. A file that lies directly in the folder of native logs is in no launch folder,
+    so it is no session.
 
     For Claude Desktop the given folder is the recorded folder, and every `.claude/projects`
     folder below it is searched. A folder that is not there holds no session.
@@ -76,31 +79,39 @@ def sessions(tool: str, folder: Path) -> list[SessionFiles]:
 
 
 def _sessions_in(tool: str, folder: Path) -> list[SessionFiles]:
-    """The sessions of one folder of native logs, in the order of their identifiers. The
-    agent tool can delete a folder while the walk holds it: the folder of native logs
-    that is gone after the walk's own check holds no session, a session whose subagent
-    folder is gone holds its main file and no subagent, the walk raises nothing, and
-    what the rest of the folder holds is still found."""
+    """The sessions of the launch folders below one folder of native logs, in the order of
+    their identifiers. The agent tool can delete a folder while the walk holds it: the
+    folder of native logs that is gone after the walk's own check holds no session, a
+    launch folder that is gone holds none, a session whose subagent folder is gone holds
+    its main file and no subagent, the walk raises nothing, and what the rest of the
+    folder holds is still found."""
     try:
         if not folder.is_dir():
             return []
-        mains = {path.stem: path for path in folder.glob("*.jsonl")}
-        entries = sorted(folder.iterdir())
+        launches = [entry for entry in sorted(folder.iterdir()) if entry.is_dir()]
     except OSError:
         return []
-    agents: dict[str, dict[str, Path]] = {}
-    for entry in entries:
-        if entry.is_dir():
-            try:
-                files = _subagents(entry)
-            except OSError:
-                continue
-            if files:
-                agents[entry.name] = files
-    return [
-        SessionFiles(tool, name, folder, mains.get(name), agents.get(name, {}))
-        for name in sorted(set(mains) | set(agents))
-    ]
+    found: list[tuple[str, Path, Path | None, dict[str, Path]]] = []
+    for launch in launches:
+        try:
+            mains = {path.stem: path for path in launch.glob("*.jsonl")}
+            entries = sorted(launch.iterdir())
+        except OSError:
+            continue
+        agents: dict[str, dict[str, Path]] = {}
+        for entry in entries:
+            if entry.is_dir():
+                try:
+                    files = _subagents(entry)
+                except OSError:
+                    continue
+                if files:
+                    agents[entry.name] = files
+        found.extend((name, launch, mains.get(name), agents.get(name, {}))
+                     for name in set(mains) | set(agents))
+    return [SessionFiles(tool, name, folder, main, subagents)
+            for name, _, main, subagents
+            in sorted(found, key=lambda held: (held[0], str(held[1])))]
 
 
 def _subagents(session_folder: Path) -> dict[str, Path]:
