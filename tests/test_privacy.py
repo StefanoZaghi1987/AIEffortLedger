@@ -282,7 +282,8 @@ class TestPrivacy(unittest.TestCase):
                 record = json.loads(line)
                 extra = sorted(set(record) - set(events.FIELDS))
                 self.assertEqual(extra, [], f"{name}, line {number}: fields outside FIELDS")
-                self.assertEqual(record.get("schema_version"), 1, f"{name}, line {number}")
+                self.assertEqual(record.get("schema_version"), events.SCHEMA_VERSION,
+                                 f"{name}, line {number}")
                 decoded = events.decode_line(line)
                 self.assertEqual(decoded.state, "event",
                                  f"{name}, line {number}: {decoded.state}")

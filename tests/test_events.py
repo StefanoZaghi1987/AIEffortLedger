@@ -318,7 +318,7 @@ class TestEvents(unittest.TestCase):
         event = events.ledger_event(
             "timesheet_confirmation", "human", "0d5b3f52-9d8a-4c1e-b6e7-2a4f8e1d3c90", moment,
             {"day": "2026-11-19", "entries": [{"project": "p-1", "duration": 3600}]})
-        self.assertEqual(event["schema_version"], 1)
+        self.assertEqual(event["schema_version"], 2)
         self.assertEqual(event["source"], "ledger")
         self.assertEqual(event["actor"], "human")
         self.assertEqual(event["kind"], "timesheet_confirmation")

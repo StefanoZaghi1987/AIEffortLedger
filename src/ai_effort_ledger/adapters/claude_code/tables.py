@@ -59,6 +59,7 @@ TOOL_CATEGORIES: dict[str, str] = {
     "TaskStop": "other",
     "Monitor": "other",
     "ListMcpResourcesTool": "other",
+    "advisor": "other",
 }
 """The category of each native tool name of the table; a name outside it is `other`
 (claude-code-adapter.md › Tool categories)."""

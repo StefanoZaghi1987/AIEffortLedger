@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import support
-from ai_effort_ledger import days, declared, reports
+from ai_effort_ledger import days, declared, events, reports
 from ai_effort_ledger.cli import ACTIONS, Context
 from ai_effort_ledger.cli import _ask as ask_at_terminal
 from ai_effort_ledger.configuration import read_person_configuration
@@ -701,14 +701,14 @@ class ReportOutputTests(support.FixtureStores):
              "timestamp": "2026-11-24T12:00:00.000Z", "actor": "human",
              "end": "2026-11-20T09:10:00.000Z", "ingested_at": "2026-11-24T12:00:00.000Z",
              "machine": support.FIXTURE_MACHINE, "note": support.FIXTURE_NOTES["overlapping"],
-             "project": "beta", "schema_version": 1, "source": "ledger",
+             "project": "beta", "schema_version": events.SCHEMA_VERSION, "source": "ledger",
              "start": "2026-11-20T08:50:00.000Z", "manual_mode": "overlapping",
              "writer_version": "0.1.0"},
             {"event_uid": support.build_uid(2), "kind": "manual_entry",
              "timestamp": "2026-11-24T12:00:00.000Z", "actor": "human",
              "end": "2026-11-20T09:50:00.000Z", "ingested_at": "2026-11-24T12:00:00.000Z",
              "machine": support.FIXTURE_MACHINE, "note": support.FIXTURE_NOTES["additional"],
-             "project": "beta", "schema_version": 1, "source": "ledger",
+             "project": "beta", "schema_version": events.SCHEMA_VERSION, "source": "ledger",
              "start": "2026-11-20T09:30:00.000Z", "manual_mode": "additional",
              "writer_version": "0.1.0"}])
         code, shown, error = support.run_main(context, "entries", moment)

@@ -184,7 +184,7 @@ def _ingest(
                 for session in adapter.sessions(tool, Path(folder)):
                     found.append(session)
                     folder_of[(session.tool, session.session_id)] = folder
-        selected = sessions_to_read(state, found, purged_sessions)
+        selected = sessions_to_read(state, found, purged_sessions, writer)
         result = adapter.read_sessions(
             selected,
             ReadContext(machine.machine, now, person.settle_time,
@@ -236,6 +236,7 @@ def _ingest(
             stamp = file_stamp(path)
             if stamp is not None:
                 state.files[str(path)] = stamp
+                state.file_versions[str(path)] = writer
     state.held_back = _held_back_by_tool(held)
     state.save(sources_path(machine_folder, store_folder, system))
     remove_blocked_copies(store_folder, machine.machine, purges)             # step 10

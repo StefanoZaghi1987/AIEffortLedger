@@ -4,8 +4,8 @@ the keys, the key order, the merge of two copies of one key, and the events that
 The constants and the encoding follow `event-schema.md` › Kinds, › Fields, › Encoding. A line
 decodes to an event of this schema version, is left out when it is of a newer schema version and
 holds a kind or a value that this schema does not know, or is broken when it is not a valid event
-of any schema version (ADR 0023). The keys of the open sets — token categories, request types, and
-price factors — pass through as they are.
+of any schema version (ADR 0023). The keys of the open sets — token categories, token parts,
+request types, and price factors — pass through as they are.
 """
 
 import importlib.metadata
@@ -18,8 +18,8 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
 
-SCHEMA_VERSION = 1
-"""The schema version that this ledger writes."""
+SCHEMA_VERSION = 2
+"""The schema version that this ledger writes: version 2 adds `token_parts`."""
 
 Event = dict[str, Any]
 """An event in memory: a JSON-shaped object of the field names and their values."""
@@ -37,9 +37,9 @@ FIELDS: frozenset[str] = frozenset({
     "parent_session_id", "agent_id", "parent_agent_id", "subagent_mode", "call_id", "tool_name",
     "tool_category", "lines_added", "lines_removed", "file_ext", "size_basis", "decision_type",
     "input_origin", "forked_from", "machine", "tool", "provider_hint", "model", "tokens",
-    "requests", "price_factors", "cwd", "repo_hint", "repo_basis", "branch", "start", "end",
-    "day", "duration", "cost", "currency", "manual_mode", "project", "work_item", "note",
-    "entries", "replaces", "annotates", "retracts", "purged_keys", "purge_reason",
+    "token_parts", "requests", "price_factors", "cwd", "repo_hint", "repo_basis", "branch",
+    "start", "end", "day", "duration", "cost", "currency", "manual_mode", "project", "work_item",
+    "note", "entries", "replaces", "annotates", "retracts", "purged_keys", "purge_reason",
     "purged_sessions", "corrected_version", "labels",
 })
 """Every field of the schema."""
@@ -109,6 +109,14 @@ def _tokens_of(value: Any) -> bool:
     return isinstance(value, dict) and all(_whole_number(one) for one in value.values())
 
 
+def _token_parts_of(value: Any) -> bool:
+    """Whether the value is an object of token category and an object of part name and
+    whole number above zero (`event-schema.md` › Encoding)."""
+    return isinstance(value, dict) and all(
+        isinstance(parts, dict) and all(_whole_number(one) and one > 0 for one in parts.values())
+        for parts in value.values())
+
+
 def _requests_of(value: Any) -> bool:
     """Whether the value is an object of request type and whole number above zero."""
     return isinstance(value, dict) and all(
@@ -167,6 +175,7 @@ ENCODINGS: dict[str, Callable[[Any], bool]] = {
     "day": lambda value: isinstance(value, str) and DAY_TEXT.fullmatch(value) is not None,
     "duration": _whole_number,
     "tokens": _tokens_of,
+    "token_parts": _token_parts_of,
     "requests": _requests_of,
     "price_factors": _texts_of,
     "cost": lambda value: (isinstance(value, str)

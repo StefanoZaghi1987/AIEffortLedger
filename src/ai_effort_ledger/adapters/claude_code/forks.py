@@ -7,6 +7,7 @@ of the fork (claude-code-adapter.md › Forks; event-schema.md › Keys and inva
 from collections.abc import Callable
 
 from ...events import Event
+from .mapping import advised_response
 
 IdOwner = Callable[[str, str], tuple[str, str] | None]
 """The lookup that names the session that holds a native identifier already in the store: it
@@ -157,11 +158,15 @@ def _stored_owner(
 ) -> tuple[str, str] | None:
     """The session of the store that holds the native identifier of one event, when it is
     another session than the one read; an event without a native identifier is in the index
-    of no other session."""
+    of no other session. An output of the advisor comes from the record of its response, so
+    the session that holds the response holds the copy of that record too."""
     native = event.get("native_id")
     if not (isinstance(native, str) and native):
         return None
     owner = owner_of(key[1], native)
+    response = advised_response(native)
+    if owner is None and response is not None:
+        owner = owner_of(key[1], response)
     return owner if owner is not None and owner != key else None
 
 

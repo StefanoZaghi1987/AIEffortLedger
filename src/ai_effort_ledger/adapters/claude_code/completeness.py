@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from ...events import Event
-from .mapping import SessionRecord, _parts, _response_key, event_identifiers
+from .mapping import SessionRecord, _parts, _response_key, advised_response, event_identifiers
 
 PROVIDER_BLOCKS = ("server_tool_use", "mcp_tool_use")
 """The kinds of content block whose use of a tool the provider runs inside the response."""
@@ -74,11 +74,16 @@ def _is_complete(event: Event, facts: _Facts) -> bool:
 def _response_is_complete(event: Event, facts: _Facts) -> bool:
     """Whether a later record of the file of the response exists that is not a line of the same
     response: the response ends at its last line, which its native identifier names, or the
-    record of the event names when the source gives none."""
+    record of the event names when the source gives none. An output of the advisor is
+    complete with the response whose identifier its own extends."""
     native = event.get("native_id")
     if native is not None:
+        native = advised_response(native) or native
         return _has_later(facts.responses.get(("id", native)), facts)
-    return _has_later(facts.derived.get(event.get("event_uid")), facts)
+    uid = event.get("event_uid")
+    if isinstance(uid, str):
+        uid = advised_response(uid) or uid
+    return _has_later(facts.derived.get(uid), facts)
 
 
 def _call_is_complete(event: Event, facts: _Facts) -> bool:

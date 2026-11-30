@@ -1,7 +1,8 @@
 """The mapping of the records of a session to events: the rows of the table of records, the
-token counts, the request counts, and the price factors of a response, the category of each
-tool name, the size counters of a call of a tool of the edit category, and the event
-identifier of a record without a native identifier
+token counts, the token parts, the request counts, and the price factors of a response, the
+outputs of the advisor that a response called, the category of each tool name, the size
+counters of a call of a tool of the edit category, and the event identifier of a record
+without a native identifier
 (claude-code-adapter.md › Records and events, › Tokens, › Requests and price factors,
 › Tool categories, › Size counters; event-schema.md › Keys and invariants)."""
 
@@ -44,6 +45,22 @@ TOKEN_KEYS: tuple[tuple[str, str], ...] = (
     ("cache_read", "cache_read_input_tokens"),
 )
 """The token category that each key of the usage of a response gives."""
+
+PART_KEYS: tuple[tuple[str, str, str, str], ...] = (
+    ("output", "thinking", "output_tokens_details", "thinking_tokens"),
+)
+"""The token category, the part name, and the usage keys of the object and of the count of
+each token part of a response (claude-code-adapter.md › Tokens)."""
+
+ADVISOR_ITEM = "advisor_message"
+"""The type of an item of `usage.iterations` that holds the usage of the advisor."""
+
+EXECUTOR_ITEM = "message"
+"""The type of an item of `usage.iterations` whose counts the top-level keys already sum."""
+
+ADVISOR_MARK = ":advisor:"
+"""The text between the identifier of a response and the position of one of its advisor
+outputs (claude-code-adapter.md › Records and events)."""
 
 REQUEST_KEYS: tuple[tuple[str, str], ...] = (
     ("web_search", "web_search_requests"),
@@ -98,7 +115,9 @@ def map_session(
 
     The records come in the order of the files of the session and of the lines in each file; a
     response that the source writes on several lines becomes one `agent_output` with the largest
-    token counts and request counts and the price factors of the last line that gives each.
+    token counts, token parts, and request counts and the price factors of the last line that
+    gives each, and one `agent_output` more for each advisor item of its usage, with the
+    timestamp and the invocation of the response.
 
     A record of the agent whose `message` is not an object gives no event and one `invalid_record`
     warning, which names the order of the file of the session instead of the file, because the
@@ -124,6 +143,7 @@ def map_session(
     calls: dict[Any, _Call] = {}
     events: list[Event] = []
     responses: dict[tuple, Event] = {}
+    advisors: list[tuple[Event, Event]] = []
     fallbacks: dict[tuple, int] = {}
     for row in sorted(records, key=lambda item: (item.file_order, item.line)):
         record = row.record
@@ -139,7 +159,7 @@ def map_session(
         if kind == "assistant":
             _map_response(
                 row, tool, machine, invocation, identifiers, responses, events,
-                seen_tools, calls, warnings, fallbacks)
+                seen_tools, calls, warnings, fallbacks, advisors)
         elif kind == "user":
             _map_person(row, tool, machine, invocation, identifiers, calls, seen_origins,
                         seen_sources, events, warnings)
@@ -148,8 +168,11 @@ def map_session(
     for key, count in fallbacks.items():
         tokens = responses[key]["tokens"]
         _keep_largest(tokens, "cache_write_5m", count - tokens.get("cache_write_1h", 0))
+    for advisor, response in advisors:
+        advisor["timestamp"] = response["timestamp"]
+        advisor["invocation"] = response["invocation"]
     for event in events:
-        for field in ("tokens", "requests", "price_factors"):
+        for field in ("tokens", "token_parts", "requests", "price_factors"):
             if event.get(field) == {}:
                 del event[field]
     return events, warnings
@@ -264,10 +287,12 @@ def _map_response(
     calls: dict[Any, _Call],
     warnings: list[dict],
     fallbacks: dict[tuple, int],
+    advisors: list[tuple[Event, Event]],
 ) -> None:
-    """Map one record of the agent: its response, and one event for each use of a tool that its
-    content holds, whose call the mapping remembers for the rows of its result. A `message`
-    that is not an object gives no event and one `invalid_record` warning."""
+    """Map one record of the agent: its response, the outputs of the advisor that its usage
+    holds, and one event for each use of a tool that its content holds, whose call the mapping
+    remembers for the rows of its result. A `message` that is not an object gives no event and
+    one `invalid_record` warning."""
     message = _message_of(row.record)
     if message is None:
         warnings.append({"code": "invalid_record",
@@ -290,8 +315,11 @@ def _map_response(
     usage = message.get("usage")
     if isinstance(usage, dict):
         _keep_fallback(fallbacks, key, _merge_tokens(output, usage))
+        _merge_token_parts(output, usage)
         _merge_requests(output, usage)
         _merge_price_factors(output, usage)
+        _merge_advisors(row, output, usage, key, responses, events, advisors, warnings,
+                        fallbacks)
     for part in _parts(message):
         part_type = part.get("type")
         if part_type == "tool_use":
@@ -556,6 +584,99 @@ def _merge_tokens(event: Event, usage: dict[str, Any]) -> int | None:
     return None
 
 
+def _merge_token_parts(event: Event, usage: dict[str, Any]) -> None:
+    """Take the largest count of each token part among the lines read so far; a count of zero
+    is not written, and a part is never a token category of its own (claude-code-adapter.md ›
+    Tokens)."""
+    for category, part, holder, key in PART_KEYS:
+        details = usage.get(holder)
+        value = details.get(key) if isinstance(details, dict) else None
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            parts = event.setdefault("token_parts", {}).setdefault(category, {})
+            if part not in parts or value > parts[part]:
+                parts[part] = value
+
+
+def _merge_advisors(
+    row: SessionRecord,
+    output: Event,
+    usage: dict[str, Any],
+    key: tuple,
+    responses: dict[tuple, Event],
+    events: list[Event],
+    advisors: list[tuple[Event, Event]],
+    warnings: list[dict],
+    fallbacks: dict[tuple, int],
+) -> None:
+    """Take the usage of each `advisor_message` item of `usage.iterations` into the output of
+    the advisor at the position of the item among the advisor items of the response: the
+    first line that holds the position writes the output, with the model of the item and the
+    fields of the response, and each line keeps the largest value of each token category
+    (claude-code-adapter.md › Tokens). An advisor item without a model gives no output and
+    keeps its position; such an item, an item of another type than the executor and the
+    advisor, and a list of items that is not a list give one warning of an unknown structure
+    for the line."""
+    items = usage.get("iterations")
+    if items is None:
+        return
+    unknown = not isinstance(items, list)
+    position = 0
+    for item in items if isinstance(items, list) else []:
+        kind = item.get("type") if isinstance(item, dict) else None
+        if kind == EXECUTOR_ITEM:
+            continue
+        if kind != ADVISOR_ITEM:
+            unknown = True
+            continue
+        model = _model_of(item)
+        advisor_key = (*key, "advisor", position)
+        position += 1
+        if model is None:
+            unknown = True
+            continue
+        advisor = responses.get(advisor_key)
+        if advisor is None:
+            advisor = _advisor_output(output, model, position - 1)
+            responses[advisor_key] = advisor
+            events.append(advisor)
+            advisors.append((advisor, output))
+        _keep_fallback(fallbacks, advisor_key, _merge_tokens(advisor, item))
+    if unknown:
+        warnings.append(_unknown_structure(row.record))
+
+
+def _advisor_output(response: Event, model: str, position: int) -> Event:
+    """The output of the advisor at a position of a response: the fields of the response but
+    its usage, the model of the item, and the event identifier of the response, then
+    `:advisor:` and the position, which is its native identifier when the response has one
+    (claude-code-adapter.md › Records and events)."""
+    usage_fields = ("model", "tokens", "token_parts", "requests", "price_factors",
+                    "native_id", "event_uid")
+    advisor = {name: value for name, value in response.items() if name not in usage_fields}
+    advisor["model"] = model
+    identifier = f"{response['event_uid']}{ADVISOR_MARK}{position}"
+    if "native_id" in response:
+        advisor["native_id"] = identifier
+    advisor["event_uid"] = identifier
+    return advisor
+
+
+def advised_response(identifier: str) -> str | None:
+    """The identifier of the response whose advisor output the identifier names, or None for
+    the identifier of any other event: an advisor output is complete with its response, and a
+    copy of the record of the response is a copy of its advisor outputs too."""
+    head, mark, position = identifier.rpartition(ADVISOR_MARK)
+    return head if mark and position.isdigit() else None
+
+
+def _unknown_structure(record: dict[str, Any]) -> dict:
+    """The warning for a structure of a known record type that the adapter does not know: the
+    record type and the format version (ingestion.md › Adapters)."""
+    return {"code": "unknown_record_type",
+            "values": {"type": str(record.get("type", "")),
+                       "version": str(record.get("version", ""))}}
+
+
 def _keep_fallback(fallbacks: dict[tuple, int], key: tuple, count: int | None) -> None:
     """Keep the largest count of a cache write that a line without `cache_creation` gives."""
     if count is not None and (key not in fallbacks or count > fallbacks[key]):
@@ -585,11 +706,12 @@ def _merge_requests(event: Event, usage: dict[str, Any]) -> None:
 
 
 def _merge_price_factors(event: Event, usage: dict[str, Any]) -> None:
-    """Take the value of the last line read that gives each price factor, as text."""
+    """Take the value of the last line read that gives each price factor, as text; a value of
+    empty text is no value (claude-code-adapter.md › Requests and price factors)."""
     factors = event.setdefault("price_factors", {})
     for name in PRICE_KEYS:
         value = usage.get(name)
-        if value is not None:
+        if value is not None and str(value):
             factors[name] = str(value)
 
 
@@ -671,10 +793,7 @@ def _input_of(record: dict[str, Any], agent: str, invocation: str) -> _Input:
     origin = record.get("origin")
     if "origin" in record and not (
             isinstance(origin, dict) and isinstance(origin.get("kind"), str)):
-        return _Input(None, None, native,
-                      {"code": "unknown_record_type",
-                       "values": {"type": str(record.get("type", "")),
-                                  "version": str(record.get("version", ""))}})
+        return _Input(None, None, native, _unknown_structure(record))
     interrupted = _interrupted(record)
     if "origin" not in record:
         text = _text_of(record)

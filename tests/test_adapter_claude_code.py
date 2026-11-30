@@ -1042,7 +1042,7 @@ class TestMapping(unittest.TestCase):
             "AskUserQuestion": "decide", "ExitPlanMode": "decide",
             "ToolSearch": "other", "Skill": "other", "TodoWrite": "other",
             "TaskCreate": "other", "TaskUpdate": "other", "TaskStop": "other",
-            "Monitor": "other", "ListMcpResourcesTool": "other",
+            "Monitor": "other", "ListMcpResourcesTool": "other", "advisor": "other",
         })
         rows = [
             ("toolu_c01", "Edit", "edit"), ("toolu_c02", "Write", "edit"),
@@ -1143,7 +1143,7 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(result["call_id"], "toolu_w1")
         self.assertEqual(result["timestamp"], "2026-11-19T13:05:00.000Z")
         for event in found.events:
-            self.assertEqual(event["schema_version"], 1)
+            self.assertEqual(event["schema_version"], 2)
             self.assertEqual(event["source"], "claude-code-jsonl")
             self.assertEqual(event["invocation"], "interactive")
             self.assertEqual(event["agent_id"], "7d7d7d7d-7d7d-57d7-97d7-7d7d7d7d7d7d")
