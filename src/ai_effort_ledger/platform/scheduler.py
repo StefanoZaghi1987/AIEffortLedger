@@ -8,6 +8,7 @@ no entry, because its table of the person is one shared file: there the definiti
 single line to add.
 """
 
+import codecs
 import os
 import plistlib
 import re
@@ -224,12 +225,14 @@ def _windows_xml(executable: Path, store_folder: Path, hour: int, minute: int) -
     `Hidden` takes the task out of the list of the Task Scheduler window only; it keeps no
     console window of the ingestion away. The `Arguments` hold each word quoted as the C
     runtime of the program reads it (`list2cmdline` writes those rules), so a store folder
-    that ends with a backslash keeps it when the Task Scheduler runs the entry.
+    that ends with a backslash keeps it when the Task Scheduler runs the entry. The
+    declaration names UTF-16, the encoding of the file that `_write_temporary` writes, which
+    `schtasks` reads; it refuses the same document in UTF-8.
     """
     program = escape(str(executable))
     arguments = escape(
         subprocess.list2cmdline(["ingest", "--store", str(store_folder)]))
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Description>The daily ingestion of the AI Effort Ledger.</Description>
@@ -575,11 +578,26 @@ def _checked(
 
 
 def _write_temporary(text: str) -> Path:
-    """Write the text to a file of the temporary folder of the system and give its path."""
+    """Write the text to a file of the temporary folder of the system and give its path.
+
+    The file is UTF-16 with a byte order mark, the line breaks of Windows, and a declaration
+    that names the encoding: the form in which `schtasks /Create /XML` reads the definition.
+    The same document in UTF-8 ends with exit code 1 and "cannot switch to another
+    encoding", the message of the parser of the Task Scheduler on the declaration.
+    """
     descriptor, name = tempfile.mkstemp(prefix=f"{ENTRY_NAME}-", suffix=".xml")
-    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as document:
-        document.write(text)
+    with os.fdopen(descriptor, "wb") as document:
+        document.write(_utf_16(text))
     return Path(name)
+
+
+def _utf_16(text: str) -> bytes:
+    """The bytes of the Task Scheduler file of a text: a byte order mark, then UTF-16 of the
+    little endian order that the mark names, with every line break of the text as the one
+    break of Windows. A line feed, a carriage return, or the two together are one break,
+    inside a word as outside it, so the reader gets the word as it was written."""
+    breaks = re.sub(r"\r\n|\r|\n", "\r\n", text)
+    return codecs.BOM_UTF16_LE + breaks.encode("utf-16-le")
 
 
 def _windows_create(
