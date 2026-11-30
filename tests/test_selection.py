@@ -312,7 +312,7 @@ class SelectionTests(unittest.TestCase):
         with support.TemporaryFolder() as store_folder:
             inside = _event("2026-11-30T10:00:00.000Z", "uid-inside")
             ahead = _event("2026-11-30T11:00:00.000Z", "uid-ahead",
-                           schema_version=2, kind="invented_kind")
+                           schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind")
             _write_segment(store_folder, _line(inside) + _line(ahead))
             given = _select(store_folder)
             self.assertTrue(given.newer)
@@ -325,7 +325,7 @@ class SelectionTests(unittest.TestCase):
         with support.TemporaryFolder() as store_folder:
             inside = _event("2026-11-30T10:00:00.000Z", "uid-inside")
             ahead = _event("2026-11-30T11:00:00.000Z", "uid-ahead",
-                           schema_version=2, kind="invented_kind")
+                           schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind")
             _write_segment(store_folder, b"not an event\n" + _line(inside) + _line(ahead))
             index = LocalIndex(store_folder / "index.sqlite")
             index.update(store_folder)

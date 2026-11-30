@@ -9,6 +9,9 @@ from ai_effort_ledger import events
 
 import support
 
+NEWER = events.SCHEMA_VERSION + 1
+"""A schema version newer than the one this ledger writes."""
+
 
 def sample_event(**overrides: Any) -> events.Event:
     """A complete event of schema version 1, of kind `prompt`, with the given fields replaced."""
@@ -93,24 +96,24 @@ class TestEvents(unittest.TestCase):
 
     def test_newer_unknown_kind_is_left_out(self) -> None:
         decoded = events.decode_line(
-            events.encode_event(sample_event(schema_version=2, kind="future")))
+            events.encode_event(sample_event(schema_version=NEWER, kind="future")))
         self.assertEqual(decoded.state, "left_out")
         self.assertTrue(decoded.newer)
         self.assertIsNone(decoded.event)
 
     def test_newer_unknown_fixed_value_is_left_out(self) -> None:
         decoded = events.decode_line(
-            events.encode_event(sample_event(schema_version=2, tool_category="paint")))
+            events.encode_event(sample_event(schema_version=NEWER, tool_category="paint")))
         self.assertEqual(decoded.state, "left_out")
         self.assertTrue(decoded.newer)
         self.assertIsNone(decoded.event)
 
     def test_newer_unknown_field_is_dropped(self) -> None:
-        decoded = events.decode_line(events.encode_event(sample_event(schema_version=2, x=5)))
+        decoded = events.decode_line(events.encode_event(sample_event(schema_version=NEWER, x=5)))
         self.assertEqual(decoded.state, "event")
         self.assertTrue(decoded.newer)
         self.assertNotIn("x", decoded.event)
-        self.assertEqual(decoded.event, sample_event(schema_version=2))
+        self.assertEqual(decoded.event, sample_event(schema_version=NEWER))
 
     def test_open_sets_pass_through(self) -> None:
         event = sample_event(
@@ -127,6 +130,32 @@ class TestEvents(unittest.TestCase):
         self.assertEqual(decoded.event["requests"], {"web_search": 2})
         self.assertEqual(
             decoded.event["price_factors"], {"speed": "fast", "service_tier": "standard"})
+
+    def test_schema_version_2_is_written_and_version_1_is_read(self) -> None:
+        """The ledger writes schema version 2, which adds `token_parts`, and reads an event
+        of version 1 as an event of its own schema (`event-schema.md` › Fields)."""
+        self.assertEqual(events.SCHEMA_VERSION, 2)
+        self.assertIn("token_parts", events.FIELDS)
+        old = events.decode_line(events.encode_event(sample_event(schema_version=1)))
+        self.assertEqual((old.state, old.newer), ("event", False))
+        self.assertEqual(old.event, sample_event(schema_version=1))
+
+    def test_token_parts_pass_through_and_are_checked(self) -> None:
+        """`token_parts` holds an object of parts for each token category, each part a whole
+        number above zero; the part names are an open set, and another shape is a broken
+        line (`event-schema.md` › Encoding)."""
+        parts = {"output": {"thinking": 3, "invented_part": 1}}
+        event = sample_event(schema_version=2, kind="agent_output", actor="agent",
+                             tokens={"output": 12}, token_parts=parts)
+        decoded = events.decode_line(events.encode_event(event))
+        self.assertEqual(decoded.state, "event")
+        self.assertEqual(decoded.event["token_parts"], parts)
+        for shape in ({"output": 3}, {"output": {"thinking": 0}},
+                      {"output": {"thinking": "3"}}, {"output": {"thinking": True}}, [3]):
+            broken = events.decode_line(events.encode_event(
+                sample_event(schema_version=2, kind="agent_output", actor="agent",
+                             token_parts=shape)))
+            self.assertEqual(broken.state, "broken", shape)
 
     def test_decode_whole_number_writer_version_is_broken(self) -> None:
         """A line that holds the `writer_version` the table of the encoding names in
@@ -212,7 +241,7 @@ class TestEvents(unittest.TestCase):
         left out, not broken, even when a typed column of the table is in another shape
         too: the unknown kind decides first (`event-schema.md` › Encoding)."""
         decoded = events.decode_line(
-            events.encode_event(sample_event(schema_version=2, kind="daydream",
+            events.encode_event(sample_event(schema_version=NEWER, kind="daydream",
                                              writer_version=1)))
         self.assertEqual(decoded.state, "left_out")
         self.assertTrue(decoded.newer)

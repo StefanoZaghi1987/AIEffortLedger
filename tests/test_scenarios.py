@@ -230,6 +230,88 @@ class ExampleMorning(unittest.TestCase):
                          [("permission", "human")])
 
 
+def _advised(record: dict[str, Any], advised: bool) -> dict[str, Any]:
+    """A response that calls the advisor inside it: the content holds the call of the tool
+    `advisor`, and, when `advised`, the usage holds the item of the advisor beside the item
+    of the response, as the native log of a version that writes it shows it."""
+    record["message"]["content"].append({
+        "type": "server_tool_use", "id": f"srvtoolu_{record['message']['id']}",
+        "name": "advisor", "input": {}})
+    usage: dict[str, Any] = {"input_tokens": 5, "output_tokens": 3}
+    if advised:
+        usage["iterations"] = [
+            {"type": "message", "input_tokens": 5, "output_tokens": 3},
+            {"type": "advisor_message", "model": "Invented-Advisor-Model",
+             "input_tokens": 40, "output_tokens": 6},
+        ]
+    record["message"]["usage"] = usage
+    return record
+
+
+def _usage_by_model(events: Sequence[Event]) -> dict[str, dict[str, int]]:
+    """The token usage of the agent outputs of a scenario, summed per model and token
+    category."""
+    usage: dict[str, dict[str, int]] = {}
+    for event in events:
+        if event["kind"] != "agent_output":
+            continue
+        held = usage.setdefault(event["model"], {})
+        for category, value in event.get("tokens", {}).items():
+            held[category] = held.get(category, 0) + value
+    return usage
+
+
+class AdvisorOutputs(unittest.TestCase):
+    """The example morning, whose three responses of the main agent and response of the
+    subagent each call the advisor inside them (claude-code-adapter.md › Records and
+    events)."""
+
+    def _morning(self, advised: bool) -> tuple[list[Event], Metrics, days.LocalDays]:
+        """The scenario of the example morning, with the advisor outputs written or not."""
+        records = [
+            _prompt(_at(10, 9, 0)),
+            _advised(_output(_at(10, 9, 1)), advised),
+            _queued(_at(10, 9, 5)),
+            _tool_use("Bash", "toolu_s1", {"command": "invented"}, _at(10, 9, 20)),
+            _permission("toolu_s1", _at(10, 10, 0), "user_temporary"),
+            _advised(_output(_at(10, 10, 5)), advised),
+            _tool_use("Agent", "toolu_s2", {"prompt": "invented"}, _at(10, 10, 10)),
+            _tool_result("toolu_s2", _at(10, 10, 25), {"agentId": "a1"}),
+            _output(_at(10, 10, 30)),
+            _prompt(_at(10, 10, 34)),
+            _advised(_output(_at(10, 10, 35)), advised),
+        ]
+        subagents = {0: {"a1": [_subagent_input(_at(10, 10, 10)),
+                                _advised(_output(_at(10, 10, 24)), advised)]}}
+        return support.scenario([records], subagents=subagents)
+
+    def test_advisor_outputs_change_only_the_token_usage_by_model(self) -> None:
+        """An advisor output has the instant of its response, so the human time (11 min),
+        the agent time (50 min), the blocked time (40 min), the activity classes, and the
+        turns are the same with and without the advisor outputs; only the token usage by
+        model gains the advisor model: 4 outputs of 40 input and 6 output tokens."""
+        plain_events, plain, person = self._morning(False)
+        advised_events, advised, _ = self._morning(True)
+        self.assertEqual(_minutes(total(_human_of(advised))), 11)
+        self.assertEqual(_minutes(sum(part.end - part.start for part in advised.agent)), 50)
+        self.assertEqual(_minutes(total(_blocked_of(advised))), 40)
+        self.assertEqual(_human_of(advised), _human_of(plain))
+        self.assertEqual(_agent_of(advised), _agent_of(plain))
+        self.assertEqual(_blocked_of(advised), _blocked_of(plain))
+        self.assertEqual(_classes(advised_events, advised, person),
+                         _classes(plain_events, plain, person))
+        self.assertEqual(turns(advised_events, support.SCENARIO_PARAMETERS.stale_limit),
+                         turns(plain_events, support.SCENARIO_PARAMETERS.stale_limit))
+        self.assertEqual(
+            len([event for event in advised_events if event["kind"] == "agent_output"]),
+            len([event for event in plain_events if event["kind"] == "agent_output"]) + 4)
+        plain_usage = _usage_by_model(plain_events)
+        self.assertEqual(_usage_by_model(advised_events),
+                         {**plain_usage,
+                          "Invented-Advisor-Model": {"input": 160, "output": 24}})
+        self.assertEqual(sorted(plain_usage), ["Invented-Model"])
+
+
 class OvernightNotification(unittest.TestCase):
     """22:00-23:00 work, a notification of a task wakes the agent at 03:00, work to 03:30,
     next prompt 08:00."""

@@ -26,6 +26,7 @@ _TOOL_USE_SESSION = "88888888-8888-5888-9888-888888888888"
 _MOMENT = "2026-03-01T12:00"
 _MARKERS = [
     ("absent_tokens", "duskmeadow"),
+    ("advisor", "quillmarsh"),
     ("agent_text_result", "wrenlow"),
     ("cache_write_5m", "corrlight"),
     ("categories", "kelpward"),
@@ -182,6 +183,27 @@ def _server_record(call_id: str, uuid_value: str, message_id: str) -> dict:
         "input": {"query": "invented"},
     })
     return record
+
+
+def _advisor_record(
+    instant: str, uuid_value: str, message_id: str, iterations: list[object]
+) -> dict:
+    """A record of the agent whose usage holds the given items of `iterations`, beside the
+    top-level counts of the response; the text is invented."""
+    record = support.output_record("Invented advised text.", instant, uuid_value, message_id)
+    record["message"]["usage"] = {"input_tokens": 3, "output_tokens": 2,
+                                  "iterations": iterations}
+    return record
+
+
+def _advisor_item(**counts: object) -> dict:
+    """An item of type `advisor_message` of the usage of a response, with an invented
+    model unless the counts give another one or `model=None` leaves it out."""
+    item: dict = {"type": "advisor_message", "model": "Invented-Advisor-Model"}
+    item.update(counts)
+    if item["model"] is None:
+        del item["model"]
+    return item
 
 
 def _complete(rows: list[adapters.SessionRecord], settled: bool) -> tuple[list[dict], bool]:
@@ -774,6 +796,122 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(out["requests"], {"web_search": 2})
         self.assertEqual(out["price_factors"], {"speed": "high", "service_tier": "standard"})
         self.assertEqual(out["tokens"], {"input": 12, "output": 6})
+
+    def test_advisor_items_give_their_own_agent_outputs(self) -> None:
+        # the usage of the advisor is in no top-level count: each advisor_message item gives
+        # its own agent_output with its model and its tokens, the largest value of each
+        # category over the lines for each position, and the timestamp of the response
+        events, warnings = _mapped("advisor")
+        self.assertEqual(warnings, [])
+        outputs = {out["event_uid"]: out for out in _of_kind(events, "agent_output")}
+        self.assertEqual(sorted(outputs), ["msg_advisor_01", "msg_advisor_01:advisor:0",
+                                           "msg_advisor_01:advisor:1"])
+        response = outputs["msg_advisor_01"]
+        self.assertEqual(response["model"], "Invented-Model")
+        self.assertEqual(response["tokens"], {"input": 10, "output": 12, "cache_read": 100})
+        first = outputs["msg_advisor_01:advisor:0"]
+        self.assertEqual(first["native_id"], "msg_advisor_01:advisor:0")
+        self.assertEqual(first["model"], "Invented-Advisor-Model")
+        self.assertEqual(first["tokens"], {"input": 200, "output": 40, "cache_read": 50,
+                                           "cache_write_5m": 0, "cache_write_1h": 0})
+        second = outputs["msg_advisor_01:advisor:1"]
+        self.assertEqual(second["native_id"], "msg_advisor_01:advisor:1")
+        self.assertEqual(second["tokens"], {"input": 300, "output": 20, "cache_read": 0,
+                                            "cache_write_5m": 6})
+        for advisor in (first, second):
+            self.assertEqual(advisor["timestamp"], "2026-11-19T11:00:00.300Z")
+            self.assertEqual(advisor["timestamp"], response["timestamp"])
+            for field in ("session_id", "agent_id", "invocation", "tool", "machine", "cwd",
+                          "branch", "source", "source_format", "actor", "schema_version"):
+                self.assertEqual(advisor[field], response[field], field)
+            for field in ("requests", "price_factors", "token_parts"):
+                self.assertNotIn(field, advisor)
+        calls = _of_kind(events, "tool_call")
+        self.assertEqual([(call["tool_name"], call["tool_category"]) for call in calls],
+                         [("advisor", "other")])
+
+    def test_thinking_tokens_are_a_part_of_the_output(self) -> None:
+        # the largest thinking count over the lines is the token part output > thinking
+        events, _ = _mapped("advisor")
+        response = [out for out in _of_kind(events, "agent_output")
+                    if out["event_uid"] == "msg_advisor_01"][0]
+        self.assertEqual(response["token_parts"], {"output": {"thinking": 3}})
+        self.assertEqual(response["schema_version"], 2)
+
+    def test_thinking_count_of_zero_is_not_written(self) -> None:
+        record = support.output_record("Invented text.", _INSTANT, _UUID, "msg_think_01")
+        record["message"]["usage"] = {"output_tokens": 4,
+                                      "output_tokens_details": {"thinking_tokens": 0}}
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+        self.assertEqual(warnings, [])
+        self.assertNotIn("token_parts", events[0])
+        self.assertEqual(events[0]["tokens"], {"output": 4})
+
+    def test_price_factor_of_empty_text_is_not_written(self) -> None:
+        # the advisor fixture gives inference_geo as empty text on both lines
+        events, _ = _mapped("advisor")
+        response = [out for out in _of_kind(events, "agent_output")
+                    if out["event_uid"] == "msg_advisor_01"][0]
+        self.assertEqual(response["price_factors"], {"service_tier": "standard"})
+        first = support.output_record("First invented word.", _INSTANT, _UUID, "msg_geo_01")
+        first["message"]["usage"] = {"inference_geo": "global"}
+        second = support.output_record("Second invented word.", _INSTANT, _UUID, "msg_geo_01")
+        second["message"]["usage"] = {"inference_geo": ""}
+        rows = [adapters.SessionRecord("", 0, 1, first),
+                adapters.SessionRecord("", 0, 2, second)]
+        events, _ = claude_code.map_session(rows, "claude-code", "machine-one")
+        self.assertEqual(events[0]["price_factors"], {"inference_geo": "global"})
+        only = support.output_record("Invented word.", _INSTANT, _UUID, "msg_geo_02")
+        only["message"]["usage"] = {"inference_geo": ""}
+        events, _ = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, only)], "claude-code", "machine-one")
+        self.assertNotIn("price_factors", events[0])
+
+    def test_advisor_item_without_model_warns_and_keeps_its_position(self) -> None:
+        record = _advisor_record(_INSTANT, _UUID, "msg_nomodel_01", [
+            {"type": "message", "input_tokens": 3, "output_tokens": 2},
+            _advisor_item(model=None, input_tokens=7),
+            _advisor_item(input_tokens=9),
+        ])
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+        self.assertEqual(warnings, [{"code": "unknown_record_type",
+                                     "values": {"type": "assistant", "version": "2.1.0"}}])
+        outputs = _of_kind(events, "agent_output")
+        self.assertEqual([out["event_uid"] for out in outputs],
+                         ["msg_nomodel_01", "msg_nomodel_01:advisor:1"])
+        self.assertEqual(outputs[-1]["tokens"], {"input": 9})
+
+    def test_item_of_another_type_warns_and_gives_no_event(self) -> None:
+        record = _advisor_record(_INSTANT, _UUID, "msg_other_01", [
+            {"type": "message", "input_tokens": 3, "output_tokens": 2},
+            {"type": "invented_message", "model": "Invented-Model", "input_tokens": 5},
+            "not an object",
+        ])
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+        self.assertEqual(warnings, [{"code": "unknown_record_type",
+                                     "values": {"type": "assistant", "version": "2.1.0"}}])
+        self.assertEqual([out["event_uid"] for out in events], ["msg_other_01"])
+
+    def test_advisor_of_a_response_without_message_id(self) -> None:
+        # the event identifier of the advisor output extends the event identifier of its
+        # response, and the advisor output takes no position among the responses
+        first = _advisor_record(_INSTANT, _UUID, "", [_advisor_item(input_tokens=4)])
+        second = support.output_record("Second invented word.", _INSTANT,
+                                       "3f1c0000-0000-4000-8000-000000000611", "")
+        rows = [adapters.SessionRecord("", 0, 1, first),
+                adapters.SessionRecord("", 0, 2, second)]
+        events, warnings = claude_code.map_session(rows, "claude-code", "machine-one")
+        self.assertEqual(warnings, [])
+        uids = [out["event_uid"] for out in _of_kind(events, "agent_output")]
+        self.assertEqual(sorted(uids), [
+            "agent_output:2026-03-01T09:15:00.000Z:0",
+            "agent_output:2026-03-01T09:15:00.000Z:0:advisor:0",
+            "agent_output:2026-03-01T09:15:00.000Z:1",
+        ])
+        self.assertFalse(any("native_id" in out for out in events))
 
     def test_model_starting_with_angle_bracket_gives_no_event(self) -> None:
         events, warnings = _mapped("model_angle")
@@ -1626,6 +1764,26 @@ class TestCompleteEvents(unittest.TestCase):
         self.assertEqual(kept[1]["call_id"], "srvtool_gate_01")
         self.assertFalse(held)
 
+    def test_advisor_output_is_complete_with_its_response(self) -> None:
+        # the advisor output of the last response waits with it, and enters with it once a
+        # later record exists, also when the response gives no native identifier
+        for message_id, expected in (
+                ("msg_gate_04", ["msg_gate_04", "msg_gate_04:advisor:0"]),
+                ("", ["agent_output:2026-03-01T09:15:00.000Z:0",
+                      "agent_output:2026-03-01T09:15:00.000Z:0:advisor:0"])):
+            record = _advisor_record(_INSTANT, "3f1c0000-0000-4000-8000-000000000406",
+                                     message_id, [_advisor_item(input_tokens=4)])
+            rows = [adapters.SessionRecord("", 0, 1, record)]
+            self.assertEqual(_complete(rows, False), ([], True))
+            rows.append(adapters.SessionRecord(
+                "", 0, 2, support.prompt_record(
+                    "Invented text of the person.", _INSTANT,
+                    "3f1c0000-0000-4000-8000-000000000407")))
+            kept, held = _complete(rows, False)
+            self.assertEqual(sorted(event["event_uid"] for event in kept
+                                    if event["kind"] == "agent_output"), expected)
+            self.assertFalse(held)
+
     def test_subagent_waits_for_its_link(self) -> None:
         # no result of the Agent call yet: all events of the subagent stay held back
         call = support.tool_use(
@@ -1923,6 +2081,26 @@ class TestForks(unittest.TestCase):
         self.assertEqual([event["event_uid"] for event in kept], [_FORK_OWN])
         self.assertEqual([event["forked_from"] for event in kept],
                          [{"session_id": "session-origin", "instant": _LAST_SHARED}])
+
+    def test_advisor_output_of_a_stored_response_leaves_the_fork(self) -> None:
+        # the advisor output comes from the record of its response: when the store holds the
+        # response under the original, the record is a copy, and its advisor output leaves
+        # the fork with the response
+        _, fork = _forked_pair()
+        fork[1]["message"]["usage"] = {"iterations": [_advisor_item(input_tokens=4)]}
+        sessions = {("claude-code", "session-fork"): _mapped_session(fork)}
+
+        def owner(session_id: str, native_id: str) -> tuple[str, str] | None:
+            """The index of a store that holds the shared events of the original, read by
+            a version that wrote no advisor output."""
+            if native_id in (_FORK_PROMPT, "msg_fork_last"):
+                return ("claude-code", "session-origin")
+            return None
+
+        warnings = claude_code.assign_forks(sessions, owner)
+        self.assertEqual(warnings, [])
+        kept = sessions[("claude-code", "session-fork")]
+        self.assertEqual([event["event_uid"] for event in kept], [_FORK_OWN])
 
     def test_read_sessions_gives_the_forks_of_its_sessions(self) -> None:
         # the reading applies the rule of the forks to the sessions that it read: each

@@ -20,6 +20,9 @@ from ai_effort_ledger.adapters import Retention, SessionFiles
 
 READ_AT = "2026-11-20T12:00:00.000Z"
 """The instant that the tests record as the last ingestion of a folder of native logs."""
+READ_BY = "0.1.1"
+"""The version of the ledger that the tests record as the reader of each file, and that
+selects the sessions to read."""
 
 
 def write_log(path: Path, text: str) -> Path:
@@ -58,11 +61,12 @@ def session_paths(session: SessionFiles) -> list[Path]:
 
 def state_with_files(session: SessionFiles) -> ingestion.SourcesState:
     """A state whose record holds every file of the session as the file is on the disk now,
-    and the folder of the session as read at `READ_AT`."""
+    read by the version `READ_BY`, and the folder of the session as read at `READ_AT`."""
     state = ingestion.SourcesState()
     state.folders[str(session.folder)] = READ_AT
     for path in session_paths(session):
         state.files[str(path)] = ingestion.file_stamp(path)
+        state.file_versions[str(path)] = READ_BY
     return state
 
 
@@ -76,11 +80,11 @@ class SessionsToRead(unittest.TestCase):
         with support.TemporaryFolder() as base:
             session = one_subagent_session(base)
             state = state_with_files(session)
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [])
             # A longer subagent file is a change of size: the whole session is read again.
             write_log(session.subagents["alpha"],
                       "records of the subagent, invented\nmore invented records\n")
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [session])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [session])
 
         with support.TemporaryFolder() as base:
             session = one_subagent_session(base)
@@ -88,14 +92,14 @@ class SessionsToRead(unittest.TestCase):
             # The same size with a later time of change is a change too.
             stamp = state.files[str(session.subagents["alpha"])]
             os.utime(session.subagents["alpha"], ns=(stamp[1] + 1_000_000,) * 2)
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [session])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [session])
 
         with support.TemporaryFolder() as base:
             session = one_subagent_session(base)
             state = state_with_files(session)
             # A file of the session that is gone is a change: the session is read again.
             session.subagents["alpha"].unlink()
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [session])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [session])
 
     def test_held_back_session_is_read_again(self) -> None:
         """A session whose events the machine holds back is read again even when none of its
@@ -104,7 +108,7 @@ class SessionsToRead(unittest.TestCase):
             session = one_subagent_session(base)
             state = state_with_files(session)
             state.held_back[session.tool] = [session.session_id]
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [session])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [session])
 
     def test_purged_session_is_read_again(self) -> None:
         """A session that a purge with a corrected version names is read again when the
@@ -113,7 +117,8 @@ class SessionsToRead(unittest.TestCase):
             session = one_subagent_session(base)
             state = state_with_files(session)
             purged = [(session.tool, session.session_id)]
-            self.assertEqual(ingestion.sessions_to_read(state, [session], purged), [session])
+            self.assertEqual(
+                ingestion.sessions_to_read(state, [session], purged, READ_BY), [session])
 
     def test_unchanged_session_is_not_read(self) -> None:
         """A session whose files are all as the record holds them is left at rest, while a
@@ -123,8 +128,30 @@ class SessionsToRead(unittest.TestCase):
             state = state_with_files(session)
             other = session_files(base / "logs", "session-two", ())
             write_log(other.main, "records of the main agent, invented\n")
-            self.assertEqual(ingestion.sessions_to_read(state, [session], []), [])
-            self.assertEqual(ingestion.sessions_to_read(state, [session, other], []), [other])
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [])
+            self.assertEqual(
+                ingestion.sessions_to_read(state, [session, other], [], READ_BY), [other])
+
+
+    def test_file_read_by_an_older_version_is_read_again(self) -> None:
+        """A file that an older version of the ledger read selects its session even when its
+        size and its time of change are as the record holds them; a file recorded without a
+        version, as version 0.1.0 records it, counts as read by an older version. A file
+        that this version or a newer one read leaves the session at rest
+        (architecture.md › Data flow, step 4)."""
+        for recorded, selected in (
+                (None, True), ("0.1.0", True), ("0.1.1.dev0", True), ("not a version", True),
+                ("0.1.1", False), ("0.1.10", False), ("0.2.0.dev3", False)):
+            with support.TemporaryFolder() as base:
+                session = one_subagent_session(base)
+                state = state_with_files(session)
+                alpha = str(session.subagents["alpha"])
+                if recorded is None:
+                    del state.file_versions[alpha]
+                else:
+                    state.file_versions[alpha] = recorded
+                self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY),
+                                 [session] if selected else [], recorded)
 
 
 class LostEvents(unittest.TestCase):
@@ -197,15 +224,36 @@ class SourcesStateFile(unittest.TestCase):
                 {"D:\\Work\\Logs": READ_AT},
                 {"D:\\Work\\Logs\\one.jsonl": (1234, 1790000000000000000)},
                 {"claude-code": ["session-one", "session-two"]},
-                ["purge-one", "purge-two"])
+                ["purge-one", "purge-two"],
+                {"D:\\Work\\Logs\\one.jsonl": "0.1.1"})
             state.save(path)
             read = ingestion.SourcesState.load(path)
+            self.assertEqual(read.file_versions, {"D:\\Work\\Logs\\one.jsonl": "0.1.1"})
             self.assertEqual(read.folders, {"D:\\Work\\Logs": READ_AT})
             self.assertEqual(read.files,
                              {"D:\\Work\\Logs\\one.jsonl": (1234, 1790000000000000000)})
             self.assertEqual(read.held_back, {"claude-code": ["session-one", "session-two"]})
             self.assertEqual(read.applied_purges, ["purge-one", "purge-two"])
             self.assertNotIn("null", path.read_text(encoding="utf-8"))
+
+    def test_record_without_versions_reads_with_none(self) -> None:
+        """A record that version 0.1.0 wrote names no version of any file: it reads with its
+        files and no version, and a version of another shape stays out."""
+        with support.TemporaryFolder() as base:
+            path = base / "sources.json"
+            path.write_text(json.dumps({
+                "applied_purges": [], "folders": {"D:\\Work\\Logs": READ_AT},
+                "files": {"D:\\Work\\Logs\\one.jsonl": [12, 34]}, "held_back": {}}),
+                encoding="utf-8")
+            read = ingestion.SourcesState.load(path)
+            self.assertEqual(read.files, {"D:\\Work\\Logs\\one.jsonl": (12, 34)})
+            self.assertEqual(read.file_versions, {})
+            path.write_text(json.dumps({
+                "file_versions": {"D:\\Work\\Logs\\one.jsonl": 11,
+                                  "D:\\Work\\Logs\\two.jsonl": "0.1.1"}}),
+                encoding="utf-8")
+            read = ingestion.SourcesState.load(path)
+            self.assertEqual(read.file_versions, {"D:\\Work\\Logs\\two.jsonl": "0.1.1"})
 
     def test_missing_file_reads_empty(self) -> None:
         """A state read from a path that holds no file yet is empty: the first ingestion of a
@@ -779,6 +827,60 @@ class RunIngestion(unittest.TestCase):
             mine = own_segment(world.store_folder, MACHINE)
         self.assertEqual(sum(result.new_events for result in written.sources), 1)
         self.assertEqual([event["writer_version"] for event in mine], ["0.1.1"])
+
+    def test_a_newer_version_reads_again_what_an_older_one_read(self) -> None:
+        """A store that version 0.1.0 ingested, with a record of the sources that names no
+        version, gains exactly the advisor outputs at the next ingestion of version 0.1.1,
+        although no file changed: the lines already stored stay byte for byte, and only new
+        keys enter (architecture.md › Data flow, step 4; product.md, acceptance criterion 2).
+        The ingestion after it reads nothing again. The test stands in for the adapter of
+        0.1.0 by turning off the advisor outputs of the mapping."""
+        package_version = "ai_effort_ledger.ingestion.run.writer_version"
+        no_advisors = "ai_effort_ledger.adapters.claude_code.mapping._merge_advisors"
+        response = support.output_record("Invented advised text.", _TOOL_AT, _UUID_TWO,
+                                         "msg_advised_01")
+        response["message"]["usage"] = {
+            "input_tokens": 5, "output_tokens": 3,
+            "output_tokens_details": {"thinking_tokens": 1},
+            "iterations": [
+                {"type": "message", "input_tokens": 5, "output_tokens": 3},
+                {"type": "advisor_message", "model": "Invented-Advisor-Model",
+                 "input_tokens": 40, "output_tokens": 6},
+            ]}
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            support.write_session(world.logs, "session-one",
+                                  [prompt_of(_UUID_ONE), response], {}, world.home / "work")
+            settle([world.logs / "session-one.jsonl"])
+            with mock.patch(package_version, return_value="0.1.0"), \
+                    mock.patch(no_advisors, return_value=None):
+                first = ingest(world, environ={})
+            record = ingestion.sources_path(
+                world.machine_folder, world.store_folder, running_system())
+            document = json.loads(record.read_text(encoding="utf-8"))
+            self.assertEqual(list(document["file_versions"].values()), ["0.1.0"])
+            del document["file_versions"]
+            record.write_text(json.dumps(document), encoding="utf-8")
+            segment = world.store_folder / f"segments/{MACHINE}/2026-11.jsonl"
+            before = segment.read_bytes()
+            with mock.patch(package_version, return_value="0.1.1"):
+                second = ingest(world, environ={})
+            after = segment.read_bytes()
+            with mock.patch(package_version, return_value="0.1.1"):
+                third = ingest(world, environ={})
+            final = segment.read_bytes()
+            versions = json.loads(record.read_text(encoding="utf-8"))["file_versions"]
+        self.assertEqual(sum(result.new_events for result in first.sources), 2)
+        self.assertTrue(after.startswith(before))
+        added = [events.decode_line(line).event for line in after[len(before):].splitlines()]
+        self.assertEqual([(event["kind"], event["native_id"], event["model"],
+                           event["tokens"], event["writer_version"]) for event in added],
+                         [("agent_output", "msg_advised_01:advisor:0",
+                           "Invented-Advisor-Model", {"input": 40, "output": 6}, "0.1.1")])
+        self.assertEqual(sum(result.new_events for result in second.sources), 1)
+        self.assertEqual(sum(result.new_events for result in third.sources), 0)
+        self.assertEqual(final, after)
+        self.assertEqual(list(versions.values()), ["0.1.1"])
 
     def test_counts_by_folder(self) -> None:
         """One result per folder of native logs, in the order of the machine configuration,

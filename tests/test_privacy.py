@@ -47,6 +47,7 @@ schema stores, never content."""
 
 MARKERS: dict[str, str] = {
     "absent_tokens": "duskmeadow",
+    "advisor": "quillmarsh",
     "agent_text_result": "wrenlow",
     "cache_write_5m": "corrlight",
     "categories": "kelpward",

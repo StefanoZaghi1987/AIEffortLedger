@@ -2449,6 +2449,7 @@ class TestIngestAction(unittest.TestCase):
             state = ingestion.SourcesState()
             state.folders[str(logs)] = "2026-11-10T12:00:00.000Z"
             state.files[str(path)] = ingestion.file_stamp(path)
+            state.file_versions[str(path)] = VERSION
             state.save(ingestion.sources_path(world.machine, world.store, SYSTEM))
             set_up(world, world.store, recorded=str(world.store), logs=[logs])
             stdout, stderr = io.StringIO(), io.StringIO()

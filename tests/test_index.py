@@ -320,7 +320,7 @@ class TestLineStates(unittest.TestCase):
     def test_newer_schema_is_flagged(self) -> None:
         head = (_line("2026-11-30T10:00:00.000Z", "uid-1", "2026-11-30T12:00:00.000Z")
                 + _line("2026-11-30T10:10:00.000Z", "uid-2", "2026-11-30T12:00:00.000Z",
-                        schema_version=2, kind="invented_kind"))
+                        schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind"))
         with support.TemporaryFolder() as store_folder:
             index = LocalIndex(store_folder / "index.sqlite")
             _write_segment(store_folder, head)
@@ -336,7 +336,7 @@ class TestLineStates(unittest.TestCase):
     def test_broken_and_newer_lines_stay_after_update(self) -> None:
         head = (b"not an event\n"
                 + _line("2026-11-30T10:00:00.000Z", "uid-1", "2026-11-30T12:00:00.000Z",
-                        schema_version=2, kind="invented_kind"))
+                        schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind"))
         with support.TemporaryFolder() as store_folder:
             index = LocalIndex(store_folder / "index.sqlite")
             _write_segment(store_folder, head)
