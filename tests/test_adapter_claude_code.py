@@ -447,6 +447,38 @@ class TestSessions(unittest.TestCase):
                                   support.session_file(projects, "session-2"), {}),
         ])
 
+    def test_a_launch_folder_lost_before_its_listing_holds_none(self) -> None:
+        """The agent tool can delete a launch folder while the walk holds it, between the
+        listing of the folder of native logs that found it and its own listing — a window
+        between two lines of the walk that no test can reach, so the listing raises the
+        `FileNotFoundError` that the listing of the deleted folder raises: that launch
+        folder holds no session, the walk raises nothing, and the sessions of the other
+        launch folders are still found (claude-code-adapter.md › Native logs)."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            record = support.prompt_record("Invented text of the session.", _INSTANT, _UUID)
+            support.write_session(projects, "session-1", [record], {"a1": [record]},
+                                  folder / "work", launch_folder="D--Work-One")
+            support.write_session(projects, "session-2", [record], {},
+                                  folder / "work", launch_folder="D--Work-Two")
+            lost = projects / "D--Work-One"
+            listing = Path.glob
+
+            def vanishing(source, *arguments, **keywords):
+                """The listing of every folder but the launch folder that the agent tool
+                deleted between the listing of the folder of native logs and its own."""
+                if source == lost:
+                    raise FileNotFoundError(2, "The system cannot find the path specified")
+                return listing(source, *arguments, **keywords)
+
+            with mock.patch.object(Path, "glob", vanishing):
+                found = adapter.sessions("claude-code", projects)
+        self.assertEqual(found, [
+            adapters.SessionFiles("claude-code", "session-2", projects,
+                                  projects / "D--Work-Two" / "session-2.jsonl", {}),
+        ])
+
     def test_desktop_folders_are_searched(self) -> None:
         record = support.prompt_record("Invented text.", _INSTANT, _UUID)
         with support.TemporaryFolder() as folder:
