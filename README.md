@@ -24,17 +24,17 @@ publication on a package index is a later decision. The content of each phase is
 
 ## Install
 
-The package needs Python 3.11 or later ([pyproject.toml](pyproject.toml)). Install the first release, `v0.1.0`, from
+The package needs Python 3.11 or later ([pyproject.toml](pyproject.toml)). Install the release `v0.1.1` from
 this repository:
 
 ```text
-uv tool install git+https://github.com/StefanoZaghi1987/AIEffortLedger.git@v0.1.0
+uv tool install git+https://github.com/StefanoZaghi1987/AIEffortLedger.git@v0.1.1
 ```
 
 or, with pipx:
 
 ```text
-pipx install git+https://github.com/StefanoZaghi1987/AIEffortLedger.git@v0.1.0
+pipx install git+https://github.com/StefanoZaghi1987/AIEffortLedger.git@v0.1.1
 ```
 
 ## Use
