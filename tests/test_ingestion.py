@@ -752,8 +752,6 @@ class RunIngestion(unittest.TestCase):
             write_prompt_session(world.logs, world.home / "work")
             with self.assertRaises(ingestion.DevelopmentVersion) as stopped:
                 ingest(world, version="0.1.0.dev0", environ={})
-            with self.assertRaises(ingestion.DevelopmentVersion):
-                ingest(world, environ={})
             self.assertEqual(stopped.exception.code, "development_version")
             self.assertEqual(stopped.exception.values, {})
             self.assertEqual(stopped.exception.exit_code, 1)
@@ -761,6 +759,26 @@ class RunIngestion(unittest.TestCase):
             allowed = ingest(world, version="0.1.0.dev0",
                              environ={"AI_EFFORT_LEDGER_DEVELOPMENT": "1"})
         self.assertEqual(sum(result.new_events for result in allowed.sources), 1)
+
+    def test_default_version_is_the_version_of_the_package(self) -> None:
+        """With no version given, the ingestion takes the version of the package (ADR 0015):
+        a development mark on it stops the ingestion without the variable, and a release
+        version writes without the variable and is the writer version of the new events. The
+        test gives the version of the package itself, because the installed package carries a
+        development mark only between two releases (architecture.md › Release)."""
+        package_version = "ai_effort_ledger.ingestion.run.writer_version"
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            write_prompt_session(world.logs, world.home / "work")
+            with mock.patch(package_version, return_value="0.1.1.dev0"):
+                with self.assertRaises(ingestion.DevelopmentVersion):
+                    ingest(world, environ={})
+            self.assertFalse((world.machine_folder / "stores").exists())
+            with mock.patch(package_version, return_value="0.1.1"):
+                written = ingest(world, environ={})
+            mine = own_segment(world.store_folder, MACHINE)
+        self.assertEqual(sum(result.new_events for result in written.sources), 1)
+        self.assertEqual([event["writer_version"] for event in mine], ["0.1.1"])
 
     def test_counts_by_folder(self) -> None:
         """One result per folder of native logs, in the order of the machine configuration,
