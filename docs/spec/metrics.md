@@ -249,16 +249,15 @@ baseline row with the same provider, model, and key in the interval in which the
 identifier; the table follows the same layers, because the native log of a session names the model, not the provider
 (ADR 0007). A token category, a request type, or a value of a price factor without a price makes the cost unknown, never
 zero and never a guess, and the report names every model in use with no valid price and every model identifier with no
-provider. A price factor of empty text, which version 0.1.0 wrote, counts as absent.
-Actual cost of a `subscription` cost source divides the fee of each billing period over the usage of that
-period that the ledger knows (ADR 0013): the imported total when an imported cost source gives one, otherwise the sum of
-measured and declared usage. The division is in proportion to list-price cost: the allocated cost of a project is the
-fee of the billing period times the list-price cost of the project, divided by the list-price cost of all the usage of
-the billing period that the ledger knows. A missing price makes the share unknown, never zero, and the report says so.
-With an imported total, the share that no measured or declared usage explains is unattributed; without one, the report
-states that the unmeasured share is unknown and that the allocated cost of each project is an upper bound. Costs in
-different currencies do not combine: every row of the price table carries its currency, and the report shows a total for
-each currency.
+provider. A price factor of empty text, which version 0.1.0 wrote, counts as absent. Actual cost of a `subscription`
+cost source divides the fee of each billing period over the usage of that period that the ledger knows (ADR 0013): the
+imported total when an imported cost source gives one, otherwise the sum of measured and declared usage. The division is
+in proportion to list-price cost: the allocated cost of a project is the fee of the billing period times the list-price
+cost of the project, divided by the list-price cost of all the usage of the billing period that the ledger knows. A
+missing price makes the share unknown, never zero, and the report says so. With an imported total, the share that no
+measured or declared usage explains is unattributed; without one, the report states that the unmeasured share is unknown
+and that the allocated cost of each project is an upper bound. Costs in different currencies do not combine: every row
+of the price table carries its currency, and the report shows a total for each currency.
 
 ## Reproducibility
 
