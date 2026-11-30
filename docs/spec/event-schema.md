@@ -32,7 +32,7 @@ derives them.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | yes | Version of this schema used to write the event, a whole number; the first release writes `1` |
+| `schema_version` | yes | Version of this schema used to write the event, a whole number; the first release writes `1`, and version 0.1.1 writes `2` |
 | `source` | yes | Stable identifier of the writer: the adapter, for example `claude-code-jsonl`, or `ledger` for events that a command writes; part of the key |
 | `source_format` | for events from native sources | Native format version that the adapter recognized, for example the version of the agent tool; not part of the key |
 | `native_id` | when the source gives one | Identifier of the event in the source, unique across sessions of that source; the copies of a record that a forked session makes are one event (see Keys and invariants) |
@@ -61,6 +61,7 @@ derives them.
 | `provider_hint` | for `agent_output` when the source shows it | What the source shows about the provider, such as the host of the endpoint; the provider is resolved at report time |
 | `model` | for `agent_output`; optional for `declared_usage` | Model identifier as given by the source or by the person |
 | `tokens` | for `agent_output`; optional for `declared_usage` | Token counts per category; the category set is open (see below) |
+| `token_parts` | for `agent_output` when the source gives them | Token parts per token category, such as `thinking` of `output`; the set of part names is open, a count of zero is not written, and a part is never priced (schema version 2) |
 | `requests` | for `agent_output` when the source gives them | Request counts per request type, such as `web_search`; the set of types is open, and a count of zero is not written (ADR 0024) |
 | `price_factors` | for `agent_output` when the source gives them | Price factors by name, such as `speed`, `service_tier`, or `inference_geo`, each with the value that the source gives; the set of names is open (ADR 0024) |
 | `cwd` | when known | Folder of the session when the event occurred |
@@ -88,8 +89,9 @@ ADR 0012). Adapters drop that text while they read.
 
 Token categories start with `input`, `output`, `cache_write_5m`, `cache_write_1h`, and `cache_read`. An adapter adds a
 category, such as reasoning output, when a provider reports it separately; a price table that has no price for a
-category makes the report show that cost as unknown, never as zero. Cumulative counters of a source become per-event
-counts in the adapter.
+category makes the report show that cost as unknown, never as zero. A count that the source reports as a part of a
+category, such as the thinking tokens of the output, is a token part in `token_parts`, never a category of its own, so
+it is never priced twice. Cumulative counters of a source become per-event counts in the adapter.
 
 ## Encoding
 
@@ -104,7 +106,7 @@ ignores the other fields. It leaves out an event of a kind that it does not know
 in a field that it knows; such a line is not a broken line. The values that this rule checks are those of the fields
 with a fixed set of values — `kind`, `actor`, `invocation`, `subagent_mode`, `tool_category`, `input_origin`,
 `decision_type`, `manual_mode`, `size_basis`, `repo_basis`, and `purge_reason`; the keys of the open sets — token
-categories, request types, and price factors — pass through as they are. The report warns that events of a newer
+categories, token parts, request types, and price factors — pass through as they are. The report warns that events of a newer
 version of the ledger exist, asks to update the ledger, and completes with the exit code for incomplete figures
 ([command-line.md](command-line.md) › Exit codes).
 
@@ -114,6 +116,7 @@ version of the ledger exist, asks to update the ledger, and completes with the e
 | `day` | local date, `YYYY-MM-DD` |
 | `duration`, also in `entries` | whole seconds |
 | `tokens` | object: token category → whole number |
+| `token_parts` | object: token category → object: part name → whole number above zero |
 | `requests` | object: request type → whole number above zero |
 | `price_factors` | object: name → text |
 | `cost`, `currency` | decimal text, such as `"12.50"`; ISO 4217 currency code |

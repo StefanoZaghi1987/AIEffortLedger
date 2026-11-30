@@ -559,6 +559,11 @@ _Italian_: report congelato
 The tokens that a model reads and writes, counted per token category, such as input, output, and cache reads.
 _Italian_: utilizzo di token
 
+**Token part**:
+A named part of the tokens of one token category that the source reports, such as the thinking tokens of the output;
+it is never priced on its own.
+_Italian_: parte di token
+
 **Request count**:
 The number of requests of one type that a provider charges one by one, such as web searches, in one agent output.
 _Italian_: conteggio delle richieste

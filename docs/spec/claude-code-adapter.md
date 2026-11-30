@@ -96,7 +96,8 @@ no `parent_agent_id`, and a subagent of a subagent links the same way. `subagent
 
 | Record | Event | Event key and fields |
 |---|---|---|
-| `assistant` whose `message.model` does not start with `<` | `agent_output` | native identifier `message.id`; `model`; `tokens` (see Tokens); `requests` and `price_factors` (see Requests and price factors); the `timestamp` of the last line of the response |
+| `assistant` whose `message.model` does not start with `<` | `agent_output` | native identifier `message.id`; `model`; `tokens` and `token_parts` (see Tokens); `requests` and `price_factors` (see Requests and price factors); the `timestamp` of the last line of the response |
+| each item of type `advisor_message` of the `message.usage.iterations` of such a record: the usage of another model that the response called | also `agent_output` | event identifier: that of the response, then `:advisor:`, then the position of the item among the `advisor_message` items of the response, counted from 0, which is its native identifier when the response has one; `model` of the item; `tokens` from the keys of the item (see Tokens); the `timestamp` of the response |
 | each `tool_use` block of an `assistant` record | `tool_call` | native identifier `tool_call:` and the `id` of the block; `call_id` is that `id`; `tool_name`; `tool_category` (see Tool categories); size counters (see Size counters) |
 | a `tool_use` block of `AskUserQuestion` or `ExitPlanMode` | also `decision_request` | native identifier `decision_request:question:` or `decision_request:plan_approval:` and the `id`; `decision_type` `question` or `plan_approval`; `call_id`; at the instant of the tool call |
 | each `tool_result` block of a `user` record | `tool_result` | native identifier `tool_result:` and the `tool_use_id`; `call_id` is the `tool_use_id` |
@@ -162,11 +163,25 @@ the response, and a category whose key the response does not give is absent, nev
 | `cache_write_1h` | `cache_creation.ephemeral_1h_input_tokens` |
 | `cache_write_5m` | `cache_creation.ephemeral_5m_input_tokens`, or, without `cache_creation`, `cache_creation_input_tokens` minus `cache_write_1h`, with an absent `cache_write_1h` as 0 |
 
+The top-level counts of the usage are those of the items of type `message` of `message.usage.iterations`; the usage of
+an item of type `advisor_message` is in no top-level count, so the item gives its own `agent_output` (see Records and
+events), with the categories that the table gives from the keys of the item. A response on several lines takes, for
+each position of an item, the largest value of each category. An `advisor_message` item without `model` gives no event
+and one warning of an unknown structure; so does an item of a type other than `message` and `advisor_message`.
+
+The same usage gives the token parts of the response; each part takes the largest value among the lines of the
+response, and a count of zero is not written:
+
+| Token category | Token part | Usage key |
+|---|---|---|
+| `output` | `thinking` | `output_tokens_details.thinking_tokens` |
+
 ## Requests and price factors
 
 The same `message.usage` gives the request counts and the price factors of the response (ADR 0024). Each request count
 takes the largest value among the lines of the response, and a count of zero is not written; each price factor takes the
-value of the last line of the response that gives it as text:
+value of the last line of the response that gives it as text. A price factor of empty text is no value: the adapter
+does not write it.
 
 | Field | Name | Usage key |
 |---|---|---|
@@ -189,10 +204,11 @@ Every tool name that the table does not list, such as the name of a tool of an M
 | `web` | `WebFetch`, `WebSearch` |
 | `delegate` | `Agent`, `Task`, `SendMessage`, `SubagentHandback`, `ListAgents` |
 | `decide` | `AskUserQuestion`, `ExitPlanMode` |
-| `other` | `ToolSearch`, `Skill`, `TodoWrite`, `TaskCreate`, `TaskUpdate`, `TaskStop`, `Monitor`, `ListMcpResourcesTool` |
+| `other` | `ToolSearch`, `Skill`, `TodoWrite`, `TaskCreate`, `TaskUpdate`, `TaskStop`, `Monitor`, `ListMcpResourcesTool`, `advisor` |
 
 A tool call of the category `delegate` is a wait of the calling agent, from the tool call to its tool result: a
 background subagent returns its tool result at once, so its wait is near zero ([metrics.md](metrics.md) › Agent time).
+The call of `advisor` is a `server_tool_use` block with no tool result event, so it is not `delegate`.
 
 ## Size counters
 
@@ -235,9 +251,3 @@ A result with `is_error` gets no size counters, because the edit changed no file
   includes the run time of the tool after the approval. Hooks give the instant (Phase 3).
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
   provider. To specify with a real sample, at the start of Phase 2.
-- How the adapter writes the token usage of another model inside one response: the `message.usage` of a response can
-  hold an `iterations` list whose items of type `advisor_message` carry their own `model` and token counts, while the
-  top-level counts are the sum of the items of type `message` only, so the Tokens table above gives no event the
-  advisor's tokens. Also not written: `output_tokens_details.thinking_tokens`, a part of `output_tokens` that is never
-  larger, and an `inference_geo` of empty text next to `global`. To rule at the start of Phase 2: the representation of
-  the advisor's usage (ADR 0023, ADR 0024) and whether the parts of a token category are kept.

@@ -249,7 +249,8 @@ baseline row with the same provider, model, and key in the interval in which the
 identifier; the table follows the same layers, because the native log of a session names the model, not the provider
 (ADR 0007). A token category, a request type, or a value of a price factor without a price makes the cost unknown, never
 zero and never a guess, and the report names every model in use with no valid price and every model identifier with no
-provider. Actual cost of a `subscription` cost source divides the fee of each billing period over the usage of that
+provider. A price factor of empty text, which version 0.1.0 wrote, counts as absent.
+Actual cost of a `subscription` cost source divides the fee of each billing period over the usage of that
 period that the ledger knows (ADR 0013): the imported total when an imported cost source gives one, otherwise the sum of
 measured and declared usage. The division is in proportion to list-price cost: the allocated cost of a project is the
 fee of the billing period times the list-price cost of the project, divided by the list-price cost of all the usage of

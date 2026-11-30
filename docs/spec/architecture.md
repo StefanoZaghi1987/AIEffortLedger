@@ -69,10 +69,11 @@ An ingestion runs these steps:
 1. Take the lock of the machine and the store (see Concurrency).
 2. Read the machine configuration and the person configuration.
 3. Bring the local index up to date with the segments.
-4. For each adapter, find the sessions to read: each session with a file that changed since the last ingestion,
-   with events held back because they were not complete, or named by a purge with a corrected version that the
-   machine has not applied yet and whose corrected version is not newer than the version of the ledger. Read all the
-   files of each of these sessions.
+4. For each adapter, find the sessions to read: each session with a file that changed since the last ingestion or
+   that an older version of the ledger read (by the order of writer versions; a file recorded without a version counts
+   as read by an older one), with events held back because they were not complete, or named by a purge with a
+   corrected version that the machine has not applied yet and whose corrected version is not newer than the version
+   of the ledger. Read all the files of each of these sessions.
 5. The adapter writes the complete events of those sessions ([ingestion.md](ingestion.md) › Adapters).
 6. Resolve the repository identity of each new folder ([ingestion.md](ingestion.md) › Repository identity).
 7. Keep only the events that no purge blocks and of which the store holds no copy that a purge leaves.
@@ -108,7 +109,7 @@ The machine-local data folder ([ingestion.md](ingestion.md) › Store) holds:
 | `machine.toml` | the machine configuration: `machine` (the machine identifier), `installation` and `salt` (the salted hash of the installation identifier), `store` (the store folder, when it is not the default), and a `[native_logs]` table with a list of folders for each agent tool, which its adapter reads or searches ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) |
 | `repositories.json` | the root commit of each repository already read, by the path of its common git directory; the remotes are read again at every ingestion |
 | `stores/<store>/lock` | the lock of the machine and that store |
-| `stores/<store>/sources.json` | the instant of the last ingestion of each folder of native logs, the size and the time of change of each file of native logs already read, the sessions with events held back, and the purges already applied |
+| `stores/<store>/sources.json` | the instant of the last ingestion of each folder of native logs, the size, the time of change, and the version of the ledger that read it, of each file of native logs already read, the sessions with events held back, and the purges already applied |
 | `stores/<store>/index.sqlite` | the local index of that store |
 
 `<store>` is the first 16 hexadecimal characters, in lower case, of the SHA-256 hash of the absolute path of the store
