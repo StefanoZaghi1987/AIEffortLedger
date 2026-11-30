@@ -251,3 +251,10 @@ A result with `is_error` gets no size counters, because the edit changed no file
   includes the run time of the tool after the approval. Hooks give the instant (Phase 3).
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
   provider. To specify with a real sample, at the start of Phase 2.
+- Three record types of the native logs that neither the table of Records and events nor the list of the types that
+  produce no event names, so that each gives one warning for each format version: `continued-in`, which names the
+  session in which a session continues; `fork-context-ref`, which names an agent, the session of its parent, and the
+  last record of the context of that session; and `progress`, the event of a hook with the tool call it belongs to.
+  To rule: whether each produces no event, as the other types of that list do, or gives one — a session that
+  continues in another session is one session or a forked session (Forks), and the event of a hook belongs to
+  Phase 3. To specify with a survey of the fields of the three records, by field names only.
