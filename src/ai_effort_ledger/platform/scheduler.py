@@ -226,8 +226,8 @@ def _windows_xml(executable: Path, store_folder: Path, hour: int, minute: int) -
     console window of the ingestion away. The `Arguments` hold each word quoted as the C
     runtime of the program reads it (`list2cmdline` writes those rules), so a store folder
     that ends with a backslash keeps it when the Task Scheduler runs the entry. The
-    declaration names UTF-16, the encoding of the file that `_write_temporary` writes, which
-    `schtasks` reads; it refuses the same document in UTF-8.
+    declaration names UTF-16 because `_write_temporary` writes the file in that encoding,
+    for the reason given there.
     """
     program = escape(str(executable))
     arguments = escape(
@@ -578,12 +578,10 @@ def _checked(
 
 
 def _write_temporary(text: str) -> Path:
-    """Write the text to a file of the temporary folder of the system and give its path.
-
-    The file is UTF-16 with a byte order mark, the line breaks of Windows, and a declaration
-    that names the encoding: the form in which `schtasks /Create /XML` reads the definition.
-    The same document in UTF-8 ends with exit code 1 and "cannot switch to another
-    encoding", the message of the parser of the Task Scheduler on the declaration.
+    """Write the text to a file of the temporary folder of the system and give its path, in
+    the bytes that `_utf_16` gives: the form in which `schtasks /Create /XML` reads the
+    definition. The same document in UTF-8 ends with exit code 1 and "cannot switch to
+    another encoding", the message of the parser of the Task Scheduler on the declaration.
     """
     descriptor, name = tempfile.mkstemp(prefix=f"{ENTRY_NAME}-", suffix=".xml")
     with os.fdopen(descriptor, "wb") as document:
