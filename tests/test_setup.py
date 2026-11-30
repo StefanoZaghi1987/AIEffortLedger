@@ -3,7 +3,6 @@ configuration they write, the person configuration they create, the machine labe
 retention with its advice, the scheduled ingestion with the consent of the person, and the
 first ingestion (command-line.md › Setup, ingestion.md › Frequency)."""
 
-import codecs
 import contextlib
 import json
 import os
@@ -19,7 +18,6 @@ from unittest import mock
 
 import support
 from ai_effort_ledger import adapters, configuration, events, ingestion, platform, setup, store
-from ai_effort_ledger.platform import scheduler
 
 SYSTEM = running_system()
 """The system of the machine that runs the tests; a test that names another system gives it
@@ -625,22 +623,22 @@ class WindowsEntryXml(unittest.TestCase):
     to (Task 44, plan Step 4; the probe with the real scheduler is deferred to the owner)."""
 
     def test_store_path_with_non_ascii_letters_is_written_unchanged(self) -> None:
-        """A store folder whose path holds `à` is in the written XML unchanged, after the
-        round trip through the file the XML is written to with the encoding of the writer,
-        UTF-16 with a byte order mark, which the Task Scheduler reads."""
+        """A store folder whose path holds `à` is in the file that a create hands to
+        `schtasks /XML` unchanged, read as UTF-16, the encoding in which the file is written;
+        the bytes of that file are those of test_platform.py."""
+        held: dict[str, bytes] = {}
+
+        def run(words: list[str]) -> subprocess.CompletedProcess:
+            """The fake of `schtasks`: it keeps the bytes of the file that the create names."""
+            if words[:2] == ["schtasks", "/Create"]:
+                held["xml"] = Path(words[words.index("/XML") + 1]).read_bytes()
+            return subprocess.CompletedProcess(words, 0, "", "")
+
         with support.TemporaryFolder() as base:
             store_folder = base / "café à product"
-            document = platform.entry_definition("windows", EXECUTABLE, store_folder, "12:00")
-            text = document[f"{platform.ENTRY_NAME}.xml"]
-            written = scheduler._write_temporary(text)
-            try:
-                data = written.read_bytes()
-            finally:
-                written.unlink()
-        self.assertEqual(data[:2], codecs.BOM_UTF16_LE)
-        decoded = data.decode("utf-16")
-        self.assertIn(str(store_folder), decoded)
-        self.assertEqual(decoded.replace("\r\n", "\n"), text)
+            platform.create_entry(
+                "windows", EXECUTABLE, store_folder, "12:00", run, base, {}, None)
+        self.assertIn(str(store_folder), held["xml"].decode("utf-16"))
 
 
 if __name__ == "__main__":
