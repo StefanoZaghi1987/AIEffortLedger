@@ -164,7 +164,7 @@ def _stored_owner(
     if not (isinstance(native, str) and native):
         return None
     owner = owner_of(key[1], native)
-    response = advised_response(native)
+    response = advised_response(native) if event.get("kind") == "agent_output" else None
     if owner is None and response is not None:
         owner = owner_of(key[1], response)
     return owner if owner is not None and owner != key else None
