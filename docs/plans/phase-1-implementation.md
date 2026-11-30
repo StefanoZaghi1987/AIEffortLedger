@@ -1,8 +1,6 @@
 # Phase 1 Implementation Plan — the daily timesheet of one person
 
-Status: executed up to 2026-11-27. The state of each task lives in `backlog/` and in git: the step boxes below
-record the intention as written, not its progress. In the release commit of Task 66 this line becomes
-`Status: completed`.
+Status: completed
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to
 > implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Each task has a Backlog.md task
