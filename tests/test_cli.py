@@ -225,7 +225,7 @@ def write_session(world: World, logs: Path) -> Path:
     support.write_session(logs, "session-one",
                           [support.prompt_record("Invented prompt text.", PROMPT_AT, UUID_ONE)],
                           {}, world.home / "work")
-    path = logs / "session-one.jsonl"
+    path = support.session_file(logs, "session-one")
     settle([path])
     return path
 
@@ -1548,7 +1548,7 @@ class TestUtf8Outputs(unittest.TestCase):
             logs, "session-one",
             [support.prompt_record("Invented prompt text.", PROMPT_AT, UUID_ONE)],
             {}, base / "project-表")
-        settle([logs / "session-one.jsonl"])
+        settle([support.session_file(logs, "session-one")])
         set_up(world, world.store, recorded=str(world.store), logs=[logs])
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
@@ -2911,7 +2911,7 @@ class TestEntryActions(unittest.TestCase):
                 support.prompt_record("Invented prompt text.", PROMPT_AT,
                                       "3f1c0000-0000-4000-8000-0000000000b2")],
                 {}, world.home / "work")
-            settle([other / "session-one.jsonl"])
+            settle([support.session_file(other, "session-one")])
             world.machine.mkdir(parents=True, exist_ok=True)
             world.store.mkdir(parents=True, exist_ok=True)
             configuration.create_person_configuration(world.store, ZONE)
@@ -3579,7 +3579,7 @@ class TestTimesheetActions(unittest.TestCase):
             support.output_record("Invented response text.", "2026-11-24T09:01:00.000Z",
                                   "3f1c0000-0000-4000-8000-0000000000b1", "msg-invented-1")],
             {}, world.home / "work")
-        path = logs / "session-one.jsonl"
+        path = support.session_file(logs, "session-one")
         if settled:
             settle([path])
         set_up(world, world.store, recorded=str(world.store), logs=[logs])

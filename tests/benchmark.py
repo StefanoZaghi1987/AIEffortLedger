@@ -43,6 +43,11 @@ from ai_effort_ledger.events import format_instant, writer_version
 from ai_effort_ledger.ingestion.run import DEVELOPMENT_VARIABLE
 from ai_effort_ledger.platform import machine_folder
 
+LAUNCH_FOLDER = "D--Work-Product"
+"""The name of the launch folder below the folder of native logs of the probe in which the
+sessions are written, as the native logs of Claude Code hold them
+(claude-code-adapter.md › Native logs): an invented name."""
+
 SETTLE_TIME = DEFAULT_SETTLE_TIME
 """The settle time of the probe, two of which separate the time of change of every file of
 a session from the instant of the run: the default of the reader of the person
@@ -330,7 +335,8 @@ def _write_session(
         stamped["cwd"] = str(cwd)
         lines_of_file.append(
             json.dumps(stamped, separators=(",", ":"), ensure_ascii=False))
-    path = folder / f"{session_id}.jsonl"
+    path = folder / LAUNCH_FOLDER / f"{session_id}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(line + "\n" for line in lines_of_file), encoding="utf-8")
     settled = datetime.now(timezone.utc).timestamp() - 2 * SETTLE_TIME
     os.utime(path, (settled, settled))

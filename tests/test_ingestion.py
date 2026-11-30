@@ -34,13 +34,14 @@ def write_log(path: Path, text: str) -> Path:
 
 def session_files(logs: Path, session_id: str, subagents: tuple[str, ...]) -> SessionFiles:
     """The files of one session of Claude Code in a folder of native logs: the file of the
-    main agent and the file of each named subagent."""
+    main agent and the file of each named subagent, inside the launch folder of the tests."""
+    launch = logs / support.LAUNCH_FOLDER
     return SessionFiles(
         "claude-code",
         session_id,
         logs,
-        logs / f"{session_id}.jsonl",
-        {name: logs / session_id / "subagents" / f"agent-{name}.jsonl" for name in subagents},
+        launch / f"{session_id}.jsonl",
+        {name: launch / session_id / "subagents" / f"agent-{name}.jsonl" for name in subagents},
     )
 
 
@@ -473,7 +474,7 @@ def write_prompt_session(logs: Path, cwd: Path, session_id: str = "session-one")
     """Write a settled session that holds one prompt of the person into the folder of native
     logs, and give the path of its file."""
     support.write_session(logs, session_id, [prompt_of(_UUID_ONE)], {}, cwd)
-    path = logs / f"{session_id}.jsonl"
+    path = support.session_file(logs, session_id)
     settle([path])
     return path
 
@@ -593,12 +594,12 @@ class RunIngestion(unittest.TestCase):
             product.mkdir(parents=True)
             write_remote_repository(product)
             support.write_session(world.logs, "session-one", [prompt_of(_UUID_ONE)], {}, product)
-            settle([world.logs / "session-one.jsonl"])
+            settle([support.session_file(world.logs, "session-one")])
             library = world.home / "work" / "library"
             library.mkdir()
             root_name = write_root_repository(library)
             support.write_session(world.logs, "session-two", [prompt_of(_UUID_TWO)], {}, library)
-            settle([world.logs / "session-two.jsonl"])
+            settle([support.session_file(world.logs, "session-two")])
             ingest(world)
             stored = stored_events(world.store_folder)
             kept = json.loads(
@@ -746,14 +747,14 @@ class RunIngestion(unittest.TestCase):
         with support.TemporaryFolder() as base:
             world = build_world(base)
             support.write_session(world.logs, "session-one", records, {}, world.home / "work")
-            settle([world.logs / "session-one.jsonl"])
+            settle([support.session_file(world.logs, "session-one")])
             warned = ingest(world)
         self.assertEqual(tool_warnings(warned), ["mcp__invented__lookup"])
         self.assertEqual(warned.sources[0].new_events, 4)
         with support.TemporaryFolder() as base:
             world = build_world(base)
             support.write_session(world.logs, "session-one", records, {}, world.home / "work")
-            settle([world.logs / "session-one.jsonl"])
+            settle([support.session_file(world.logs, "session-one")])
             ruled = ingest(world, person=person_with(
                 [configuration.CategoryRule("mcp__*", "other", 1)]))
         self.assertEqual(tool_warnings(ruled), [])
@@ -851,7 +852,7 @@ class RunIngestion(unittest.TestCase):
             world = build_world(base)
             support.write_session(world.logs, "session-one",
                                   [prompt_of(_UUID_ONE), response], {}, world.home / "work")
-            settle([world.logs / "session-one.jsonl"])
+            settle([support.session_file(world.logs, "session-one")])
             with mock.patch(package_version, return_value="0.1.0"), \
                     mock.patch(no_advisors, return_value=None):
                 first = ingest(world, environ={})
@@ -896,7 +897,7 @@ class RunIngestion(unittest.TestCase):
                                                     {"file_path": "invented.py"}, _TOOL_AT,
                                                     _UUID_TWO, "msg_tool_01")],
                                   {}, world.home / "work")
-            touch([more / "session-two.jsonl"])
+            touch([support.session_file(more, "session-two")])
             result = ingest(world, machine=machine_for([world.logs, more]))
         self.assertEqual(len(result.sources), 2)
         self.assertEqual(result.sources[0],
@@ -921,7 +922,7 @@ class RunIngestion(unittest.TestCase):
                                                     {"file_path": "invented.py"}, _TOOL_AT,
                                                     _UUID_ONE, "msg_tool_01")],
                                   {}, product)
-            touch([world.logs / "session-one.jsonl"])
+            touch([support.session_file(world.logs, "session-one")])
             previous = ingestion.SourcesState()
             previous.folders[str(world.logs)] = "2026-11-10T12:00:00.000Z"
             previous.save(ingestion.sources_path(world.machine_folder, world.store_folder,
@@ -949,8 +950,8 @@ class RunIngestion(unittest.TestCase):
                                   world.home / "work")
             support.write_session(folder / ".claude" / "projects", "session-one",
                                   [prompt_of(_UUID_ONE)], {}, world.home / "work")
-            settle([folder / "session-one.jsonl",
-                    folder / ".claude" / "projects" / "session-one.jsonl"])
+            settle([support.session_file(folder, "session-one"),
+                    support.session_file(folder / ".claude" / "projects", "session-one")])
             machine = configuration.MachineConfiguration(
                 machine=MACHINE, installation=None, salt=None, store=None,
                 native_logs={"claude-code": [str(folder)],

@@ -384,20 +384,34 @@ def queue_record(text: str, instant: str) -> dict[str, Any]:
     }
 
 
+LAUNCH_FOLDER = "D--Work-Product"
+"""The name of the launch folder below a folder of native logs in which the tests write
+their sessions, as the native logs of Claude Code hold them (claude-code-adapter.md ›
+Native logs): an invented name, from which the adapter reads no identity."""
+
+
+def session_file(folder: Path, session_id: str) -> Path:
+    """The file of the main agent of a session that `write_session` wrote below `folder`."""
+    return folder / LAUNCH_FOLDER / f"{session_id}.jsonl"
+
+
 def write_session(
     folder: Path,
     session_id: str,
     records: Sequence[dict[str, Any]],
     subagents: Mapping[str, Sequence[dict[str, Any]]],
     cwd: Path,
+    launch_folder: str = LAUNCH_FOLDER,
 ) -> None:
-    """Write the files of one session into a folder of native logs: the file of the main
-    agent, and the file of each subagent below `<session>/subagents/`. Every record is
-    stamped with the session and the cwd; a session with no records gets no main file."""
+    """Write the files of one session into the launch folder below a folder of native logs:
+    the file of the main agent, and the file of each subagent below `<session>/subagents/`.
+    Every record is stamped with the session and the cwd; a session with no records gets no
+    main file."""
+    launch = folder / launch_folder
     if records:
-        _write_log(folder / f"{session_id}.jsonl", session_id, records, cwd)
+        _write_log(launch / f"{session_id}.jsonl", session_id, records, cwd)
     for name, agent_records in subagents.items():
-        _write_log(folder / session_id / "subagents" / f"agent-{name}.jsonl",
+        _write_log(launch / session_id / "subagents" / f"agent-{name}.jsonl",
                    session_id, agent_records, cwd)
 
 
@@ -419,9 +433,9 @@ def _write_log(
 
 
 def copy_fixture(name: str, folder: Path, cwd: Path) -> Path:
-    """Copy the fixture `name` into `folder` as a native log, with the given cwd in every
-    record, and return the path of the copy. A line that is not a JSON record stays as it is,
-    so that a fixture can hold a line that warns."""
+    """Copy the fixture `name` into the launch folder below `folder` as a native log, with
+    the given cwd in every record, and return the path of the copy. A line that is not a
+    JSON record stays as it is, so that a fixture can hold a line that warns."""
     lines = []
     source = (_FIXTURES / f"{name}.jsonl").read_text(encoding="utf-8")
     for line in source.splitlines():
@@ -432,7 +446,8 @@ def copy_fixture(name: str, folder: Path, cwd: Path) -> Path:
             continue
         record["cwd"] = str(cwd)
         lines.append(json.dumps(record, separators=(",", ":"), ensure_ascii=False))
-    target = folder / f"{name}.jsonl"
+    target = folder / LAUNCH_FOLDER / f"{name}.jsonl"
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     return target
 

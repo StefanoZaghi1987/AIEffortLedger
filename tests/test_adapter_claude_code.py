@@ -323,25 +323,59 @@ class TestSessions(unittest.TestCase):
     folder of Claude Desktop."""
 
     def test_sessions_of_a_folder(self) -> None:
+        """A folder of native logs holds one launch folder for each working folder of its
+        sessions, and the sessions lie inside them: a `<session>.jsonl` file is the file of
+        the main agent of a session, and `<session>/subagents/agent-<agent>.jsonl` the file
+        of one subagent (claude-code-adapter.md › Native logs)."""
         record = support.prompt_record("Invented text.", _INSTANT, _UUID)
         with support.TemporaryFolder() as folder:
             projects = folder / "projects"
+            launch = projects / support.LAUNCH_FOLDER
             support.write_session(
                 projects, "session-1", [record],
                 {"a1": [support.prompt_record("Invented for the agent.", _INSTANT, _UUID)]},
                 folder / "work")
             support.write_session(projects, "session-2", [], {"b2": [record]}, folder / "work")
-            (projects / "notes.txt").write_text("invented", encoding="utf-8")
-            (projects / "plain").mkdir()
-            (projects / "plain" / "keep.jsonl").write_text("invented", encoding="utf-8")
+            (launch / "notes.txt").write_text("invented", encoding="utf-8")
+            (launch / "plain").mkdir()
+            (launch / "plain" / "keep.jsonl").write_text("invented", encoding="utf-8")
             found = claude_code.ClaudeCodeAdapter().sessions("claude-code", projects)
         self.assertEqual(found, [
             adapters.SessionFiles(
-                "claude-code", "session-1", projects, projects / "session-1.jsonl",
-                {"a1": projects / "session-1" / "subagents" / "agent-a1.jsonl"}),
+                "claude-code", "session-1", projects, launch / "session-1.jsonl",
+                {"a1": launch / "session-1" / "subagents" / "agent-a1.jsonl"}),
             adapters.SessionFiles(
                 "claude-code", "session-2", projects, None,
-                {"b2": projects / "session-2" / "subagents" / "agent-b2.jsonl"}),
+                {"b2": launch / "session-2" / "subagents" / "agent-b2.jsonl"}),
+        ])
+
+    def test_sessions_of_the_launch_folders_of_a_folder(self) -> None:
+        """The sessions of a folder of native logs lie inside its launch folders, one for
+        each working folder of a session: the adapter finds the sessions of every launch
+        folder, a session with its subagent among them, in the order of their identifiers.
+        A `.jsonl` file that lies directly in the folder of native logs is in no launch
+        folder, so it is no session (claude-code-adapter.md › Native logs)."""
+        record = support.prompt_record("Invented text.", _INSTANT, _UUID)
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            support.write_session(projects, "session-1", [record], {"a1": [record]},
+                                  folder / "work", launch_folder="D--Work-One")
+            support.write_session(projects, "session-2", [record], {},
+                                  folder / "work", launch_folder="D--Work-Two")
+            (projects / "stray.jsonl").write_text("invented", encoding="utf-8")
+            self.assertFalse((projects / "session-1.jsonl").exists())
+            self.assertTrue(
+                (projects / "D--Work-One" / "session-1" / "subagents"
+                 / "agent-a1.jsonl").is_file())
+            found = claude_code.ClaudeCodeAdapter().sessions("claude-code", projects)
+        self.assertEqual(found, [
+            adapters.SessionFiles(
+                "claude-code", "session-1", projects,
+                projects / "D--Work-One" / "session-1.jsonl",
+                {"a1": projects / "D--Work-One" / "session-1" / "subagents"
+                 / "agent-a1.jsonl"}),
+            adapters.SessionFiles("claude-code", "session-2", projects,
+                                  projects / "D--Work-Two" / "session-2.jsonl", {}),
         ])
 
     def test_sessions_of_a_missing_folder(self) -> None:
@@ -394,7 +428,7 @@ class TestSessions(unittest.TestCase):
             support.write_session(projects, "session-1", [record], {}, folder / "work")
             support.write_session(projects, "session-2", [record],
                                   {"b2": [record]}, folder / "work")
-            subagents = projects / "session-2" / "subagents"
+            subagents = (projects / support.LAUNCH_FOLDER / "session-2" / "subagents")
             listing = Path.glob
 
             def vanishing(source, *arguments, **keywords):
@@ -408,9 +442,9 @@ class TestSessions(unittest.TestCase):
                 found = adapter.sessions("claude-code", projects)
         self.assertEqual(found, [
             adapters.SessionFiles("claude-code", "session-1", projects,
-                                  projects / "session-1.jsonl", {}),
+                                  support.session_file(projects, "session-1"), {}),
             adapters.SessionFiles("claude-code", "session-2", projects,
-                                  projects / "session-2.jsonl", {}),
+                                  support.session_file(projects, "session-2"), {}),
         ])
 
     def test_desktop_folders_are_searched(self) -> None:
@@ -424,10 +458,12 @@ class TestSessions(unittest.TestCase):
             found = claude_code.ClaudeCodeAdapter().sessions("claude-desktop", recorded)
         self.assertEqual(found, [
             adapters.SessionFiles(
-                "claude-desktop", "session-1", first, first / "session-1.jsonl", {}),
+                "claude-desktop", "session-1", first,
+                first / support.LAUNCH_FOLDER / "session-1.jsonl", {}),
             adapters.SessionFiles(
                 "claude-desktop", "session-2", second, None,
-                {"b2": second / "session-2" / "subagents" / "agent-b2.jsonl"}),
+                {"b2": second / support.LAUNCH_FOLDER / "session-2" / "subagents"
+                 / "agent-b2.jsonl"}),
         ])
 
 
@@ -592,7 +628,7 @@ class TestReadSessions(unittest.TestCase):
             with main.open("ab") as stream:
                 stream.write(b"a line still being written")
             whole = support.copy_fixture("prompt", projects, folder / "work")
-            agent = projects / "invalid_line" / "subagents" / "agent-a1.jsonl"
+            agent = main.parent / "invalid_line" / "subagents" / "agent-a1.jsonl"
             agent.parent.mkdir(parents=True)
             agent.write_text(main.read_text(encoding="utf-8"), encoding="utf-8")
             found = adapter.sessions("claude-code", projects)
@@ -643,7 +679,7 @@ class TestReadSessions(unittest.TestCase):
                 for path in [session.main, *session.subagents.values()]:
                     if path is not None:
                         os.utime(path, (past, past))
-            gone = projects / "session-2.jsonl"
+            gone = support.session_file(projects, "session-2")
             gone.unlink()
             result = adapter.read_sessions(found, context)
         self.assertEqual([event["session_id"] for event in result.events], ["session-1"])
@@ -1875,7 +1911,7 @@ class TestCompleteEvents(unittest.TestCase):
                     "3f1c0000-0000-4000-8000-000000000416", "msg_gate_09"),
             ]
             support.write_session(projects, "session-1", records, {}, folder / "work")
-            main = projects / "session-1.jsonl"
+            main = support.session_file(projects, "session-1")
             os.utime(main, (first_now.timestamp(), first_now.timestamp()))
             sessions = adapter.sessions("claude-code", projects)
             early = adapter.read_sessions(sessions, early_context)
@@ -1909,7 +1945,7 @@ class TestCompleteEvents(unittest.TestCase):
                 "More invented text of the person.", _INSTANT,
                 "3f1c0000-0000-4000-8000-000000000418")
             support.write_session(projects, "session-1", [first], {}, folder / "work")
-            main = projects / "session-1.jsonl"
+            main = support.session_file(projects, "session-1")
             with main.open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(second))
             os.utime(main, (first_now.timestamp(), first_now.timestamp()))
