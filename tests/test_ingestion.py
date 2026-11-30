@@ -153,6 +153,24 @@ class SessionsToRead(unittest.TestCase):
                 self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY),
                                  [session] if selected else [], recorded)
 
+    def test_a_writer_that_is_no_version_stops_the_selection(self) -> None:
+        """A writer that is no version stops the selection with the `ValueError` of
+        `version_key`, as an event that holds such a writer version is a broken line: it
+        never counts every file as read by an older version, which would read them all at
+        every ingestion. A recorded text that is no version counts as older alone: its file
+        is read, and once the ingestion records the writer version, it is at rest."""
+        with support.TemporaryFolder() as base:
+            session = one_subagent_session(base)
+            state = state_with_files(session)
+            alpha = str(session.subagents["alpha"])
+            state.file_versions[alpha] = "not a version"
+            self.assertEqual(
+                ingestion.sessions_to_read(state, [session], [], READ_BY), [session])
+            state.file_versions[alpha] = READ_BY
+            self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [])
+            with self.assertRaises(ValueError):
+                ingestion.sessions_to_read(state, [session], [], "not a version")
+
 
 class LostEvents(unittest.TestCase):
     """The warning for the native logs that the retention of an agent tool can have deleted."""
