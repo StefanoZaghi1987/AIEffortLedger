@@ -191,11 +191,15 @@ def _changed(state: SourcesState, session: SessionFiles, writer: str) -> bool:
 
 def _read_by_older(recorded: str | None, writer: str) -> bool:
     """Whether the version that the record holds for a file is older than the writer, by the
-    order of writer versions (event-schema.md › Fields); no version is older."""
+    order of writer versions (event-schema.md › Fields); no version is older, and so is a
+    recorded text that is no version. The writer version is read outside that indulgence:
+    one that is no version raises `ValueError` and stops the ingestion, as an event that
+    holds such a version is a broken line."""
     if recorded is None:
         return True
+    writer_key = version_key(writer)
     try:
-        return version_key(recorded) < version_key(writer)
+        return version_key(recorded) < writer_key
     except ValueError:
         return True
 
