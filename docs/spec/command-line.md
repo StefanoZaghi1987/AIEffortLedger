@@ -382,3 +382,10 @@ file; the stop error `frozen_other_machine` names the identifier and carries no 
   cannot hold both texts), and the alternative — one code with a second text of
   `TEXT_VARIANTS` — is a mechanism that today only a stop error carries. To rule: this name,
   or another; the texts and the row follow the code.
+- A session identifier that two launch folders of one folder of native logs hold
+  ([claude-code-adapter.md](claude-code-adapter.md) › Native logs): the name of a launch folder
+  plays no part in the identity of a session, so the adapter finds the session twice; the ledger
+  reads it in the first launch folder, by the order of their names, and skips the second with
+  `ambiguous_session_folder`, whose text names the folder of native logs twice. To rule: the
+  launch folder that wins, and how the warning names the two; the evidence is whether the native
+  logs of an agent tool hold such a pair.
