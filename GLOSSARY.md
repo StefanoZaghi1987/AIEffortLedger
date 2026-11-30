@@ -69,6 +69,11 @@ session that starts with a copy of its history.
 _Italian_: sessione
 _Avoid_: chat, conversation, transcript (the transcript is a source, not the session)
 
+**Launch folder**:
+The folder of the native logs that holds the files of the sessions that an agent tool started from one working
+folder; its name plays no part in the identity of a session.
+_Italian_: cartella di avvio
+
 **Fork instant**:
 The timestamp of the last record that a forked session shares with its original.
 _Italian_: istante del fork

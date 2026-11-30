@@ -384,8 +384,9 @@ file; the stop error `frozen_other_machine` names the identifier and carries no 
   or another; the texts and the row follow the code.
 - A session identifier that two launch folders of one folder of native logs hold
   ([claude-code-adapter.md](claude-code-adapter.md) › Native logs): the name of a launch folder
-  plays no part in the identity of a session, so the adapter finds the session twice; the ledger
-  reads it in the first launch folder, by the order of their names, and skips the second with
-  `ambiguous_session_folder`, whose text names the folder of native logs twice. To rule: the
-  launch folder that wins, and how the warning names the two; the evidence is whether the native
-  logs of an agent tool hold such a pair.
+  plays no part in the identity of a session, so the adapter finds the session twice. Of the
+  sessions that an ingestion selects, the ledger reads the first, by the order of the launch
+  folder names, and skips the later one with `ambiguous_session_folder`, whose text names the
+  folder of native logs twice; when the files of one copy alone changed, that copy is read and no
+  warning comes. To rule: the launch folder that wins, and how the warning names the two; the
+  evidence is whether the native logs of an agent tool hold such a pair.
