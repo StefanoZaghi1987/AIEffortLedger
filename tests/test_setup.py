@@ -3,6 +3,7 @@ configuration they write, the person configuration they create, the machine labe
 retention with its advice, the scheduled ingestion with the consent of the person, and the
 first ingestion (command-line.md › Setup, ingestion.md › Frequency)."""
 
+import codecs
 import contextlib
 import json
 import os
@@ -18,6 +19,7 @@ from unittest import mock
 
 import support
 from ai_effort_ledger import adapters, configuration, events, ingestion, platform, setup, store
+from ai_effort_ledger.platform import scheduler
 
 SYSTEM = running_system()
 """The system of the machine that runs the tests; a test that names another system gives it
@@ -624,14 +626,21 @@ class WindowsEntryXml(unittest.TestCase):
 
     def test_store_path_with_non_ascii_letters_is_written_unchanged(self) -> None:
         """A store folder whose path holds `à` is in the written XML unchanged, after the
-        round trip through the file the XML is written to with the encoding of the writer."""
+        round trip through the file the XML is written to with the encoding of the writer,
+        UTF-16 with a byte order mark, which the Task Scheduler reads."""
         with support.TemporaryFolder() as base:
             store_folder = base / "café à product"
             document = platform.entry_definition("windows", EXECUTABLE, store_folder, "12:00")
             text = document[f"{platform.ENTRY_NAME}.xml"]
-            written = base / "entry.xml"
-            written.write_text(text, encoding="utf-8", newline="\n")
-            self.assertIn(str(store_folder), written.read_text(encoding="utf-8"))
+            written = scheduler._write_temporary(text)
+            try:
+                data = written.read_bytes()
+            finally:
+                written.unlink()
+        self.assertEqual(data[:2], codecs.BOM_UTF16_LE)
+        decoded = data.decode("utf-16")
+        self.assertIn(str(store_folder), decoded)
+        self.assertEqual(decoded.replace("\r\n", "\n"), text)
 
 
 if __name__ == "__main__":

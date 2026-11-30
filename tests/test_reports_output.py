@@ -1115,7 +1115,7 @@ class FakeScheduler:
             return subprocess.CompletedProcess(words, 0 if held else 1, stdout, "")
         if (words[:5] == ["schtasks", "/Create", "/TN", ENTRY_NAME, "/XML"]
                 and words[6:] == ["/F"]):
-            self.document = Path(words[5]).read_text(encoding="utf-8")
+            self.document = Path(words[5]).read_text(encoding="utf-16")
             return subprocess.CompletedProcess(words, 0, "", "")
         if words == ["schtasks", "/Delete", "/TN", ENTRY_NAME, "/F"]:
             self.document = None

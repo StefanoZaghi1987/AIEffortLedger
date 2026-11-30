@@ -1,6 +1,7 @@
 """Tests of the platform module: folders, identifiers, salt, the lock of a store, and the
 entry of the scheduled ingestion."""
 
+import codecs
 import hashlib
 import plistlib
 import shlex
@@ -557,6 +558,34 @@ class TestSchedulerEntries(unittest.TestCase):
             self.assertEqual(created[:4], ["schtasks", "/Create", "/TN", platform.ENTRY_NAME])
             self.assertIn("/F", created)
             self.assertFalse(Path(created[created.index("/XML") + 1]).exists())
+
+    def test_windows_create_writes_utf_16_with_a_byte_order_mark(self) -> None:
+        """The file that a create hands to `schtasks /XML` is UTF-16 with a byte order mark,
+        with the line breaks of Windows, and its declaration names that encoding: `schtasks`
+        refuses the same document in UTF-8 ("cannot switch to another encoding") and takes it
+        in this form. Its content is the definition of the entry."""
+        held: dict[str, bytes] = {}
+
+        def run(words: list[str]) -> subprocess.CompletedProcess:
+            """The fake of `schtasks`: it keeps the bytes of the file that the create names."""
+            if words[:2] == ["schtasks", "/Create"]:
+                held["xml"] = Path(words[words.index("/XML") + 1]).read_bytes()
+            return subprocess.CompletedProcess(words, 0, "", "")
+
+        with support.TemporaryFolder() as folder:
+            store = folder / "café à product"
+            platform.create_entry("windows", _EXE, store, "12:00", run, folder, {}, None)
+            text = platform.entry_definition(
+                "windows", _EXE, store, "12:00")[f"{platform.ENTRY_NAME}.xml"]
+        data = held["xml"]
+        self.assertEqual(data[:2], codecs.BOM_UTF16_LE)
+        decoded = data.decode("utf-16")
+        self.assertTrue(decoded.startswith('<?xml version="1.0" encoding="UTF-16"?>\r\n'),
+                        decoded[:60])
+        self.assertNotIn("\n", decoded.replace("\r\n", ""))
+        self.assertNotIn("\r", decoded.replace("\r\n", ""))
+        self.assertEqual(decoded.replace("\r\n", "\n"), text)
+        self.assertIn(str(store), decoded)
 
     def test_remove_without_entry_returns_false(self) -> None:
         fake = _SchedulerRun({"/Query": (1, "ERROR: The system cannot find the file specified.")})

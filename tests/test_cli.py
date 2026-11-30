@@ -272,8 +272,8 @@ class GoneAfterSelection:
 class FakeRun:
     """A fake of the call of a scheduler program: it records every call and ends with its
     code, so no test reaches the scheduler of the machine that runs the tests. A temporary
-    XML that a call names is read and kept, so a test sees the entry the scheduler was
-    given."""
+    XML that a call names is read as the Task Scheduler reads it, in UTF-16, and kept, so a
+    test sees the entry the scheduler was given."""
 
     def __init__(self, code: int = 0) -> None:
         self.code = code
@@ -284,7 +284,7 @@ class FakeRun:
         self.calls.append(list(words))
         for word in words:
             if word.endswith(".xml") and Path(word).is_file():
-                self.documents.append(Path(word).read_text(encoding="utf-8"))
+                self.documents.append(Path(word).read_text(encoding="utf-16"))
         return subprocess.CompletedProcess(words, self.code, "", "")
 
 
