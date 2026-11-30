@@ -235,3 +235,9 @@ A result with `is_error` gets no size counters, because the edit changed no file
   includes the run time of the tool after the approval. Hooks give the instant (Phase 3).
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
   provider. To specify with a real sample, at the start of Phase 2.
+- How the adapter writes the token usage of another model inside one response: the `message.usage` of a response can
+  hold an `iterations` list whose items of type `advisor_message` carry their own `model` and token counts, while the
+  top-level counts are the sum of the items of type `message` only, so the Tokens table above gives no event the
+  advisor's tokens. Also not written: `output_tokens_details.thinking_tokens`, a part of `output_tokens` that is never
+  larger, and an `inference_geo` of empty text next to `global`. To rule at the start of Phase 2: the representation of
+  the advisor's usage (ADR 0023, ADR 0024) and whether the parts of a token category are kept.
