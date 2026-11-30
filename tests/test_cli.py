@@ -1495,6 +1495,27 @@ print(_running_context().executable)
 '''
 
 
+_FOLDERS_CHILD = '''\
+import os
+import sys
+from pathlib import Path
+
+from ai_effort_ledger.platform import machine_folder
+
+for system in sys.argv[1:]:
+    print(machine_folder(system, os.environ, Path.home()))
+'''
+
+
+def child_environ(world: World) -> dict[str, str]:
+    """The environment of a child process of the world: the environment of the world, and
+    its home folder in the variables that `Path.home()` reads — `HOME` on POSIX,
+    `USERPROFILE` on Windows — because macOS takes the machine-local data folder from the
+    home folder alone (architecture.md › Files of a machine), so a child without them reads
+    the machine configuration of the machine that runs the tests."""
+    return {**world.environ, "HOME": str(world.home), "USERPROFILE": str(world.home)}
+
+
 def run_child(words: list[str], environ: Mapping[str, str], out: Path,
               cwd: Path | None = None) -> subprocess.CompletedProcess:
     """One run of the child in a second process, whose standard output is the file that
@@ -1534,12 +1555,29 @@ class TestUtf8Outputs(unittest.TestCase):
             self.assertEqual(main(["ingest"], build_context(world)), 0)
         return world, logs
 
+    def test_the_child_finds_the_machine_folder_of_the_parent_on_every_system(self) -> None:
+        # macOS takes the machine-local data folder from the home folder alone, so a child
+        # that kept the home of the machine that runs the tests would miss the machine
+        # configuration of the world and read the one of that machine instead.
+        systems = ["Windows", "Darwin", "Linux"]
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            done = subprocess.run(
+                [sys.executable, "-I", "-c", _FOLDERS_CHILD, *systems],
+                env={**os.environ, **child_environ(world), "PYTHONIOENCODING": "utf-8"},
+                capture_output=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            found = done.stdout.decode("utf-8").splitlines()
+            expected = [str(platform.machine_folder(system, world.environ, world.home))
+                        for system in systems]
+            self.assertEqual(found, expected)
+
     def test_ingest_writes_the_envelope_of_the_folders_whole(self) -> None:
         with support.TemporaryFolder() as base:
             world, logs = self._world_outside_cp1252(base)
             out = base / "ingest.json"
             done = run_child(["ingest", "--store", str(world.store), "--json"],
-                             world.environ, out)
+                             child_environ(world), out)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(done.stderr, b"")
             envelope = json.loads(out.read_bytes().decode("utf-8"))
@@ -1551,7 +1589,7 @@ class TestUtf8Outputs(unittest.TestCase):
             world, _ = self._world_outside_cp1252(base)
             out = base / "sessions.txt"
             done = run_child(["sessions", "2026-11-20", "--store", str(world.store)],
-                             world.environ, out)
+                             child_environ(world), out)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertEqual(done.stderr, b"")
             self.assertIn("project-表", out.read_bytes().decode("utf-8"))
