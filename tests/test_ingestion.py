@@ -133,7 +133,6 @@ class SessionsToRead(unittest.TestCase):
             self.assertEqual(
                 ingestion.sessions_to_read(state, [session, other], [], READ_BY), [other])
 
-
     def test_file_read_by_an_older_version_is_read_again(self) -> None:
         """A file that an older version of the ledger read selects its session even when its
         size and its time of change are as the record holds them; a file recorded without a
