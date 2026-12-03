@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; an older ledger warns once for a report, not while events of a newer version exist (the ruling of the owner of 2026-12-01, no ADR)
 date: 2026-11-19
 ---
 

@@ -8,7 +8,9 @@ reads the table of Modules and the line of the build order from docs/spec/archit
 every import statement of the package from every file under `src/ai_effort_ledger/` — a module
 that a string loads at run time is not a statement — and names an import that the row of its module
 does not list, a dependency of a row that no file of the module imports, a dependency or an import
-that stands below its module in the line of the build order, and a cycle of the import graph.
+that stands below its module in the line of the build order, and a cycle of the import graph. A row
+whose module cell carries a mark such as "(Phase 2)" is skipped while no file or package of its
+module exists under `src/ai_effort_ledger/`.
 Run it with `python -I tests/style.py`; it exits 0 without findings and 1 with findings.
 """
 
@@ -25,6 +27,7 @@ PACKAGE = "ai_effort_ledger"
 WORD = re.compile(r"[A-Za-z0-9]+")
 PARTS = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+")
 TERM = re.compile(r"^\*\*(.+?)\*\*:")
+LATER_PHASE = re.compile(r"^`([^`]+)`\s*\(Phase [0-9]+\)$")
 
 
 def split_identifier(name: str) -> list[str]:
@@ -203,28 +206,35 @@ def _section_lines(text: str) -> list[tuple[int, str]]:
     return held
 
 
-def module_rows(text: str) -> tuple[dict[str, int], dict[str, frozenset[str] | None]]:
+def module_rows(
+    text: str,
+) -> tuple[dict[str, int], dict[str, frozenset[str] | None], frozenset[str]]:
     """Read the table of Modules of the architecture document: the rows between the heading
     `## Modules` and the next heading of the same or a higher level; a three-cell row of another
     part of the document is not a row of the table.
 
-    Returns the line of each row and the set of modules that its cell names: the cell `all` is
-    read as every module (None), the cell `—` as none.
+    Returns the line of each row, the set of modules that its cell names — the cell `all` is read
+    as every module (None), the cell `—` as none — and the rows whose module cell carries the mark
+    of a later phase, such as "`cost` (Phase 2)".
     """
     lines_at: dict[str, int] = {}
     listed: dict[str, frozenset[str] | None] = {}
+    later: set[str] = set()
     for number, line in _section_lines(text):
         if not line.startswith("| `"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) != 3:
             continue
-        name = cells[0].strip("`")
+        marked = LATER_PHASE.match(cells[0])
+        name = marked.group(1) if marked else cells[0].strip("`")
+        if marked:
+            later.add(name)
         held = None if cells[2].strip("`") == "all" else frozenset(
             piece.strip().strip("`") for piece in cells[2].split(",")) - {"—"}
         lines_at[name] = number
         listed[name] = held
-    return lines_at, listed
+    return lines_at, listed, frozenset(later)
 
 
 def build_order(text: str) -> list[list[str]]:
@@ -347,12 +357,14 @@ def module_findings(
     lines_at: dict[str, int],
     listed: dict[str, frozenset[str] | None],
     order: list[list[str]],
+    later: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Compare the imports of the package with the table and the line of the build order.
 
     A row that the table does not hold names no module, so every statement of its files is named;
     a row that the line of the build order does not place takes no part in the comparison of
-    order.
+    order. A row of a later phase is skipped while the package holds neither a file `<name>.py`
+    nor a folder `<name>/`, and is checked as any other row once it holds one.
     """
     edges = package_imports(base)
     places = {name: place for place, group in enumerate(order) for name in group}
@@ -371,6 +383,9 @@ def module_findings(
                          f"an import of '{reached}' that stands below '{own}' in the build order"))
     for own in sorted(lines_at):
         if listed[own] is None:
+            continue
+        if own in later and not (
+                (base / f"{own}.py").is_file() or (base / own).is_dir()):
             continue
         for held in sorted(listed[own]):
             if held not in edges.get(own, {}):
@@ -397,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     words, sequences = named_words((root / "GLOSSARY.md").read_text(encoding="utf-8"))
     document = root / "docs" / "spec" / "architecture.md"
     architecture = document.read_text(encoding="utf-8")
-    lines_at, listed = module_rows(architecture)
+    lines_at, listed, later = module_rows(architecture)
     order = build_order(architecture)
     findings = []
     for folder in ("src", "tests"):
@@ -409,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             findings.extend(check_file(path, words, sequences))
     findings.extend(
-        module_findings(root / "src" / PACKAGE, document, lines_at, listed, order))
+        module_findings(root / "src" / PACKAGE, document, lines_at, listed, order, later))
     for finding in findings:
         print(finding)
     return 1 if findings else 0

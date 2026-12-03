@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; no phase builds session titles or hourly rates (the ruling of the owner of 2026-11-27, no ADR)
 date: 2026-11-18
 ---
 

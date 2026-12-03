@@ -11,21 +11,24 @@ versions it supports; a record type or a structure it does not know produces a w
 format version, never an event with a guessed meaning.
 
 An adapter writes an event only when it is complete, that is, when no later record of the source can change it
-(ADR 0020). A response of a model is complete when a later record of the same agent exists, a tool call is complete
-when its tool result exists, and the events of a subagent are complete when the tool result that links the subagent to
-its call exists. When the files of a session have not changed for the settle time (default 4 hours, a single
-value of the person configuration), every event of the session is complete; a tool result that arrives later finds its
-tool call stored without size counters. An event that is not complete stays out of the store, and the next ingestion
-reads it again, so the same native log gives the same store at any hour of ingestion (ADR 0002). Three cases depend on
-the hour or the order of ingestion: a tool result that arrives after the settle time; a forked session whose copied
-events entered the store before the session that holds them as its own ([event-schema.md](event-schema.md) › Keys and
-invariants); and the repository identity, which the first ingestion of an event reads from the folder as it is at that
-hour (see Repository identity).
+(ADR 0020). A response of a model is complete when a later record of the same agent exists; a tool call is complete when
+its tool result exists, or, for a tool that the provider runs inside the response, when the response that holds it is
+complete; a decision request of a permission is complete when its tool result exists; and the events of a subagent are
+complete when the tool result that links the subagent to its call exists. When the files of a session have not changed
+for the settle time (default 4 hours, a single value of the person configuration), every event of the session is
+complete; a tool result that arrives later finds its tool call stored without size counters. An event that is not
+complete stays out of the store, and the next ingestion reads it again, so the same native log gives the same store at
+any hour of ingestion, once the settle time of each of its sessions passed (ADR 0002). Three cases depend on the hour or
+the order of ingestion: a tool result that arrives after the settle time; a forked session whose copied events entered
+the store before the session that holds them as its own ([event-schema.md](event-schema.md) › Keys and invariants); and
+the repository identity, which the first ingestion of an event reads from the folder as it is at that hour (see
+Repository identity).
 
-An adapter sets the invocation of each session from what the source shows, and writes the prompts of sessions that are
-not interactive as notifications. A value that the adapter does not know gives invocation `unknown` and a warning that
-names the value. When a later version of the ledger knows the value, a purge that names that version as its corrected
-version lets the next ingestion write the events again with their invocation, while the native log exists (ADR 0015).
+An adapter sets the invocation of each event from what the source shows, and writes a prompt whose invocation is neither
+interactive nor of unknown invocation as a notification. A value that the adapter does not know gives invocation
+`unknown` and a warning that names the value. When a later version of the ledger knows the value, a purge that names
+that version as its corrected version lets the next ingestion write the events again with their invocation, while the
+native log exists (ADR 0015).
 An adapter sets invocation `orchestrated` only when the source shows a sign of it.
 
 Each adapter maps native tool names to tool categories with its own table. Each ingestion warns once for each tool name
@@ -34,9 +37,12 @@ Matching); a category rule such as `mcp__*` → `other` stops the warnings for a
 
 Each adapter reads the folders of native logs that the machine configuration lists for each of its agent tools: setup
 writes there the folders that each agent tool uses on the machine, and the person can add more
-([command-line.md](command-line.md) › Setup). When two folders that the machine configuration records for one agent
-tool hold the same session identifier, the ledger reads the session in the first of the two folders and skips the
-reading of the later folder, with a warning that names both folders and the session. The ledger has these adapters:
+([command-line.md](command-line.md) › Setup). When two folders that the machine configuration records for one agent tool
+hold the same session identifier, the ledger reads the session in the first of the two folders by the order of the list
+of the machine configuration and skips the reading of the later folder, with a warning that names both folders and the
+session, counts the new events of the session for the first folder, and, when the copies of the session differ,
+completes with the exit code for incomplete figures ([command-line.md](command-line.md) › JSON documents). The ledger
+has these adapters:
 
 | Adapter (`source`) | Sources | Specification | Phase |
 |---|---|---|---|
@@ -45,25 +51,28 @@ reading of the later folder, with a warning that names both folders and the sess
 ## Store
 
 The store is a folder of segments (ADR 0010). Ingestion on a machine appends events only to the segments of that machine
-and never changes a segment of another machine. A lock per machine serializes ingestions that start at the same time,
-such as a scheduled run and a hook. Each machine keeps a local index derived from all segments; the index is never
-shared and can be rebuilt ([architecture.md](architecture.md) › Local index). Every read ignores the copies that a purge
-blocks, in any segment (see [event-schema.md](event-schema.md)). Before it appends an event, ingestion checks the purges
-of all segments, and it removes blocked copies from the segments of its own machine. A purge with a corrected version
-names the sessions that hold its keys. When a machine finds such a purge and its own version is that corrected version
-or newer, its next ingestion reads again those sessions whose native logs still exist, and the machine records the purge
-as applied; a machine with an older version leaves the purge to a later version.
+and never changes a segment of another machine. A lock of the machine and the store serializes ingestions that start at
+the same time, such as a scheduled run and a hook. Each machine keeps a local index derived from all segments; the index
+is never shared and can be rebuilt ([architecture.md](architecture.md) › Local index). Every read ignores the copies
+that a purge blocks, in any segment (see [event-schema.md](event-schema.md)). Before it appends an event, ingestion
+checks the purges of all segments, and it removes blocked copies from the segments of its own machine. A purge with a
+corrected version names the sessions that hold its keys. When a machine finds such a purge and its own version is that
+corrected version or newer, its next ingestion reads again those sessions whose native logs still exist, and the machine
+records the purge as applied; a machine with an older version leaves the purge to a later version.
 
 A segment has one writer, so two machines must never share an identifier, while a new identifier is always safe: the old
 segments only stop growing. At setup on a machine, the ledger creates a random machine identifier and keeps it in the
 machine configuration, in the machine-local data folder of the operating system ([architecture.md](architecture.md) ›
 Files of a machine), never in the store and never in a folder that a roaming profile copies. Next to it, the ledger
-keeps a salted hash of the installation identifier; when that hash changes, because a user profile was copied to another
-computer or a virtual machine was cloned, the ledger creates a new machine identifier; every command that writes checks
-the hash first. Where the operating system gives no identifier, this check does not apply. The salt is 32 random
-hexadecimal characters, and the salted hash is the SHA-256 hash of the UTF-8 bytes of the salt followed by the
-installation identifier, as lowercase hexadecimal text. The person gives each machine a machine label, which the
-machine writes in its own file of store metadata and reports show; the label can change at any time.
+keeps a salted hash of the installation identifier; when the installation identifier differs from the one the ledger
+hashed, the ledger creates a new machine identifier. A clone of a virtual machine can keep the installation identifier
+([installation-identifier-2026-12.md](../research/installation-identifier-2026-12.md)); when it does, it keeps the
+machine identifier of the original, and to give the clone its own, remove the machine configuration from its
+machine-local data folder and run `setup` again on it with the same options. Every command that writes checks the hash
+first. Where the operating system gives no identifier, this check does not apply. The salt is 32 random hexadecimal
+characters, and the salted hash is the SHA-256 hash of the UTF-8 bytes of the salt followed by the installation
+identifier, as lowercase hexadecimal text. The person gives each machine a machine label, which the machine writes in
+its own file of store metadata and reports show; the label can change at any time.
 
 The store folder has this layout, and every file has one writer (ADR 0010):
 
@@ -72,7 +81,7 @@ The store folder has this layout, and every file has one writer (ADR 0010):
 | `segments/<machine>/<YYYY-MM>.jsonl` | the events that the machine wrote in that month of `ingested_at` (UTC) | that machine |
 | `machines/<machine>.toml` | the store metadata of the machine: its label | that machine |
 | `configuration.toml` | the person configuration ([configuration.md](configuration.md)) | the person |
-| `frozen/<machine>/<id>.json` | a frozen report, as given ([command-line.md](command-line.md) › Frozen reports) | the machine that froze it, which alone removes it |
+| `frozen/<machine>/<id>.json` | a frozen report, as given ([command-line.md](command-line.md) › Frozen reports) | the machine that froze it, which alone removes it with `frozen remove` |
 
 A machine appends only to the segment of the current month, so an older segment changes only through a purge, which
 writes the new segment in a new file and then puts it in the place of the old one.
@@ -95,16 +104,34 @@ Native logs disappear after the retention period of their agent tool (30 days by
 therefore runs:
 
 - on a schedule much shorter than the shortest retention period of the sources in use (default: daily);
-- at the end of a session, through a hook of the agent tool where one exists (Phase 3);
-- before a worktree is removed, where the agent tool reports the removal, so that its repository identity is observed
-  while the folder exists (Phase 3).
+- at the end of a session of Claude Code, through the `SessionEnd` hook of the plugin of the ledger (Phase 3).
+
+The hook (Phase 3) is one command hook with `"async": true`, in exec form, that runs `ingest --detach`: its `command` is
+the plugin option `ledger_command`, `ai-effort-ledger` by default, which Claude Code substitutes into it (to confirm
+with the test install; see To be confirmed), so a person whose `PATH` does not hold the command gives its absolute path,
+which setup shows ([command-line.md](command-line.md) › Setup). With `--detach`, the command starts a copy of itself
+that is fully detached from Claude Code, with the means of the standard library — a new process session on macOS and
+Linux, a detached process on Windows — and with the machine-local data folder as its working folder, never the folder of
+the hook, and returns at once, so neither the end of the session nor the end of Claude Code waits for the ingestion or
+stops it; the lock serializes the copy with a scheduled ingestion that runs at the same time. The hook writes no event
+of its own; it only starts an ingestion of the native logs. An event of the session that is not complete yet, such as
+its last response, enters the store at the first ingestion after the settle time. The scheduled ingestion stays, for a
+session whose end runs no hook, such as one that ends in a crash, and for the events that the settle time completes when
+no session ends after them. A worktree needs no hook: when an agent tool removes a worktree before an ingestion reads
+its events, ingestion infers their repository identity from the nearest existing parent folder (ADR 0018; see Repository
+identity).
 
 Setup shows the scheduled task and creates it only when the person agrees, and only in a scheduler that keeps each task
 as its own entry: the Task Scheduler on Windows, a launchd agent on macOS, or a systemd user timer on Linux. The task is
 an entry of the ledger, so the ledger changes nothing that another program owns, and a command removes it. Where only
-cron exists, whose table of the person is one shared file, setup shows the line to add. The line writes every `%` of
-the installed command's path as `\%`, which cronie strips back to the percent before the shell runs the line. When
-the person does not agree, or the run cannot ask, such as a first run from a hook, setup only shows the task.
+cron exists, whose table of the person is one shared file, setup and `schedule show` show the whole line to add, in the
+text and in the JSON key `cron_line` ([command-line.md](command-line.md) › JSON documents). The line writes a `%` of the
+path of the installed command as `\%`, which cronie strips back to the percent before the shell runs the line, when the
+path holds an even number of backslashes right before the `%`, zero included. After an odd number the ledger has no form
+of the word that carries the `%` to the shell, so there is no line: setup and `schedule show` stop with the code of a
+wrong value that names the install folder. The store folder keeps its refusal: a `%` in it stops setup and
+`schedule create` with the code of a wrong value, because the person chooses that folder and can choose another. When
+the person does not agree, or the run cannot ask, such as a run without a terminal, setup only shows the task.
 
 The entry of the scheduled ingestion has the name `ai-effort-ledger-ingest`, by which `schedule show` and
 `schedule remove` find it. It runs the absolute path of the installed command `ai-effort-ledger` with
@@ -116,16 +143,16 @@ computer wakes. The advice of a scheduled ingestion names the retention period o
 names `loginctl enable-linger`, because a systemd user timer runs only while the person is logged in, unless linger
 is on for the person.
 
-For each folder of native logs, every ingestion records its own instant. When the time since the previous ingestion of a
-folder is longer than the retention period of its agent tool, the agent tool can have deleted files that changed after
-that ingestion before any ingestion read them: the ingestion warns that events may be lost, names the folder and the
-interval, and completes with the exit code for incomplete figures.
+For each folder of native logs, every ingestion records its own instant. Before it reads a file, the ingestion records
+its size and its time of change; the next ingestion reads the file again when one of them changed. When the time since
+the previous ingestion of a folder is longer than the retention period of its agent tool, the agent tool can have
+deleted files that changed after that ingestion before any ingestion read them: the ingestion warns that events may be
+lost, names the folder and the interval, and completes with the exit code for incomplete figures.
 
-Each adapter declares the retention setting of each of its agent tools, and which setting applies to each folder of
-native logs ([claude-code-adapter.md](claude-code-adapter.md) › Retention). Setup shows the retention period that the
-agent tool applies and what it means: events of a native log that a longer gap in ingestion lets the agent tool delete
-are lost, and a purge that names a corrected version brings back
-only events whose native log still exists (ADR 0015). Setup advises a longer retention period, shows the setting to
+Each adapter declares the retention setting of each of its agent tools ([claude-code-adapter.md](claude-code-adapter.md)
+› Retention). Setup shows the retention period that the agent tool applies and what it means: events of a native log
+that a longer gap in ingestion lets the agent tool delete are lost, and a purge that names a corrected version brings
+back only events whose native log still exists (ADR 0015). Setup advises a longer retention period, shows the setting to
 change, and states its cost: the native log keeps the text of prompts, responses, and code on the disk for longer. The
 person decides; the ledger never changes the settings of an agent tool.
 
@@ -139,9 +166,9 @@ exists.
 
 The remote is the first one in the list of preferred remote names of the person configuration (`["origin"]` by default)
 that the repository has, otherwise the first remote in the alphabetical order of the names, as text. Its URL becomes a
-repository identity in these steps: for a URL with a scheme (such as `https://` or `ssh://`), remove the scheme, the user
-information with any password or token, and the port; for an address without a scheme (`user@host:path`), remove the
-user and write `host:path` as `host/path`; remove a final `/`, then a final `.git`; write all in lower case. No
+repository identity in these steps: for a URL with a scheme (such as `https://` or `ssh://`), remove the scheme, the
+user information with any password or token, and the port; for an address without a scheme (`user@host:path`), remove
+the user and write `host:path` as `host/path`; remove a final `/`, then a final `.git`; write all in lower case. No
 credential reaches the store. When the SSH URL and the HTTPS URL of a repository differ only in these parts, the two
 clones have one repository identity. When a host writes them with different paths, an identity rule joins the two
 identities. The lower case also gives one repository identity to two repositories of one host whose paths differ only in
@@ -150,14 +177,14 @@ reads only the `config` file of the common git directory, without its `include` 
 A remote that is a local folder or a `file://` URL is not used, because its path names folders of the machine; the
 ledger takes the next remote, or the root commit.
 
-The root commit is the commit that the ledger reaches from `HEAD`, resolved through the reference files and
-`packed-refs`, by following the first parent of each commit until a commit has no parent. The ledger reads each commit
-as a loose object or from a pack file, with its deltas, using only the standard library (`zlib`), and keeps the root
-commit of each repository, so it reads the history of a repository once. It reads the remotes from `config` at every
-ingestion, so a remote that is added or changed applies to the events that later ingestions write. A repository that
-gets its first remote changes from a root-commit identity to a remote identity; an identity rule joins the two. The
-repository identity of a root commit is `root-commit:` followed by its hash. The reader covers the `files` reference
-backend and object names of 20 bytes (SHA-1).
+The root commit is the commit that the ledger reaches from the `HEAD` of the common git directory, resolved through the
+reference files and `packed-refs`, by following the first parent of each commit until a commit has no parent. The ledger
+reads each commit as a loose object or from a pack file, with its deltas, using only the standard library (`zlib`), and
+keeps the root commit of each repository, so it reads the history of a repository once. It reads the remotes from
+`config` at every ingestion, so a remote that is added or changed applies to the events that later ingestions write. A
+repository that gets its first remote changes from a root-commit identity to a remote identity; an identity rule joins
+the two. The repository identity of a root commit is `root-commit:` followed by its hash. The reader covers the `files`
+reference backend and object names of 20 bytes (SHA-1).
 A shallow clone, whose history stops before its root, and a repository the reader cannot read both leave no
 root-commit identity, and the ledger warns.
 
@@ -171,14 +198,14 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
 
 ## To be confirmed
 
-- How a hook of an agent tool triggers ingestion without delaying the end of the session. Facts for Claude Code
-  ([hooks](https://code.claude.com/docs/en/hooks)): `SessionEnd` hooks share a budget of 1.5 seconds, which a per-hook
-  `timeout` raises up to 60 seconds; a command hook with `"async": true` runs in the background, and Claude Code does
-  not enforce its `timeout`; `WorktreeRemove` fires only for a worktree that a `WorktreeCreate` hook created, so the
-  nearest existing parent folder (ADR 0018) still covers other worktrees. To specify at the start of Phase 3.
+- Whether the entry of the plugin in the marketplace of the repository installs as a `git-subdir` source pinned to the
+  release commit ([architecture.md](architecture.md) › Project structure), and whether Claude Code substitutes the
+  option `ledger_command`, and its default when the person gives none, into the `command` of the hook
+  (`docs/research/claude-code-plugin-2026-11.md`). When the `git-subdir` source fails, the entry is a relative path, and
+  the `version` of `plugin.json` changes only at a release, because Claude Code updates a plugin with a version only
+  when the version changes; when the default is not substituted, the option is required (Phase 3). The test install also
+  checks two limits: that Claude Code runs an async `SessionEnd` hook at the end of an interactive session, and that on
+  Windows the copy that `ingest --detach` starts outlives Claude Code when a job object holds its processes. To confirm
+  with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
 - How an adapter recognizes sessions that an orchestrator drives, and the session that started them: the native log
   of Claude Code shows no known sign. To specify with a real sample.
-- What setup shows the person where only cron exists: the sentences above say setup shows the line to add and name the
-  escape the line holds, while no output of Phase 1 renders the line itself — the setup text and the `schedule` text and
-  JSON document render the entry model, whose command holds the bare install path, and nothing reads the cron line back.
-  To rule: an output shows the escaped line, or the sentences name the model.

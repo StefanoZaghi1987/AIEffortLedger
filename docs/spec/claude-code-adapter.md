@@ -18,19 +18,21 @@ Setup records in the machine configuration the `projects/` folder of Claude Code
 `Claude/local-agent-mode-sessions/` of Claude Desktop when they exist on the machine, and the person can add more
 ([command-line.md](command-line.md) › Setup); a scheduled ingestion therefore does not depend on the environment
 variables of the scheduler. For `claude-desktop`, every ingestion reads each `.claude/projects/` folder below the
-recorded folder, so a session that starts after setup needs no new setup. Inside a folder of native logs,
-`<folder>/<session>.jsonl` holds the records of the main agent of a session, and
-`<folder>/<session>/subagents/agent-<agent>.jsonl` the records of one subagent. The name of `<folder>` comes from the
-launch folder of the session and plays no part in identity; the `cwd` of the records does. The adapter reads all the
-files of a session together ([event-schema.md](event-schema.md) › Keys and invariants).
+recorded folder, so a session that starts after setup needs no new setup. Inside a folder of native logs, `<launch
+folder>/<session>.jsonl` holds the records of the main agent of a session, and `<launch
+folder>/<session>/subagents/agent-<agent>.jsonl` the records of one subagent; a `.jsonl` file directly in the folder of
+native logs is in no launch folder and is no session. The name of the launch folder plays no part in the identity of a
+session; the `cwd` of the records gives the repository identity of its events. The adapter reads all the files of a
+session together ([event-schema.md](event-schema.md) › Keys and invariants).
 
-Each line of a file is one JSON record with a `type`. A record that is not valid JSON produces a warning with the file
-and the line number, and no event. A line whose bytes are not valid UTF-8 is such a record: the same warning
-and no event. The reading names the first 10 such lines of a file, and one further warning names the count of all the
-lines of the file that are not valid JSON. A last line without a line break is not read, and gives no warning, while the
-files of the session changed within the settle time, because Claude Code is still writing it; after the settle time it
-is read like any other line. A file of a session that is gone at the reading — the agent tool deleted it after the
-selection found it — produces one warning that names the file, and no event from it; the ingestion completes.
+Each line of a file is one JSON record with a `type`. A record that is not valid JSON, or that is valid JSON but no
+object, produces a warning with the file and the line number, and no event. A line whose bytes are not valid UTF-8 is
+such a record: the same warning and no event. The reading names the first 10 such records of a file, from this paragraph
+or from Records and events, and, when the file holds more than 10, one further warning names the count of all of them. A
+last line without a line break is not read, and gives no warning, while the files of the session changed within the
+settle time, because Claude Code is still writing it; after the settle time it is read like any other line. A file of a
+session that is gone at the reading — the agent tool deleted it after the selection found it — produces one warning that
+names the file, and no event from it; the ingestion completes with the exit code for incomplete figures.
 
 ## Retention
 
@@ -61,8 +63,10 @@ native logs after a session starts in any folder, stored or not. A value given o
 not visible to the ledger. The user settings file is
 `settings.json` in the folder that holds the recorded `projects/` folder of Claude Code, because a scheduled ingestion
 does not get the environment variables of the person (see Native logs). When the machine configuration records
-more than one such folder, each has its user settings file, and the shortest value applies as above; when it
-records none, no user settings file gives a value.
+more than one such folder, each has its user settings file, and the shortest value applies as above; for
+`desktopSessionCleanupPeriodDays` the shortest value above `0` applies, and no age limit holds only when every file
+gives `0` or nothing; when it records none, no user settings file gives a value. The managed settings file gives
+`desktopSessionCleanupPeriodDays` when it sets it, also `0`; then the user settings files give none.
 
 The HIPAA configuration is a setting of the organization, which Claude Code learns by fetching the policy of the
 organization from the server; it leaves no file that the ledger reads, so the ledger cannot tell that it applies and
@@ -96,31 +100,46 @@ no `parent_agent_id`, and a subagent of a subagent links the same way. `subagent
 
 | Record | Event | Event key and fields |
 |---|---|---|
-| `assistant` whose `message.model` does not start with `<` | `agent_output` | native identifier `message.id`; `model`; `tokens` and `token_parts` (see Tokens); `requests` and `price_factors` (see Requests and price factors); the `timestamp` of the last line of the response |
+| `assistant` whose `message.model` is a non-empty text that does not start with `<` | `agent_output` | native identifier `message.id`; `model`; `tokens` and `token_parts` (see Tokens); `requests` and `price_factors` (see Requests and price factors); the `timestamp` of the last line of the response |
 | each item of type `advisor_message` of the `message.usage.iterations` of such a record: the usage of another model that the response called | also `agent_output` | event identifier: that of the response, then `:advisor:`, then the position of the item among the `advisor_message` items of the response, counted from 0, which is its native identifier when the response has one; `model` of the item; `tokens` from the keys of the item (see Tokens); the `timestamp` of the response |
 | each `tool_use` block of an `assistant` record | `tool_call` | native identifier `tool_call:` and the `id` of the block; `call_id` is that `id`; `tool_name`; `tool_category` (see Tool categories); size counters (see Size counters) |
 | a `tool_use` block of `AskUserQuestion` or `ExitPlanMode` | also `decision_request` | native identifier `decision_request:question:` or `decision_request:plan_approval:` and the `id`; `decision_type` `question` or `plan_approval`; `call_id`; at the instant of the tool call |
 | each `tool_result` block of a `user` record | `tool_result` | native identifier `tool_result:` and the `tool_use_id`; `call_id` is the `tool_use_id` |
 | a `tool_result` of `AskUserQuestion` or `ExitPlanMode` | also `decision`, actor `human` | native identifier `decision:question:` or `decision:plan_approval:` and the `tool_use_id`; `call_id` |
 | a `tool_result` in a `user` record whose `permissionDecision.source` starts with `user` (`user_temporary`, `user_permanent`, `user_reject`) | also `decision_request` at the instant of the tool call, and `decision`, actor `human`, at the instant of the result | native identifiers `decision_request:permission:` and `decision:permission:` with the `tool_use_id`; `decision_type` `permission`; `call_id` |
-| in the file of the main agent, a `user` record without `tool_result` whose `origin.kind` is `human` and whose text, after leading spaces, does not start with `[Request interrupted by user` | `prompt`, or `notification` with `input_origin` `scripted` when the session is not interactive and not of unknown invocation | native identifier `uuid` |
+| in the file of the main agent, a `user` record without `tool_result` whose `origin.kind` is `human` and whose text, after leading spaces, does not start with `[Request interrupted by user` | `prompt`, or `notification` with `input_origin` `scripted` when the invocation of the event is neither `interactive` nor `unknown` | native identifier `uuid` |
 | a `user` record whose `origin.kind` is `task-notification`, `coordinator`, or `peer` | `notification` with `input_origin` `task_notification`, `coordinator`, or `peer` | native identifier `uuid` |
 | `queue-operation` with `operation` `enqueue` whose `content` is a text that, after leading spaces, does not start with `<` | `queued_message` | no native identifier: the event identifier of [event-schema.md](event-schema.md) › Keys and invariants |
 | in the file of a subagent, a `user` record without `tool_result` and without `origin.kind` `task-notification`, `coordinator`, or `peer` | `notification` with `input_origin` `parent`: the input that the starting agent gives to the subagent | native identifier `uuid` |
-| a `user` record whose text, after leading spaces, starts with `[Request interrupted by user` | also `interruption`, actor `human`; the record gives no `prompt` | native identifier `uuid` |
+| a `user` record without `tool_result` whose text, after leading spaces, starts with `[Request interrupted by user` | also `interruption`, actor `human`; the record gives no `prompt` | native identifier `uuid` |
 | each `server_tool_use` or `mcp_tool_use` block of an `assistant` record: a tool that the provider runs inside the response | `tool_call` without a tool result, complete with its response | native identifier `tool_call:` and the `id` of the block; `tool_name` is its `name` |
+
+One decision over each record, by the rows of this table, gives both the events of the record and their event
+identifiers, so the check of complete events and the writing of the events use the same identifiers.
+
+When more than one of these rules matches a `user` record, the first gives its input event: the row of a machine origin
+(`origin.kind` `task-notification`, `coordinator`, or `peer`), whether or not the record holds tool results; the rule of
+the text tags of a record that has no `origin` (see below), in the file of the main agent and in the file of a subagent
+alike; the parent row, in the file of a subagent; the row of the interruption; the row of the prompt. The last four need
+a record without tool results; because the parent row precedes the interruption row in the file of a subagent, an
+interrupted record gives an interruption only in the file of the main agent, and there the interruption replaces the
+prompt and the `scripted` notification of the prompt row.
 
 A decision that `permissionDecision.source` `config` gives is a configured rule with no time and no human signal; it
 produces no event. A `permissionDecision` on a `user` record with more than one `tool_result` block produces a warning
 and no decision request or decision, because it does not name its tool use. An `origin.kind` or a
 `permissionDecision.source` that this specification does not name produces a warning that names the value, and no
-event from that key. An `assistant` record whose model starts with `<` is a message that Claude Code writes itself,
-not a response of a model, and produces no event. Records with `isMeta` produce no event.
+event from that key. An `assistant` record whose model starts with `<` is a message that Claude Code writes itself, not
+a response of a model, and produces no event; a record whose `message` holds no model, or an empty one, produces no
+event and no warning. A record of a type that gives events whose `timestamp` is absent or is not an instant, and an
+`assistant` record whose `message` is no object, produce no event and the same warning as a record that is not valid
+JSON (see Native logs). Records with `isMeta` produce no event.
 
-A `user` record of a version that has no `origin` is a prompt when its text, after leading spaces, does not start with
-one of the tags `<task-notification`, `<local-command-stdout`, `<local-command-caveat`, or `<system-reminder`, or with
-`[Request interrupted by user`; a `<task-notification` text is a notification with `input_origin` `task_notification`,
-and the other tags produce no event. The adapter reads the text only for these tests and drops it.
+A `user` record that has no `origin` is a prompt, or the `scripted` notification of the prompt row, when its text, after
+leading spaces, does not start with one of the tags `<task-notification`, `<local-command-stdout`,
+`<local-command-caveat`, or `<system-reminder`, or with `[Request interrupted by user`; a `<task-notification` text is a
+notification with `input_origin` `task_notification`, and the other tags produce no event. The adapter reads the text
+only for these tests and drops it.
 
 The record types `system`, `attachment`, `api-request`, `api-request-shape`, `api-request-blob`, `permission-mode`,
 `mode`, `atis-latch`, `file-history-snapshot`, `file-history-delta`, `tools-used`, `cost-state`, `agent-name`,
@@ -132,10 +151,11 @@ The native log has no record for the start or the end of a session, so the adapt
 
 ## Forks
 
-A record whose `uuid` is in the files of two sessions, or whose event has a native identifier that the local index
-holds for another session, is a copy that a fork made; a fork of a session that no longer changes is therefore found
-when only the fork is read. The adapter applies the rule of forked sessions of [event-schema.md](event-schema.md) ›
-Keys and invariants, and writes `forked_from` on the events of the fork.
+An event whose native identifier is in the files of two sessions of the reading, or that the local index holds for
+another session, is a copy that a fork made; an event without a native identifier pairs with nothing. A fork of a
+session that no longer changes is therefore found when only the fork is read. The adapter applies the rule of forked
+sessions of [event-schema.md](event-schema.md) › Keys and invariants, and writes `forked_from` on the events of the fork
+whose timestamp is at or after the fork instant.
 
 ## Complete events
 
@@ -233,24 +253,9 @@ A result with `is_error` gets no size counters, because the edit changed no file
 
 ## To be confirmed
 
-- Which event a `user` record without `origin` gives in the file of a subagent when its text starts with one of
-  the tags of the version-without-origin rule (`<task-notification`, `<local-command-stdout`,
-  `<local-command-caveat`, `<system-reminder`): the parent row matches it too, since it excludes only the named
-  `origin.kind` values. The adapter classifies by the text first: a `<task-notification` text is a notification
-  with `input_origin` `task_notification`, the other tags give no event, and only the untagged records are the
-  parent notification — the same record classifies the same way in every file, and the parent row's own
-  exclusion of `origin.kind` `task-notification` carries over to the text tag of a version without `origin`. To
-  confirm with a real sample.
-- Which input event a record gives when its text starts with `[Request interrupted by user` and the record also
-  matches a machine-origin row (`coordinator` or `peer` `origin.kind`, or the parent row in the file of a
-  subagent): the rows give the same native identifier `uuid`, and the schema gives one event per bare identifier,
-  so the rows cannot all fire. The adapter writes the machine-origin notification and no interruption; the
-  interruption replaces only the human input events of the prompt row (its prompt and its scripted notification).
-  To confirm with a real sample.
-- The instant of a permission decision: the native log gives only the tool result, so blocked time of a permission
-  includes the run time of the tool after the approval. Hooks give the instant (Phase 3).
+- The instant of a permission decision, when a hook gives it: to specify in Phase 3.
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
-  provider. To specify with a real sample, at the start of Phase 2.
+  provider. To specify with a real sample.
 - Three record types of the native logs that neither the table of Records and events nor the list of the types that
   produce no event names, so that each gives one warning for each format version: `continued-in`, which names the
   session in which a session continues; `fork-context-ref`, which names an agent, the session of its parent, and the

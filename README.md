@@ -4,22 +4,25 @@ Measure the effort of software work that you do fully or partly with AI agents �
 the data for estimating new work.
 
 The ledger separates **human time** (your attention) from **agent time** (agents executing work, which adds up when
-agents run in parallel) and from **calendar time**. It attributes effort to projects and work items, accepts manual
-entries for work that no source recorded, and proposes a daily timesheet from measured values that you confirm. From
-Phase 2 it also accepts declared usage, computes cost at report time (the list-price cost of a model, the actual
-cost that a cost source gives, and the allocated cost of a subscription), and reads the labels that annotations set.
-It is independent of the agent tool, the model provider, and the operating system, and it
-works for one person.
+agents run in parallel) and from **calendar time** (Phase 2). It attributes effort to projects and work items, accepts
+manual entries for work that no source recorded, and proposes, from the measured human time with manual entries, a daily
+timesheet that you confirm. From Phase 2 it also accepts declared usage, computes cost at report time (the list-price
+cost of a model, the actual cost that a cost source gives, and the allocated cost of a subscription), and reads the
+labels that annotations, manual entries, and declared usage give. Its core is independent of the agent tool: one adapter
+for each source format, one today for the native logs of Claude Code and of Claude Desktop. It is independent of the
+model provider and the operating system, and it works for one person.
 
 ## Status
 
 Phase 0 (specification, prototype, validation, review) is complete. Phase 1 — the core: the daily timesheet of one
-person, from Claude Code and Claude Desktop — is implemented. Phase 2 adds weekly, monthly, and custom period
-reports with calendar time, token usage, and list-price cost, then declared usage, actual cost and subscription
-division, and labels; then the maintenance of the price table, the dated price rows and the provider rows. Phase 3
-adds a Claude Code plugin with hooks and skills. Phase 4 adds estimation, from
-estimates recorded before the work starts and the actuals of completed work items. The first release is `v0.1.0`;
-publication on a package index is a later decision. The content of each phase is in
+person, from Claude Code and Claude Desktop — is implemented. Phase 2 adds weekly, monthly, and custom period reports
+with calendar time, token usage, and list-price cost, then declared usage, actual cost and subscription division, and
+labels, with the commands `config add cost-source` and `config add label-key`, which write their entries; then the
+commands `config add price` and `config add model-provider`, which write the rows of the person. Two parts of later
+phases are built beside Phase 2: the plugin of Phase 3, with its hook that runs `ingest --detach` at the end of a
+session, and the recording of an estimate of Phase 4. Phase 3 adds hooks and skills to that plugin. Phase 4 adds
+estimation, from estimates recorded before the work starts and the actuals of completed work items. The first release is
+`v0.1.0`; publication on a package index is a later decision. The content of each phase is in
 [docs/spec/product.md](docs/spec/product.md).
 
 ## Install
@@ -56,12 +59,24 @@ ai-effort-ledger timesheet today
 ai-effort-ledger timesheet confirm today
 ```
 
-The report of a period shows, for each day, the state of the day (measured or declared), its total human time, and
+`report timesheet` shows, for each day, the state of the day (measured or declared), its total human time, and
 the human time of each project, work item, and the unattributed time:
 
 ```text
 ai-effort-ledger report timesheet --from 2026-11-01 --to 2026-11-30
 ```
+
+The machines that share a store read one person configuration: update the ledger on every one of them before `config add
+work-item-type` (Phase 4), because a version before 0.1.2 cannot read that entry and stops.
+
+The store folder holds the only copy of the events that are older than the retention period of the agent tool: copy the
+whole store folder to back it up, with any tool. A copy taken while an ingestion runs is sound, because a reader ignores
+a last line of a segment that is still being written; do not copy while a command writes the person configuration, a
+frozen report, or the store metadata, because a torn copy of the person configuration or of a frozen report can stop the
+commands that read it, and a torn copy of the store metadata loses the label of the machine. The local index is not in
+the store folder: each machine keeps its own, and the ledger builds it again from the segments. Copy the store folder
+alone: the machine-local data folder holds the machine identifier, and two machines must never share one
+([docs/spec/ingestion.md](docs/spec/ingestion.md) › Store).
 
 Every command takes `--language en|it`, the language of the output. The scheduled ingestion is removed with:
 
@@ -98,7 +113,7 @@ Read them in this order:
 
 | Document | Content |
 |---|---|
-| [docs/spec/product.md](docs/spec/product.md) | Objective, persons, non-goals, phases, scope and acceptance criteria of Phase 1 |
+| [docs/spec/product.md](docs/spec/product.md) | Objective, persons, non-goals, phases, scope and acceptance criteria of each phase |
 | [GLOSSARY.md](GLOSSARY.md) | Terms, with the Italian equivalent used in reports and skills |
 | [docs/spec/metrics.md](docs/spec/metrics.md) | How events become effort |
 | [docs/spec/event-schema.md](docs/spec/event-schema.md) | The normalized event and its encoding |
@@ -107,7 +122,7 @@ Read them in this order:
 | [docs/spec/configuration.md](docs/spec/configuration.md) | Where settings and rules live, their format, and how they are written |
 | [docs/spec/command-line.md](docs/spec/command-line.md) | Commands, options, output, exit codes, reports |
 | [docs/spec/architecture.md](docs/spec/architecture.md) | Modules, data flow, files of a machine, local index, concurrency, tests |
-| [docs/adr](docs/adr) | Architecture decisions, one per file; the status line of each tells which later ADR changes it |
+| [docs/adr](docs/adr) | Architecture decisions, one per file; the status line of each tells which later ADR, or which ruling of the owner, changes it |
 | [docs/research](docs/research) | Point-in-time research; not updated after its date |
 | [prototype](prototype) | Throw-away measurements on real logs, scenario tests (`python -I -m unittest discover -s prototype/tests`), and validation |
 
@@ -122,7 +137,7 @@ it, or the event that lets the ledger specify it, such as a real sample of a nat
 - The store is a folder of segments with one writer per machine, so it can live in any folder, synchronized or not
   (ADR 0010).
 - A project comes from identity rules at report time; by default one repository is one project (ADR 0009).
-- A timesheet is proposed from measured values and confirmed by the person (ADR 0011).
+- A timesheet is proposed from the measured human time with manual entries and confirmed by the person (ADR 0011).
 - All logic is in a Python command line; agent skills and hooks only call it (ADR 0005).
 
 ## Languages

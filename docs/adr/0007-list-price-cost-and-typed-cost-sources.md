@@ -1,5 +1,5 @@
 ---
-status: superseded in part by 0013
+status: superseded in part by 0013 and 0027; only `report period` computes cost (the ruling of the owner of 2026-11-30, no ADR)
 date: 2026-11-18
 ---
 

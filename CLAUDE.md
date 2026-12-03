@@ -9,6 +9,8 @@
 ## Documents
 
 - `docs/spec/` describes the system as it is: present tense, no revision notes. When a rule changes, edit the sentence.
+- A line of prose stops at 120 columns. A row of a table, a field of the front matter, and an address of the web
+  can be longer.
 - Open points live in the `## To be confirmed` section of the spec they concern. They close by deletion when the owner
   rules: the ruling becomes a sentence in the body or an ADR.
 - `docs/adr/`: one decision per file; only for decisions that are hard to reverse, surprising, and a real trade-off.

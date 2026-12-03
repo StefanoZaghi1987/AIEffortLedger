@@ -49,9 +49,34 @@ _Italian_: subagent in background
 
 **Tool**:
 An operation that an agent can call, such as editing a file, running a command, or starting a subagent; not to be
-confused with an agent tool.
+confused with an agent tool, which is what the field `tool` of an event holds.
 _Italian_: tool
 _Avoid_: function, command (as the generic term)
+
+**MCP server**:
+A program that gives an agent tool more tools through the Model Context Protocol, such as the tools whose names start
+with `mcp__` in Claude Code.
+_Italian_: server MCP
+
+**Plugin**:
+A package that adds hooks and skills to Claude Code, which the person installs from a marketplace; the plugin of the
+ledger runs commands of the ledger and changes nothing that Claude Code owns (Phase 3).
+_Italian_: plugin
+
+**Plugin option**:
+An option of the manifest of the plugin of the ledger whose value the person gives, such as `ledger_command`, the
+command that its hook runs, `ai-effort-ledger` by default (Phase 3). A person whose `PATH` does not hold the command
+gives its absolute path, which setup shows.
+_Italian_: opzione del plugin
+
+**Marketplace**:
+A catalogue in a git repository from which a person installs plugins of Claude Code (Phase 3).
+_Italian_: marketplace
+
+**Skill**:
+A set of instructions that an agent of Claude Code loads for one purpose, such as the proposal of price rows for
+`config add price` (Phase 3).
+_Italian_: skill
 
 **Tool category**:
 The normalized class of a tool, the same for every agent tool: edit, execute, read, search, web, delegate, decide, or
@@ -64,15 +89,31 @@ of the category that the adapter stored.
 _Italian_: regola di categoria
 
 **Session**:
-One identified exchange between a person and an agent tool; a resumed session continues it, a forked session is a new
-session that starts with a copy of its history.
+One identified exchange between an agent tool and the person, script, schedule, or program that drives it; a resumed
+session continues it, a forked session is a new session that starts with a copy of its history.
 _Italian_: sessione
 _Avoid_: chat, conversation, transcript (the transcript is a source, not the session)
+
+**Session start**:
+The event that marks the start of a session. The native log of Claude Code has no record of it, so its adapter writes
+none.
+_Italian_: inizio della sessione
+
+**Session end**:
+The event that marks the end of a session; a turn ends at it. The native log of Claude Code has no record of it, so its
+adapter writes none, and a turn that the native log leaves open ends by the stale limit.
+_Italian_: fine della sessione
 
 **Launch folder**:
 The folder of the native logs that holds the files of the sessions that an agent tool started from one working
 folder; its name plays no part in the identity of a session.
 _Italian_: cartella di avvio
+
+**Original**:
+Of a forked session and the session whose history it copies, the one that holds records of its own, without a copy in
+the other, inside the time range of the shared records; the shared events belong to it. When both sessions or neither
+hold such records, the session whose identifier sorts first is the original, and the adapter warns.
+_Italian_: originale
 
 **Fork instant**:
 The timestamp of the last record that a forked session shares with its original.
@@ -80,14 +121,23 @@ _Italian_: istante del fork
 
 **Invocation**:
 How the prompts of a session arrive: interactive (a person types them), headless (a script or a command line gives
-them), scheduled (a schedule starts the session), or orchestrated (another program or session drives it); a resumed
-session can arrive in another way.
+them), scheduled (a schedule starts the session), orchestrated (another program or session drives it), or unknown (the
+source shows none of them); a resumed session can arrive in another way. The event schema holds it as the `invocation`
+of the events of a session.
 _Italian_: modalità di avvio
 
 **Machine**:
 The computer on which the work of a session happened; the ledger identifies it with a random identifier kept on the
 computer and shows its machine label.
 _Italian_: macchina
+
+**Machine identifier**:
+The random identifier that the ledger creates for a machine at setup and keeps in its machine configuration, the only
+place where a machine reads its own identifier; the ledger creates a new one when the salted hash of the installation
+identifier changes. Events, segments, the files of store metadata, and frozen reports name the machine by it. The text
+of a command shows the machine label when the store holds one and the identifier otherwise; `setup` and `machine label`
+show the identifier, and the label beside it when the store holds one.
+_Italian_: identificativo della macchina
 
 **Machine label**:
 The name that the person gives to a machine and that reports show; the machine writes it in its store metadata, and the
@@ -96,30 +146,36 @@ _Italian_: etichetta della macchina
 
 **Installation identifier**:
 The identifier that the operating system gives to its installation; the ledger keeps only a salted hash of it, to see
-when a user profile or a virtual machine was copied to another computer.
+when the machine-local data folder is on another installation.
 _Italian_: identificativo dell'installazione
 
 ## Signals and decisions
 
 **Human signal**:
-An event that shows that a person attended to the work: a prompt of a session that is interactive or of unknown
-invocation, a queued message, a decision made by the person, or an interruption; a headless prompt only when the
-report counts headless prompts.
+An event that shows that a person attended to the work: a prompt whose invocation is `interactive` or `unknown` and
+whose source shows a human origin, a queued message, a decision made by the person, or an interruption; a headless
+prompt only when the report counts headless prompts.
 _Italian_: segnale umano
 
 **Notification**:
 A non-human input to an agent, such as the end of a background subagent, a message of another agent, a scheduled
-trigger, or a prompt of a session of headless, scheduled, or orchestrated invocation.
+trigger, or a prompt whose invocation is headless, scheduled, or orchestrated.
 _Italian_: notifica
 
 **Input origin**:
 Where a notification comes from: a task notification, a coordinator, a peer, the agent that started a subagent, a
-schedule, or a script.
+schedule, or a script. The event schema holds it as the `input_origin` of a `notification` event.
 _Italian_: origine dell'input
 
+**Prompt**:
+A message to the main agent of a session, which a person types or a script, a schedule, or another program gives, as its
+invocation shows. The ledger stores it as a prompt, a human signal, only when its invocation is `interactive` or
+`unknown` and its source shows a human origin, and otherwise as a notification.
+_Italian_: prompt
+
 **Headless prompt**:
-A prompt of a session of headless invocation, which the ledger stores as a notification; a report parameter decides
-whether reports count it as a human signal, because no source shows whether a person or a script typed it.
+A prompt whose invocation is `headless`, which the ledger stores as a notification; a report parameter decides whether
+reports count it as a human signal, because no source shows whether a person or a script typed it.
 _Italian_: prompt headless
 
 **Queued message**:
@@ -135,9 +191,16 @@ A point at which an agent cannot continue without a decision of a person: a perm
 person, or a plan approval.
 _Italian_: richiesta di decisione
 
+**Decision**:
+The answer to a decision request, by the person or by a configured rule, as its decision source shows; only a decision
+of the person is a human signal. Its event ends the blocked time of its decision request; the event of a permission
+decision has the instant of its tool result.
+_Italian_: decisione
+
 **Decision source**:
 Whether a decision request was answered by the person or by a configured rule; only answers of the person are human
-signals. The event schema holds it as the `actor` of a `decision` event.
+signals. The event schema holds the answer of a person as the `actor` `human` of a `decision` event; a native log gives
+no event for the answer of a configured rule.
 _Italian_: origine della decisione
 
 ## Time
@@ -154,15 +217,30 @@ _Italian_: tempo agente
 _Avoid_: AI hours, machine time
 
 **Blocked time**:
-Time in which an agent waits for the answer to a decision request, whether or not the person is present.
+Time in which an agent waits for the answer to a decision request, whether or not the person is present; a permission
+request ends at the instant of its tool result, so its blocked time includes the run time of the tool after the
+approval.
 _Italian_: tempo bloccato
 _Avoid_: waiting time, idle agent time
 
 **Calendar time**:
-Elapsed time from the first to the last event of work of a work item; annotations, retractions, and purges are not
-work.
+The number of local days from the day of the first to the day of the last event of work of a work item, both included,
+over the whole history of the work item; annotations, estimates, retractions, and purges are not work, and neither is a
+notification, except a headless prompt that the report counts as a human signal (Phase 2).
 _Italian_: tempo di calendario
 _Avoid_: lead time
+
+**Event of work**:
+An event attributed to a work item that records work, from any source: human signals, agent events, tool events,
+decisions, manual entries by the local days of their interval, timesheet entries by their day, and declared usage (Phase
+2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification is not work either,
+except a headless prompt that the report counts as a human signal. The first and the last event of work give the
+calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
+_Italian_: evento di lavoro
+
+**Active day**:
+A local day that holds at least one event of work of a work item (Phase 2).
+_Italian_: giorno attivo
 
 **Turn**:
 One unit of agent execution: it starts at an input that reaches an agent with no turn in progress, continues through
@@ -175,6 +253,16 @@ _Avoid_: request, round
 **Agent output**:
 One response of a model to an agent, with its token usage, request counts, and price factors.
 _Italian_: output dell'agente
+
+**Tool call**:
+The event at which an agent asks to run a tool, with the tool name, the tool category, and, for an edit with a
+successful result, size counters.
+_Italian_: chiamata di tool
+
+**Tool result**:
+The result of a tool call, returned to the agent that asked for it; an input to that agent that continues its turn in
+progress and starts a turn when none is in progress.
+_Italian_: risultato di tool
 
 **Stale limit**:
 The longest time without any event after which a turn in progress ends at its last event.
@@ -215,7 +303,8 @@ _Italian_: primo giorno della settimana
 
 **Dated fact**:
 A value of the person configuration that is valid from an instant or a local date until the start of the next value of
-the same list, such as a time zone or a day start hour; a change adds a value and keeps the earlier ones.
+the same list, such as a time zone or a day start hour, or until the end that it names, such as the `to` of a cost
+source (Phase 2), and with no end when it has neither; a change adds a value and keeps the earlier ones.
 _Italian_: dato datato
 
 **Time-zone history**:
@@ -227,22 +316,15 @@ The interval from the first to the last human signal of a person in one local da
 _Italian_: arco di presenza
 
 **Activity class**:
-One of five mutually exclusive states of an instant: person only, supervised, unattended, blocked, idle.
+One of five mutually exclusive states of an instant: person only (solo persona), supervised (supervisionato), unattended
+(non supervisionato), blocked (bloccato), idle (inattività).
 _Italian_: classe di attività
-
-**Supervised time**:
-Time in which human time and agent time overlap.
-_Italian_: tempo supervisionato
+_Avoid_: autonomous hours, background time (for unattended)
 
 **Parallel ratio**:
-The agent time of the person, of a project, or of a work item, divided by the union of the agent time intervals
+The measured agent time of the person, of a project, or of a work item, divided by the union of the agent time intervals
 behind it; 1 when no two agents work at the same instant.
 _Italian_: rapporto di parallelismo
-
-**Unattended time**:
-Agent time with no overlapping human time, for example a night run or a long run that nobody follows.
-_Italian_: tempo non supervisionato
-_Avoid_: autonomous hours, background time
 
 **Manual entry**:
 An interval of human time that a person declares because no source recorded it; it is either additional to or
@@ -251,15 +333,16 @@ _Italian_: registrazione manuale
 _Avoid_: estimated day, giorno stimato, fixed summary
 
 **Timesheet entry**:
-The human time of a person for one day and one project, with an optional work item, or for the unattributed time of
-that day, which has no work item, declared without start and end: the ledger proposes it from measured values, and the
-person confirms or changes it.
+The human time of a person for one day and one project, with an optional work item, or for the unattributed time of that
+day, which has no work item, declared without start and end: the ledger proposes it from the measured human time with
+manual entries, and the person confirms or changes it.
 _Italian_: voce del registro attività
 _Avoid_: estimated day, giorno stimato
 
 **Timesheet proposal**:
-The timesheet entries that the ledger computes for one day from measured values, before the person confirms them; it
-never enters the store.
+The timesheet entries that the ledger computes for one day from the measured human time with manual entries, before the
+person confirms them: each value is that time rounded up to the timesheet granularity, or a share of a total that the
+person gives; it never enters the store.
 _Italian_: proposta del registro attività
 
 **Timesheet confirmation**:
@@ -283,24 +366,32 @@ The unit to which the ledger rounds the timesheet entries that it proposes, for 
 _Italian_: granularità del registro attività
 
 **Declared usage**:
-Agent time, token usage, or cost that a person declares for work that no source recorded, such as a cloud session.
+Agent time, token usage, or cost that a person declares for work that no source recorded, such as a cloud session
+(Phase 2).
 _Italian_: utilizzo dichiarato
 
 **Measured value**:
 A value that the ledger derives from a source other than a manual entry, a timesheet entry, or declared usage.
 _Italian_: valore misurato
 
+**Lower bound**:
+A figure that is at most the value that it stands for: measured human time is a lower bound, because no source sees
+thinking, discussion, or reading away from the tools. A timesheet proposal without a given total is therefore never
+lower than measured human time.
+_Italian_: limite inferiore
+
 **Declared value**:
-A value that comes from a manual entry, a timesheet entry, or declared usage.
+A value that comes from a timesheet entry or declared usage; the time of a manual entry is neither a measured nor a
+declared value, and the reports show it in the column with manual entries.
 _Italian_: valore dichiarato
 
 **Size counter**:
-The values that describe the size of an edit without its text: lines added, lines removed, and the file extension;
-their size basis tells whether they come from a patch or from the tool input.
+The values that describe the size of an edit without its text: lines added, lines removed, and the file extension; the
+size basis of the lines tells whether they come from a patch or from the tool input.
 _Italian_: contatore di dimensione
 
 **Size basis**:
-The origin of the size counters of a tool call: `patch` when they come from the patch of the change, `input` when they
+The origin of the line counts of a tool call: `patch` when they come from the patch of the change, `input` when they
 come from the tool input.
 _Italian_: base della dimensione
 
@@ -308,7 +399,8 @@ _Italian_: base della dimensione
 
 **Source**:
 A place or a writer that records activity: a native log, a hook, an imported file, or the ledger itself for the
-events that its commands write.
+events that its commands write; the `source` of an event, part of its key, is the identifier of the adapter that reads
+it, such as `claude-code-jsonl`, or `ledger`.
 _Italian_: sorgente
 
 **Native log**:
@@ -345,9 +437,10 @@ _Italian_: evento
 _Avoid_: record (for an event), log line, block
 
 **Native identifier**:
-The identifier that a source gives to one of its records, unique across the sessions of that source; a forked session
-starts with copies of the records of its original, a copy keeps the native identifier of its record, and the copies
-are one event.
+The identifier that a source gives to one of its records, or the kind of the event before that identifier when one
+record gives more than one event, such as `tool_call:` and the `id` of a block, unique across the sessions of that
+source; a forked session starts with copies of the records of its original, a copy keeps the native identifier of its
+record, and the copies are one event.
 _Italian_: identificativo nativo
 
 **Event identifier**:
@@ -421,6 +514,14 @@ in the store folder, so that every machine of the person reads the same values.
 _Italian_: configurazione personale
 _Avoid_: settings file, preferences, profile
 
+**Configuration entry**:
+One entry of an array of tables of the person configuration, such as a `[[time_zone]]` or an `[[identity_rule]]`, which
+holds a dated fact, a rule, a name, a label key (Phase 2) or a work-item type (Phase 4) of an allow-list, a cost source
+(Phase 2), or a row of the person (Phase 2); `config add` appends one, and the person corrects or removes one with a
+text editor. Before version 0.1.2, an entry that a version does not know makes the file unreadable; from 0.1.2
+(Phase 2), the version leaves it out, with a warning.
+_Italian_: voce di configurazione
+
 **Machine configuration**:
 The settings that belong to one machine: its machine identifier, the check of its installation, the location of the
 store, and the folders of native logs, in the machine-local data folder of the operating system.
@@ -447,15 +548,37 @@ a positional value such as the day of `timesheet`.
 _Italian_: argomento
 _Avoid_: parameter (of the command line; a report parameter is a value that a report uses)
 
+**Warning**:
+A message of a command about a condition that it finds, with a code, values, and one line of text in the language of the
+output; the command goes on, and the code decides whether the exit code is 3, for figures that are not complete, or 0.
+The code is a stable name, the same in every version and every language.
+_Italian_: avviso
+
+**Stop error**:
+A fault that stops a command, with a code, values, and one line of text in the language of the output, and exit code 1,
+or 2 for wrong use; the events that the command appended before it stay, complete. Not to be confused with a
+configuration error, which leaves the figures computable.
+_Italian_: errore di arresto
+
 **Declared event**:
 An event that a person writes through a command and that declares an attribution or a value: a manual entry, a
-timesheet confirmation, declared usage, or an annotation; it stores project identifiers and work item identifiers,
-never names.
+timesheet confirmation, declared usage, an annotation, or an estimate; it stores project identifiers and work item
+identifiers, never names.
 _Italian_: evento dichiarato
 
 **Label key**:
 A key that the `labels` of an event can hold, from the allow-list of the person configuration (Phase 2).
 _Italian_: chiave di etichetta
+
+**Label**:
+A label key with a short text that an annotation, a manual entry, or declared usage gives to the events or the values
+that it covers; a report can group by the texts of one label key (Phase 2). Not to be confused with a machine label.
+_Italian_: etichetta
+
+**Group of no text**:
+The group of a report that groups by a label key for the events and values with no text for that key, such as the human
+time of the timesheet entries of a declared day; it comes last, and the groups add up to the totals (Phase 2).
+_Italian_: gruppo senza testo
 
 **Annotation**:
 An event that sets the project, the work item, or labels of a session or a time interval, and adds no time.
@@ -479,6 +602,18 @@ _Italian_: versione di scrittura
 **Corrected version**:
 The writer version from which a purge accepts new copies of the keys it removed.
 _Italian_: versione corretta
+
+**Schema version**:
+The number of the version of the event format that wrote an event; a writer gives each event the lowest version that
+holds the event and whose ledgers count it, and an older ledger warns `newer_schema_version` when a report reads in
+part, leaves out, or does not use an event of a newer version.
+_Italian_: versione dello schema
+
+**Format version**:
+The version of the format of a native log that an adapter recognizes, such as the version of the agent tool that wrote a
+record; the event schema holds it as `source_format`, which is not part of the event key. A record type or a structure
+that the adapter does not know gives a warning with the record type and the format version, and no event.
+_Italian_: versione di formato
 
 ## Attribution
 
@@ -515,15 +650,25 @@ error.
 _Italian_: errore di configurazione
 
 **Unattributed**:
-The bucket of events, and of usage known only from imported totals, whose project cannot be resolved, kept so that
-attributed parts add up to totals; an event with a project and no work item stays in the part of its project that has
-no work item.
+The bucket of events whose project cannot be resolved, and of a fee of a billing period that no usage explains, kept so
+that attributed parts add up to totals; an event with a project and no work item stays in the part of its project that
+has no work item.
 _Italian_: non attribuito
 
 **Work item**:
 One unit of planned work, such as a task, an issue, or an evolution, that collects effort and can carry an estimate.
 _Italian_: unità di lavoro
 _Avoid_: activity, job, task (as the generic term)
+
+**Work-item type**:
+The kind of a work item, such as a new function or a correction, from the allow-list of the person configuration; part
+of the reference class (Phase 4).
+_Italian_: tipo di unità di lavoro
+
+**Size class**:
+The size of a work item on the ordered scale XS, S, M, L, XL: forecast in an estimate, and derived from size counters
+for the actuals (Phase 4).
+_Italian_: classe di dimensione
 
 **Work item identifier**:
 The value that names a work item of a project for good: declared events store it, and the name that reports show
@@ -554,8 +699,8 @@ A period whose report was given to someone and is kept as given; later reports s
 _Italian_: periodo congelato
 
 **Frozen report**:
-The document of a report that the person gave to someone, with its report record and its figures, kept as given in
-the store folder until the machine that wrote it removes it.
+The document of a report that the person gave to someone, with its report record and its figures, kept as given in the
+store folder; the machine that wrote it removes it, or the person deletes the file of a machine that no longer exists.
 _Italian_: report congelato
 
 ## Cost
@@ -563,6 +708,13 @@ _Italian_: report congelato
 **Token usage**:
 The tokens that a model reads and writes, counted per token category, such as input, output, and cache reads.
 _Italian_: utilizzo di token
+
+**Token category**:
+A class of the tokens that a model reads or writes, with its own price in the price table: `input`, `output`,
+`cache_write_5m`, `cache_write_1h`, `cache_read`, and each category that an adapter adds when a provider reports it
+separately, such as reasoning output. A count that the source reports as a part of a category is a token part, never a
+category.
+_Italian_: categoria di token
 
 **Token part**:
 A named part of the tokens of one token category that the source reports, such as the thinking tokens of the output;
@@ -573,42 +725,92 @@ _Italian_: parte di token
 The number of requests of one type that a provider charges one by one, such as web searches, in one agent output.
 _Italian_: conteggio delle richieste
 
+**Request type**:
+A kind of request that a provider charges one by one, such as `web_search`; the set of request types is open, and a row
+of the price table gives the price of each per request.
+_Italian_: tipo di richiesta
+
 **Price factor**:
 A fact of an agent output, other than token usage, on which its price depends, such as the speed mode, the service
 tier, or the region where the model ran.
 _Italian_: fattore di prezzo
 
 **Price table**:
-A dated list of prices per provider and model, for each token category, request type, and value of a price factor.
+A dated list of prices per provider and model, for each token category and request type, with a price multiplier for
+each value of a price factor, and with other prices above a threshold of input length where the provider has them
+(Phase 2).
 _Italian_: listino
 _Avoid_: rate card, tariff
 
+**Price multiplier**:
+The decimal number by which a value of a price factor multiplies every token price of a row of the price table; the
+multipliers of the values of one agent output multiply each other (Phase 2).
+_Italian_: moltiplicatore di prezzo
+
+**Input length**:
+The sum of the input, cache-write, and cache-read tokens of one agent output; a row of the price table can apply only
+above a threshold of it (Phase 2).
+_Italian_: lunghezza dell'input
+
 **Provider table**:
-The dated list that gives the provider of a model from its exact identifier; rows that ship with the program and rows of
-the person, with validity intervals; it follows the same layers as the price table.
+The dated list that gives the provider of a model from its exact identifier; shipped rows and rows of the person, with
+validity intervals; it follows the same layers as the price table (Phase 2).
 _Italian_: tabella dei fornitori
 
+**Shipped row**:
+A row of the price table or of the provider table that the ledger brings with each release, valid from the date on which
+a primary source shows its value in force; a row of the person wins over it while that row is valid (Phase 2).
+_Italian_: riga fornita con il programma
+
+**Row of the person**:
+A row of the price table or of the provider table that the person writes in the person configuration, valid from the
+local day that it names; it wins over a shipped row while it is valid (Phase 2).
+_Italian_: riga della persona
+
 **List-price cost**:
-The token usage multiplied by the price table that applies on the date of use.
+The price of token usage and request counts, with the price multipliers of the price factors, from the price table that
+applies on the date of use (Phase 2).
 _Italian_: costo a listino
 _Avoid_: consumption cost, API cost, pay-as-you-go cost
 
 **Actual cost**:
-The money that is really paid for model usage, as given by a cost source.
+The money that is really paid for model usage, as a cost source gives it or as declared usage declares it (Phase 2).
 _Italian_: costo effettivo
 
 **Cost source**:
-An account through which a person or a team pays for model usage; its type is subscription, metered, or imported.
+An account through which a person pays for the usage of the models of one provider in a dated interval; its type is
+subscription, metered, or imported (Phase 2).
 _Italian_: fonte di costo
 _Avoid_: plan, billing
 
 **Allocated cost**:
-The part of the fee of a subscription that the ledger assigns to a project or a work item in proportion to its usage.
+The part of the fee of a subscription that the ledger assigns to an agent output or to a part of declared usage, and, as
+their sum, to a project or a work item, in proportion to list-price cost (Phase 2).
 _Italian_: costo ripartito
 
+**Upper bound**:
+A figure that is at least the value that it stands for: an allocated cost is an upper bound, because the fee of a
+billing period divides only over the usage that the ledger knows (Phase 2). The report states it in a fixed note, not a
+warning, and the JSON document marks each actual cost that holds an allocated cost with `upper_bound`.
+_Italian_: limite superiore
+
 **Billing period**:
-The interval that one charge of a cost source covers, such as one month of a subscription.
+The interval that one charge of a cost source covers, such as one month of a subscription (Phase 2).
 _Italian_: periodo di fatturazione
+
+**Provisional**:
+Said of a figure of cost that holds a part of a billing period of a subscription that has not ended (Phase 2); the
+figure is complete, the report warns `billing_period_open`, and the JSON document marks the actual cost `provisional`.
+_Italian_: provvisorio
+
+**Renewal day**:
+A local day on which a billing period of a subscription starts; the billing periods follow each other from it (Phase 2).
+_Italian_: giorno di rinnovo
+
+**Fee**:
+The money that one billing period of a subscription costs, whatever its usage; the ledger divides it over the usage of
+the period as allocated cost (Phase 2).
+_Italian_: canone
 
 ## Reporting and estimation
 
@@ -635,34 +837,62 @@ _Italian_: registro attività
 _Avoid_: report, log
 
 **Estimate**:
-A forecast of the human time, agent time, and cost of a work item, recorded before the work starts.
+A forecast of the human time, agent time, or list-price cost of a work item, with an optional work-item type, size
+class, and AI mode, which the person records as an event before the work starts; the latest estimate that is not
+retracted and whose `timestamp` comes before the first event of work of the work item counts (Phase 4).
 _Italian_: stima
 
 **Actuals**:
-The measured and declared effort of a completed work item.
+The measured and declared effort of a completed work item (Phase 4).
 _Italian_: consuntivo
 
 **AI mode**:
-The share of a work item that agents do: full, partial, or none.
+The share of a work item that agents do: full, partial, or none (Phase 4).
 _Italian_: modalità AI (completa, parziale, assente)
 
 **Reference class**:
-The set of completed work items with the same type, size class, and AI mode.
+The set of completed work items with the same work-item type, size class, and AI mode (Phase 4).
 _Italian_: classe di riferimento
 
 ## Development
 
 **Benchmark**:
 A run of `tests/benchmark.py` that writes invented native logs and times the first ingestion, the daily timesheet of
-one month, the timesheet of one day, and the report of one day; a person runs it by hand before each release.
+one month, the timesheet of one day, and the report of one day, and, from Phase 2, the report of one day and the report
+of one month on a store of one year; a person runs it by hand before each release.
 _Italian_: benchmark
+
+**Test install**:
+An installation of the plugin of the ledger in a temporary configuration folder of Claude Code that confirms how Claude
+Code installs the plugin from the marketplace of the repository, substitutes its plugin option, and runs its hook
+(Phase 3).
+_Italian_: installazione di prova
 
 **Scenario**:
 A short sequence of invented events with its figures computed by hand, which a test of the core compares with the
-figures that the core computes; every rule of the metrics has at least one.
+figures that the core computes; every rule of the metrics has at least one, from the phase that builds it.
 _Italian_: scenario
+
+**Report test**:
+A test that compares the text and JSON output of a command, in English and Italian, against expected files: on a fixture
+store for a command that reads or writes one — each command that writes on a fixture store of its own — and on a machine
+that the test prepares in a temporary home for a command that prepares the ledger or fills the store.
+_Italian_: test di report
 
 **Fixture**:
 A small native log, store, or expected output written by hand with invented text, which a test reads; the tests of an
 adapter hold one fixture for each row of its table of records.
 _Italian_: fixture
+
+**Core**:
+The Python package and command-line program in `src/ai_effort_ledger/`, which holds all the logic of the ledger —
+ingestion, store, figures, and reports — and runs without any agent integration; it is independent of the agent tool, of
+the provider, and of the operating system, and every phase builds on it (Phases 1, 2, and 4 inside the package, and
+Phase 3 beside it).
+_Italian_: core
+
+**Prototype**:
+The throw-away program of Phase 0 in `prototype/`, which measures real native logs to answer questions for the
+specifications and has its own scenario tests, whose scenarios the tests of the core also run with values computed by
+hand for the core; it is not the core.
+_Italian_: prototipo

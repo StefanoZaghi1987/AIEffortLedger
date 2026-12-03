@@ -176,8 +176,9 @@ class TestStyle(unittest.TestCase):
             "| `cli` | the terminal | all |\n\n"
             "Build order: `events`, `platform`,\n`store` → `cli`. A module never imports a\n"
             "module that depends on it.\n")
-        lines_at, listed = style.module_rows(document)
+        lines_at, listed, later = style.module_rows(document)
         self.assertEqual(lines_at, {"events": 7, "store": 8, "cli": 9})
+        self.assertEqual(later, frozenset())
         self.assertEqual(listed, {
             "events": frozenset(),
             "store": frozenset({"events", "platform"}),
@@ -385,6 +386,42 @@ class TestStyle(unittest.TestCase):
             self.assertEqual((code, printed), (
                 1, f"{path}:1: an import of 'events' that the row of 'ai_effort_ledger' does "
                    f"not list\n"))
+
+    def test_a_row_of_a_later_phase_is_read_with_its_mark(self) -> None:
+        document = architecture_document(
+            "| `events` | the schema | — |\n"
+            "| `cost` (Phase 2) | the cost | `events` |\n"
+            "| `plugin` (Phase 3) | the hook | — |",
+            "`events` → `cost`, `plugin`")
+        lines_at, listed, later = style.module_rows(document)
+        self.assertEqual(lines_at, {"events": 7, "cost": 8, "plugin": 9})
+        self.assertEqual(listed["cost"], frozenset({"events"}))
+        self.assertEqual(later, frozenset({"cost", "plugin"}))
+
+    def test_a_row_of_a_later_phase_is_skipped_until_its_module_exists(self) -> None:
+        document = architecture_document(
+            "| `events` | the schema | — |\n"
+            "| `days` | the local days | — |\n"
+            "| `cost` (Phase 2) | the cost | `events`, `days` |",
+            "`events` → `days` → `cost`")
+        files = {
+            "__init__.py": "value = 1\n",
+            "events/__init__.py": "value = 1\n",
+            "days.py": "value = 1\n",
+        }
+        with support.TemporaryFolder() as root:
+            write_tree(root, document, files)
+            self.assertEqual(self.run_main(str(root)), (0, ""))
+            spec = root / "docs" / "spec" / "architecture.md"
+            package_file(root, "cost.py", "from .events import Event\n")
+            self.assertEqual(self.run_main(str(root)), (
+                1, f"{spec}:9: the row of 'cost' lists 'days', which no file of the module "
+                   f"imports\n"))
+            (root / "src" / "ai_effort_ledger" / "cost.py").unlink()
+            package_file(root, "cost/__init__.py", "from ..events import Event\n")
+            self.assertEqual(self.run_main(str(root)), (
+                1, f"{spec}:9: the row of 'cost' lists 'days', which no file of the module "
+                   f"imports\n"))
 
     def test_a_tree_without_the_architecture_document(self) -> None:
         with support.TemporaryFolder() as root:

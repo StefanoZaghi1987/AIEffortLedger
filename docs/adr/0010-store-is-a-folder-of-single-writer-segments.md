@@ -1,5 +1,5 @@
 ---
-status: superseded in part by 0015
+status: superseded in part by 0015; the lock is of the machine and the store (the ruling of the owner of 2026-12-02, no ADR)
 date: 2026-11-18
 ---
 

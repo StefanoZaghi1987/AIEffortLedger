@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; `file_ext` can come without `size_basis` (the ruling of the owner of 2026-12-02, no ADR)
 date: 2026-11-18
 ---
 
