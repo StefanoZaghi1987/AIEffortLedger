@@ -233,3 +233,5 @@ Format).
   gives a total, the fee of a billing period divides over that total and the part that no measured or declared usage
   explains is unattributed. That rule waits for this sample: until then, the actual cost of the outputs that an
   `imported` cost source pays is unknown ([metrics.md](metrics.md) › Cost).
+- The provider of the examples of Format: `provider = "provider-a"` has not the form of a provider identifier, the
+  registered domain of the API endpoint in lower case, which Format states. To rule with the wording of the examples.
