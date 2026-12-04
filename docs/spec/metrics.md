@@ -426,3 +426,6 @@ by its mode at each idle gap. So the reader sees how much the figure depends on 
   provider. To specify with a real sample.
 - What an estimate must hold to enter a reference class: its values, and whether its work-item type, its size class, and
   its AI mode are required. To specify with the estimation method of Phase 4.
+- What the report names for an output that no cost source pays: Cost says "the report names the outputs", and
+  `output_without_cost_source` ([command-line.md](command-line.md) › JSON documents) names the models of the outputs
+  and their count. To rule before the task of the warning.

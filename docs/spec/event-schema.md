@@ -74,7 +74,7 @@ derives them.
 | `duration` | optional for `declared_usage` | Declared agent time (Phase 2) |
 | `human_time`, `agent_time` | for estimates, at least one of them or `list_price_cost` | The human time and the agent time that an estimate forecasts (Phase 4) |
 | `cost`, `currency` | optional for `declared_usage`, only together | Actual cost that the person declares, and its currency (Phase 2); computed costs are never stored (ADR 0007) |
-| `list_price_cost`, `currency` | optional for estimates | The list-price cost that an estimate forecasts, and its currency (Phase 4) |
+| `list_price_cost`, `currency` | optional for estimates, only together | The list-price cost that an estimate forecasts, and its currency (Phase 4) |
 | `work_item_type` | optional for estimates | A work-item type of the allow-list of the person configuration (Phase 4) |
 | `size_class` | optional for estimates | The size class that the estimate forecasts: `XS`, `S`, `M`, `L`, or `XL` (Phase 4) |
 | `ai_mode` | optional for estimates | The AI mode that the estimate forecasts: `full`, `partial`, or `none` (Phase 4) |
@@ -134,7 +134,7 @@ codes).
 | `token_parts` | object: token category → object: part name → whole number above zero |
 | `requests` | object: request type → whole number above zero |
 | `price_factors` | object: name → text |
-| `cost`, `list_price_cost`, `currency` | decimal text, such as `"12.50"`; ISO 4217 currency code |
+| `cost`, `list_price_cost`, `currency` | decimal text, such as `"12.50"`; three capital letters `A`–`Z`, the form of an ISO 4217 currency code |
 | `forked_from` | object with `session_id` and `instant` |
 | An event key, in `retracts`, `replaces`, and each item of `purged_keys` | object with `source` and `native_id`; with `source`, `session_id`, and `event_uid`; or, for an event that a command writes, with `source` and `event_uid` |
 | `entries`, `purged_sessions`, `annotates` | array of objects; array of objects; object |
@@ -199,6 +199,10 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   parts, and request counts, and, for each price factor, the value of the last line of the response that gives it.
 - A declared usage (Phase 2) holds at least one of `duration`, `tokens`, and `cost`; `tokens` goes only with `model`,
   and `cost` only with `currency`.
+- A reader ignores a field that an event holds without its companion field: in declared usage, `tokens` without
+  `model`, `cost` without `currency` or `currency` without `cost`, and `start` without `end` or `end` without `start`;
+  in an estimate, `list_price_cost` without `currency` or `currency` without `list_price_cost`. The rule holds only
+  for these two kinds.
 - Size counters are computed before the text is dropped (ADR 0016). When the source gives a patch of the change, in the
   tool result or in the tool input, they are the added and removed lines of the patch, with `size_basis` `patch`.
   Otherwise they are the lines of the new text and of the replaced text in the tool input, with `size_basis` `input`; a

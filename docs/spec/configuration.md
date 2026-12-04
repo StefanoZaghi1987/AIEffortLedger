@@ -57,7 +57,9 @@ a row of the person in another currency replaces the whole shipped row while it 
 shipped row applies again. The provider table gives the provider of a model from its exact identifier, and a row of the
 person wins over a shipped row while it is valid; a model identifier served by two providers in different periods is
 expressed by the intervals of its rows. The report names every model identifier in use with no provider, as it names
-every model with no price.
+every model with no price. A provider is named by its provider identifier, the registered domain of the API endpoint of
+the provider in lower case, such as `anthropic.com` or `z.ai`, so that an adapter that reads the host of the endpoint
+as `provider_hint` maps it by its registered domain.
 
 A dated value — an instant, a local date, or an hour — and a whole number of an entry (Phase 2), such as
 `input_length_above`, are either a TOML value of their type, such as `2026-12-01T00:00:00Z`, `04:00:00`, or `200000`, or
@@ -88,10 +90,9 @@ table of a price factor are its values, so the reader accepts any such key whose
 ledger and have no effect before their phase, except `[[work_item_type]]`, which is valid from 0.1.2. The program holds
 the first version that accepts each entry: 0.1.2 for `[[work_item_type]]`, and 0.1.0 for every other entry. When `config
 add` appends an entry, it warns `machine_cannot_read_entry` (Phase 2) for each machine of the store whose newest event
-has a
-`writer_version` below the first version that accepts the entry; the warning names the machine, its label, the version
-of its newest event, and the entry. A machine of the store that holds no event gives no warning: the store knows the
-version of a machine by its events alone. The versions compare as the `writer_version` of an event does
+has a `writer_version` below the first version that accepts the entry; the warning names the machine, its label, the
+version of its newest event, and the entry. A machine of the store that holds no event gives no warning: the store knows
+the version of a machine by its events alone. The versions compare as the `writer_version` of an event does
 ([event-schema.md](event-schema.md) › Fields), so a development version comes before the release of the same number: a
 machine whose newest event has a development version of the first version that accepts the entry, such as `0.1.2.dev0`
 for `[[work_item_type]]`, is named. For example, a journey adds this entry to the time-zone history:
@@ -141,8 +142,9 @@ start to the next start in the same list, never before its own start; two entrie
 instants without a local day, so every command that needs local days stops with an error that names the two entries. An
 instant before the earliest entry of the time-zone history or of the day start hours has no local day: a report that
 needs it stops with an error that names the instant. A value that the reader cannot accept, such as a time zone that
-`tzdata` does not hold, makes the file unreadable: the command stops with the line of the entry. An entry without a key
-that it needs is such a value too, and so is an entry whose `to` comes before its `from`.
+`tzdata` does not hold or a currency that is not three capital letters `A`–`Z` (Phase 2), makes the file unreadable: the
+command stops with the line of the entry. An entry without a key that it needs is such a value too, and so is an entry
+whose `to` comes before its `from`.
 
 These two errors stop the command; they are not configuration errors. A configuration error leaves figures that the
 report can still compute, and without a local day no figure of that instant can be computed. Two entries of one dated
@@ -186,16 +188,16 @@ quoted keys with the same escapes, inside the inline tables `tokens`, `requests`
 multipliers of one price factor as one inline table of basic strings inside `price_factors`. Before it appends, it
 checks each value: a time zone that `tzdata` holds, an hour as `HH:MM`, an absolute folder, a tool category of the event
 schema, a label key with no `=` (Phase 2), a type and a billing period of a cost source that `config add cost-source`
-takes (Phase 2), a currency as an ISO 4217 code (Phase 2), a decimal (Phase 2), with at most six decimals for the fee of
-a cost source, a whole number for `--input-length-above` (Phase 2), and an instant or a day in the format of
-[command-line.md](command-line.md) › Form, with a `--to` that does not come before `--from`; a wrong value stops the
-command with the exit code for wrong use. After each append, it reads the whole file again; when the read fails, it
-restores the earlier content and reports the error. It never writes the file again as a whole, so the comments and the
-layout of the person stay. The person changes single values, and corrects or removes entries, with a text editor; the
-next report reads the file as it is (ADR 0002). When two machines change the file before a file-sync service copies it,
-the service keeps a conflict copy; the ledger reads only `configuration.toml`, and the person merges the copy by hand
-(ADR 0017). The command line takes the lock of the machine and the store ([architecture.md](architecture.md) ›
-Concurrency) while it appends.
+takes (Phase 2), a currency as three capital letters `A`–`Z`, the form of an ISO 4217 code (Phase 2), a decimal (Phase
+2), with at most six decimals for the fee of a cost source, a whole number for `--input-length-above` (Phase 2), and an
+instant or a day in the format of [command-line.md](command-line.md) › Form, with a `--to` that does not come before
+`--from`; a wrong value stops the command with the exit code for wrong use. After each append, it reads the whole file
+again; when the read fails, it restores the earlier content and reports the error. It never writes the file again as a
+whole, so the comments and the layout of the person stay. The person changes single values, and corrects or removes
+entries, with a text editor; the next report reads the file as it is (ADR 0002). When two machines change the file
+before a file-sync service copies it, the service keeps a conflict copy; the ledger reads only `configuration.toml`, and
+the person merges the copy by hand (ADR 0017). The command line takes the lock of the machine and the store
+([architecture.md](architecture.md) › Concurrency) while it appends.
 
 When setup finds a store folder that has no person configuration, it creates the file with one `[[time_zone]]` entry
 that holds the time zone of the operating system, when the system gives one, and one `[[day_start]]` entry with 00:00,

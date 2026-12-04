@@ -25,6 +25,11 @@ _Italian_: Cowork
 The company that serves a model and bills its usage, which can differ from the company that trained the model.
 _Italian_: fornitore
 
+**Provider identifier**:
+The text that names a provider in the price table, the provider table, and a cost source: the registered domain of the
+API endpoint of the provider, in lower case, such as `anthropic.com` or `z.ai` (Phase 2).
+_Italian_: identificatore del fornitore
+
 **Agent**:
 One running instance of a model that executes work: the main agent of a session or a subagent.
 _Italian_: agente
@@ -536,6 +541,12 @@ _Italian_: cartella dati della macchina
 An ingestion that a scheduler of the operating system starts every day, from an entry that setup or the command
 `schedule create` creates with the consent of the person.
 _Italian_: acquisizione pianificata
+
+**GUI launcher**:
+The second launcher of the command, `ai-effort-ledgerw`, which installers write beside `ai-effort-ledger` from the table
+`[project.gui-scripts]`: it runs the same command without a console of its own, so on Windows the entry of the
+scheduled ingestion that runs it opens no console window.
+_Italian_: avviatore grafico
 
 **Setup**:
 The steps with which the ledger starts on a machine: the machine configuration, the person configuration when the store

@@ -136,8 +136,11 @@ the person does not agree, or the run cannot ask, such as a run without a termin
 The entry of the scheduled ingestion has the name `ai-effort-ledger-ingest`, by which `schedule show` and
 `schedule remove` find it. It runs the absolute path of the installed command `ai-effort-ledger` with
 `ingest --store <store folder>`, once a day at the time of `--time` of `setup` or `schedule create` (default 12:00),
-in the local time of the operating system of the machine, without a visible window where the scheduler allows it. It
-runs a missed start as soon as possible: the Task Scheduler
+in the local time of the operating system of the machine, without a visible window where the scheduler allows it: on
+Windows the entry runs the GUI launcher `ai-effort-ledgerw` when it is beside the command, and the command otherwise.
+When the ledger finds no absolute path of the installed command, `schedule create` stops with
+`installed_command_not_found`, and setup warns with the same code, creates no entry, and goes on with its next step
+([command-line.md](command-line.md) › Exit codes). It runs a missed start as soon as possible: the Task Scheduler
 with its setting to start a missed task when it can, a systemd timer with `Persistent=true`, and launchd when the
 computer wakes. The advice of a scheduled ingestion names the retention period of each agent tool; on Linux it also
 names `loginctl enable-linger`, because a systemd user timer runs only while the person is logged in, unless linger

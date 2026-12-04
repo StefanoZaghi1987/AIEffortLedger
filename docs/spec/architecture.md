@@ -6,12 +6,13 @@ The parts of the ledger, how data goes through them, the files that they keep, a
 ## Runtime
 
 The ledger is one Python package, `ai-effort-ledger`, with the import name `ai_effort_ledger` and one command,
-`ai-effort-ledger` ([command-line.md](command-line.md)). A person installs a release, a tag `v<version>` of its git
-repository, with `uv tool install git+<repository URL>@v<version>` or `pipx`; it needs Python 3.11 or later, and
-publication on the package index is a later decision. It uses only the standard library and the time-zone database
-`tzdata` (ADR 0005). It reads time zones only from `tzdata` (`zoneinfo.reset_tzpath` with an empty path), on every
-operating system, so that all machines of a person compute the same local days, and every report records the version of
-`tzdata` (ADR 0022).
+`ai-effort-ledger` ([command-line.md](command-line.md)), with the GUI launcher `ai-effort-ledgerw` as the form of the
+same command that the scheduled ingestion runs on Windows ([ingestion.md](ingestion.md) › Frequency). A person installs
+a release, a tag `v<version>` of its git repository, with `uv tool install git+<repository URL>@v<version>` or `pipx`;
+it needs Python 3.11 or later, and publication on the package index is a later decision. It uses only the standard
+library and the time-zone database `tzdata` (ADR 0005). It reads time zones only from `tzdata` (`zoneinfo.reset_tzpath`
+with an empty path), on every operating system, so that all machines of a person compute the same local days, and every
+report records the version of `tzdata` (ADR 0022).
 
 Removing the package removes neither the entry of the scheduled ingestion nor the folders of a machine: `schedule
 remove` runs before it, and a person deletes the store folder and the machine-local data folder by hand.

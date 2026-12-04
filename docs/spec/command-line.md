@@ -46,8 +46,8 @@ Values in options:
 - the value of a timesheet entry is `<project>=<duration>`, or `<project>#<work item>=<duration>`;
 - a month (Phase 2) is `YYYY-MM`, the local days of that month of the calendar;
 - a decimal (Phase 2) is digits with an optional `.` and more digits, such as `12.50`, with at most six decimals for a
-  fee and for a cost that declared usage declares, because their parts are in units of 0.000001; a currency is an ISO
-  4217 code;
+  fee and for a cost that declared usage declares, because their parts are in units of 0.000001; a currency is three
+  capital letters `A`–`Z`, the form of an ISO 4217 code, which the ledger checks by its form only;
 - a label (Phase 2) is `<label key>=<text>`, with a label key of the allow-list of the person configuration
   ([configuration.md](configuration.md) › Format); another key, or an empty text, stops the command with a wrong value;
 - the token usage of declared usage (Phase 2) is `<token category>=<whole number>`;
@@ -121,6 +121,7 @@ items joined by `, ` in the line. The stop errors of the ledger:
 |---|---|---|
 | `lock_unavailable` | `path` | 1 |
 | `scheduler_failed` | `program`, `exit_code` | 1 |
+| `installed_command_not_found` | `program` | 1 |
 | `detach_failed` (Phase 3) | `program`, `error` | 1 |
 | `configuration_unreadable` | `path`, `line` | 1 |
 | `setup_required` | — | 1 |
@@ -145,7 +146,9 @@ items joined by `, ` in the line. The stop errors of the ledger:
 | `wrong_kind` | `command`, `event_uid`, `kind` | 2 |
 
 `scheduler_failed` is the stop form in `schedule create` and `schedule remove`; in `setup` the same event is the
-warning `scheduler_failed` (see JSON documents).
+warning `scheduler_failed` (see JSON documents). `installed_command_not_found` is the stop form in `schedule create`
+when the ledger finds no absolute path of the installed command, before it runs the scheduler; its `program` is the
+word of the command that the ledger has; in `setup` the same event is the warning `installed_command_not_found`.
 
 ## Commands
 
@@ -223,7 +226,9 @@ change.
    wrong value, which names the folder and the machine configuration file to fix, before the entry is created. A
    version with a development mark shows the entry and never creates it, because the scheduler does not pass the
    variable that lets such a version write; `schedule create` stops with exit code 1 for such a version. When the
-   scheduler ends with an error, setup warns (`scheduler_failed`) and goes on with step 7. Where only cron exists,
+   scheduler ends with an error, setup warns (`scheduler_failed`) and goes on with step 7; when the ledger finds no
+   absolute path of the installed command, setup warns (`installed_command_not_found`), creates no entry, and goes on
+   with step 7. Where only cron exists,
    setup shows the line to add to the table of cron and creates nothing; an install folder that cron cannot carry stops
    setup with the code of a wrong value that names the install folder ([ingestion.md](ingestion.md) › Frequency).
 7. First ingestion: run `ingest`.
@@ -401,7 +406,9 @@ compare with a frozen `report period`. `frozen show` of a frozen `report period`
 stops with a wrong value that names `label_key` and the key. The differences of a work item are keyed by its project and
 its identifier; a work item of a frozen report that holds no `project` matches the work item of now with the same
 identifier when only one project holds that identifier in that day. `changed` also shows the version of the ledger when
-the two report records differ in it, and leaves out the language, which changes no figure. `frozen remove <id>` deletes
+the two report records differ in it, and leaves out the language, which changes no figure. `changed` compares only the
+members that both report records hold: a member that the report record of an earlier version does not hold, such as the
+first day of the week in a frozen report of 0.1.1, is not a change. `frozen remove <id>` deletes
 the file of a frozen report. The identifier of a frozen report is one file name below the frozen folder of a machine —
 text that holds no `/` and no `\` and is neither empty nor `.` nor `..` — so a word of another shape stops `frozen
 remove` as a wrong value. Only the machine that wrote the file removes it, because each file of the store has one
@@ -454,6 +461,7 @@ the program holds an English and an Italian text for each, and the codes of Phas
 | `no_schedule_entry` | `schedule remove` finds no entry of the ledger |
 | `no_key_selected` | a selection of `purge` by writer version holds no key |
 | `scheduler_failed` | in `setup`, the scheduler of the operating system ends with an error and creates no scheduled ingestion: its program and exit code; `setup` goes on |
+| `installed_command_not_found` | in `setup`, the ledger finds no absolute path of the installed command and creates no scheduled ingestion: the word of the command that it has; `setup` goes on |
 | `machine_label_unreadable` | the store metadata of a machine that the command names cannot be read, or its `label` is not text: its path in the store folder; the output shows the machine identifier |
 | `native_log_gone` | a file of a session that the agent tool deleted between the selection and the read; it gives no event |
 | `ambiguous_folder` | the machine configuration records one folder of native logs for a second agent tool of one adapter, or a second time for the same tool; the ledger reads it once, for the first of the recordings |
