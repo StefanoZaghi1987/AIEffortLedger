@@ -203,10 +203,10 @@ report counts it as a human signal (see Human time).
 
 ## Estimates
 
-An estimate (Phase 4) is an event that the person records with `estimate add` (ADR 0029). Every estimate of a work item
-stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the first
-event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from the
-start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
+An estimate (Phase 4) is an event that the person records with `declared add estimate` (ADR 0029). Every estimate of a
+work item stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the
+first event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from
+the start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
 timesheet entry and declared usage without an interval from the start of their day. An estimate whose `timestamp` equals
 the instant of the first event of work does not count and counts as after it for the warning. When a work item holds at
 least one estimate that is not retracted and every one of them comes after its first event of work, `report period`
@@ -217,31 +217,34 @@ scales that the actuals of Phase 4 share.
 ## Attribution
 
 Each event is attributed to independent dimensions: person, machine, tool, model, project, and work item, and, from
-Phase 2, provider and labels. A report is a grouping over a period. Identity rules resolve the project of each
-event at report time from its repository identity, folder, branch, and date; by default one repository is one project
-(ADR 0009). A project is a project identifier with a name (ADR 0019): by default the identifier is the repository
-identity, and the name is the last part of its path, or the first 12 characters of a root-commit hash; a project
-identifier that is not a repository identity is its own name; an entry of the person configuration gives another name.
-When two project identifiers have the same default name, reports show as many parts of the path as make the names
-different; a name that the person configuration gives to two project identifiers is a configuration error, and the
-report shows both identifiers. Reports group by project identifier and show the name, and they warn about declared
-events whose project identifier no identity rule, no entry of the person configuration, and no repository identity gives
-(ADR 0019). A work item has a work item identifier and a name in the same way; without an entry of the person
-configuration, its name is its identifier. Work items come from annotations and the other declared events, and a work
-item always belongs to one project. An event without its own folder, branch, or repository identity takes those of the
-previous event of its session; events with the same `timestamp` take them in the order of their event keys. Annotations
-override the derived attribution of a session or an interval. An annotation that gives a work item and no project keeps
-the project that attribution gives to the event; an annotation that gives a project and no work item also removes the
-work item of earlier annotations, which belongs to the earlier project. When the event has no project, the work item of
-an annotation does not apply: the event stays unattributed, and the report warns and names the annotation. An interval
-annotation applies to the events whose `timestamp` is inside its interval. Where annotations overlap, they apply in the
-order of their `timestamp` with these rules, and equal instants resolve by event key. Where two manual entries of the
-same mode — `overlapping` or `additional` — overlap each other, the one with the latest `timestamp` applies, and equal
-instants resolve by event key; between the two modes, the one in mode `overlapping` applies. Events whose project cannot
-be resolved, also because of a configuration error ([configuration.md](configuration.md) › Matching), go to the
-unattributed bucket; an event with a project and no work item stays in the part of its project that has no work item.
-Blocked time takes the attribution of its decision request. Reports show the share of the human time and of the agent
-time of each project and work item that rests on an inferred repository identity (ADR 0018).
+Phase 2, provider and labels. A report is a grouping over a period. Identity rules resolve the project of each event at
+report time from its repository identity, folder, branch, and date; by default one repository is one project (ADR 0009).
+A project is a project identifier with a name (ADR 0019): by default the identifier is the repository identity, and the
+name is the last part of its path, or the first 12 characters of a root-commit hash; a project identifier that is not a
+repository identity is its own name; an entry of the person configuration gives another name. When two project
+identifiers have the same default name, reports show as many parts of the path as make the names different; a name that
+the person configuration gives to two project identifiers is a configuration error, and the report shows both
+identifiers. Reports group by project identifier and show the name, and they warn about declared events whose project
+identifier no identity rule, no entry of the person configuration, and no repository identity gives (ADR 0019). A work
+item has a work item identifier and a name in the same way; without an entry of the person configuration, its name is
+its identifier. Work items come from annotations and the other declared events, and, from Phase 2, from work-item rules,
+which give an event the work item that they name or its branch, in the project that attribution gives the event
+([configuration.md](configuration.md) › Matching; ADR 0033); a work item always belongs to one project. An event without
+its own folder, branch, or repository identity takes those of the previous event of its session; events with the same
+`timestamp` take them in the order of their event keys. Annotations override the derived attribution of a session or an
+interval, the work item of a work-item rule included. An annotation that gives a work item and no project keeps the
+project that attribution gives to the event; an annotation that gives a project and no work item also removes the work
+item of earlier annotations and of a work-item rule, which belongs to the earlier project. When the event has no
+project, the work item of an annotation does not apply: the event stays unattributed, and the report warns and names the
+annotation. An interval annotation applies to the events whose `timestamp` is inside its interval. Where annotations
+overlap, they apply in the order of their `timestamp` with these rules, and equal instants resolve by event key. Where
+two manual entries of the same mode — `overlapping` or `additional` — overlap each other, the one with the latest
+`timestamp` applies, and equal instants resolve by event key; between the two modes, the one in mode `overlapping`
+applies. Events whose project cannot be resolved, also because of a configuration error
+([configuration.md](configuration.md) › Matching), go to the unattributed bucket; an event with a project and no work
+item stays in the part of its project that has no work item. Blocked time takes the attribution of its decision request.
+Reports show the share of the human time and of the agent time of each project and work item that rests on an inferred
+repository identity (ADR 0018).
 
 Labels (Phase 2) attribute in the same way, key by key. An annotation, a manual entry, or declared usage can give
 labels, each a label key of the allow-list of the person configuration with a text. The ledger checks a label against
@@ -394,15 +397,15 @@ of the price table carries its currency, and the report shows a total for each c
 
 Every report records the report parameters, the rules, and the dated facts it used (idle gap, stale limit, minimum
 attention time, headless prompts, timesheet granularity, language, and, from Phase 2, the first day of the week;
-identity rules, category rules; time-zone history, day start hours; and, from Phase 2, price tables, provider tables,
-and cost sources), the version of the ledger and of the time-zone database, and the state of the store it read
-([architecture.md](architecture.md) › Report record). A person freezes a report when they give it to someone: the report
-keeps exactly the document that the person gives, and later reports of that period show their differences against it,
-instead of replacing it; the rule of the frozen reports is in [command-line.md](command-line.md) › Frozen reports.
+identity rules, category rules, work-item rules (Phase 2); time-zone history, day start hours; and, from Phase 2, price
+tables, provider tables, and cost sources), the version of the ledger and of the time-zone database, and the state of
+the store it read ([architecture.md](architecture.md) › Report record). A person freezes a report when they give it to
+someone: the report keeps exactly the document that the person gives, and later reports of that period show their
+differences against it, instead of replacing it; the rule of the frozen reports is in [command-line.md](command-line.md)
+› Frozen reports.
 
 ## Uncertainty
-
-Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet <day>`
+ Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet show <day>`
 ([command-line.md](command-line.md) › Reports) — also shows, for a measured day, the human time with manual entries at
 idle gaps of 5, 10, and 15 minutes and at the idle gap in use. Each manual entry combines with the measured human time
 by its mode at each idle gap. So the reader sees how much the figure depends on the parameter.

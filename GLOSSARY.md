@@ -555,7 +555,7 @@ _Italian_: configurazione iniziale
 
 **Argument**:
 A word that a command line gives a command after the command's name: an option, with its value when it takes one, or
-a positional value such as the day of `timesheet`.
+a positional value such as the day of `timesheet show`.
 _Italian_: argomento
 _Avoid_: parameter (of the command line; a report parameter is a value that a report uses)
 
@@ -574,7 +574,8 @@ _Italian_: errore di arresto
 **Declared event**:
 An event that a person writes through a command and that declares an attribution or a value: a manual entry, a
 timesheet confirmation, declared usage, an annotation, or an estimate; it stores project identifiers and work item
-identifiers, never names.
+identifiers, never names; the command `declared` writes, lists, and retracts them, and `timesheet confirm` writes a
+timesheet confirmation.
 _Italian_: evento dichiarato
 
 **Label key**:
@@ -653,6 +654,12 @@ _Italian_: worktree
 A rule of the person configuration that resolves events to a project from their repository identity, folder, branch,
 and date.
 _Italian_: regola di identità
+
+**Work-item rule**:
+A rule of the person configuration that gives events a work item from their repository identity, folder, branch, and
+date: the work item that it names, or the branch of the event; the work item belongs to the project of the event, and an
+annotation wins over it (Phase 2).
+_Italian_: regola dell'unità di lavoro
 
 **Configuration error**:
 A rule or an entry of a configuration that the ledger cannot apply without a guess, such as two matching rules of
@@ -832,8 +839,8 @@ _Italian_: report
 
 **Report record**:
 The part of a report that tells how it was computed: the version of the ledger, the report parameters, the rules
-(identity rules, category rules), the dated facts, the configuration errors, and the state of the store that it read; a
-frozen report keeps it with the figures.
+(identity rules, category rules, work-item rules), the dated facts, the configuration errors, and the state of the
+store that it read; a frozen report keeps it with the figures.
 _Italian_: traccia del report
 
 **Effort**:

@@ -52,7 +52,7 @@ is `1`; otherwise every command that writes stops with exit code 1. The tests se
 | `ingestion` | the ingestion of all adapters into the store | `events`, `platform`, `repository`, `configuration`, `store`, `adapters`, `index` |
 | `selection` | the events of a report: its period with whole sessions, without the events that a purge blocks or that a retraction cancels | `events`, `configuration`, `store`, `index`, `days` |
 | `metrics` | turns, measured human time, manual entries and their union with measured human time, agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
-| `attribution` | matching of identity rules and category rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
+| `attribution` | matching of identity rules, category rules, and work-item rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
 | `declared` | timesheet proposals, timesheet confirmations, declared days, declared usage and its division over local days (Phase 2), calendar time with active days (Phase 2), estimates and the check that they come before the work (Phase 4) | `events`, `days`, `metrics`, `attribution` |
 | `setup` | the setup steps and the scheduled ingestion | `platform`, `configuration`, `store`, `adapters`, `ingestion` |
 | `cost` (Phase 2) | list-price cost, the cost source that pays each agent output, actual cost and the division of a subscription; the shipped rows of the price table and of the provider table | `events`, `configuration`, `days`, `declared` |
@@ -169,12 +169,12 @@ file that more than one machine can change, and ADR 0017 gives its conflicts to 
 
 ## Report record
 
-Every report records: the version of the ledger and of `tzdata`; the report parameters, the identity rules and category
-rules, and the dated facts that it used; its configuration errors; and the state of the store that it read: for each
-segment, its path, the number of bytes read, and the chained hash of those lines from the local index, and the broken
-lines that it skipped. A frozen report is kept as given in `frozen/<machine>/<id>.json` of the store folder, and only
-the machine that wrote it removes it with `frozen remove`; the rule of the frozen reports, and what a later report of
-the same period shows against them, is in [command-line.md](command-line.md) › Frozen reports.
+Every report records: the version of the ledger and of `tzdata`; the report parameters, the identity rules, category
+rules, and work-item rules, and the dated facts that it used; its configuration errors; and the state of the store that
+it read: for each segment, its path, the number of bytes read, and the chained hash of those lines from the local index,
+and the broken lines that it skipped. A frozen report is kept as given in `frozen/<machine>/<id>.json` of the store
+folder, and only the machine that wrote it removes it with `frozen remove`; the rule of the frozen reports, and what a
+later report of the same period shows against them, is in [command-line.md](command-line.md) › Frozen reports.
 
 ## Tests
 

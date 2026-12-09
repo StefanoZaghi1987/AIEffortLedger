@@ -11,7 +11,7 @@ Each fact lives with its owner.
 |---|---|---|---|
 | Defaults of the ledger | the ledger | the program | price tables and the provider table (Phase 2), the table of tool categories of each adapter, the table that converts Windows time-zone names to IANA time zones, default values of parameters |
 | Machine configuration | the machine | the machine-local data folder (see [ingestion.md](ingestion.md) › Store) | machine identifier, salted hash of the installation identifier, location of the store, folders of native logs for each agent tool |
-| Person configuration | the person | `configuration.toml` in the store folder (ADR 0017) | time-zone history, day start hours, names of projects and of work items, identity rules, category rules, names of preferred remotes, settle time, allow-list of label keys (Phase 2), defaults of report parameters, cost sources (Phase 2), the price rows and the provider rows (Phase 2), allow-list of work-item types (Phase 4) |
+| Person configuration | the person | `configuration.toml` in the store folder (ADR 0017) | time-zone history, day start hours, names of projects and of work items, identity rules, category rules, work-item rules (Phase 2), names of preferred remotes, settle time, allow-list of label keys (Phase 2), defaults of report parameters, cost sources (Phase 2), the price rows and the provider rows (Phase 2), allow-list of work-item types (Phase 4) |
 
 The location of the store is the local user data folder of the operating system unless the machine configuration gives
 another folder (ADR 0003); the default store folder of each operating system is in [architecture.md](architecture.md) ›
@@ -42,6 +42,7 @@ entry of an array of tables:
 | `[[work_item]]` | `project`, `id`, `name` | a work item identifier of a project and the name that reports show for it (ADR 0019) |
 | `[[identity_rule]]` | `repository`, `folder`, `branch`, `from`, `to`, `project` | the conditions it matches, at least one: a repository identity, an absolute folder, a pattern of branch names, and the first and last local day; and the project identifier it gives |
 | `[[category_rule]]` | `tool`, `category` | the pattern of tool names it matches and the tool category it gives |
+| `[[work_item_rule]]` | `repository`, `folder`, `branch`, `from`, `to`, `work_item` | the conditions it matches, at least one, as in an identity rule; and the work item identifier it gives, or, without `work_item`, the branch of the event as the work item identifier (Phase 2; ADR 0033) |
 | `[[label_key]]` | `key` | one key that the `labels` field of an event can hold, with no `=` (Phase 2) |
 | `[[work_item_type]]` | `name` | one work-item type that an estimate can name (Phase 4) |
 | `[[cost_source]]` | `name`, `type`, `provider`, `from`, `to`, `tool`, `fee`, `currency`, `billing_period`, `renewal_day` | a cost source (ADR 0027): the name that reports show; its type, `subscription`, `metered`, or `imported`; the provider whose usage it pays; the first local day in which it pays and, optionally, the last; optionally the agent tool whose usage it pays; and, for a `subscription`, its fee for each billing period as decimal text, the currency of the fee, the length of its billing periods, `month` or `year`, and optionally its renewal day, the local day on which a billing period starts; without it, `from` is that day (Phase 2) |
@@ -87,15 +88,16 @@ version knows still makes the file unreadable. The keys of the inline tables `to
 of a `[[price]]` entry are the names of token categories, request types, and price factors, and the keys of the inline
 table of a price factor are its values, so the reader accepts any such key whose value is decimal text, or, in
 `price_factors`, an inline table of decimal texts. Keys and entries of a later phase are valid in every version of the
-ledger and have no effect before their phase, except `[[work_item_type]]`, which is valid from 0.1.2. The program holds
-the first version that accepts each entry: 0.1.2 for `[[work_item_type]]`, and 0.1.0 for every other entry. When `config
-add` appends an entry, it warns `machine_cannot_read_entry` (Phase 2) for each machine of the store whose newest event
-has a `writer_version` below the first version that accepts the entry; the warning names the machine, its label, the
-version of its newest event, and the entry. A machine of the store that holds no event gives no warning: the store knows
-the version of a machine by its events alone. The versions compare as the `writer_version` of an event does
-([event-schema.md](event-schema.md) › Fields), so a development version comes before the release of the same number: a
-machine whose newest event has a development version of the first version that accepts the entry, such as `0.1.2.dev0`
-for `[[work_item_type]]`, is named. For example, a journey adds this entry to the time-zone history:
+ledger and have no effect before their phase, except `[[work_item_type]]` and `[[work_item_rule]]`, which are valid from
+0.1.2. The program holds the first version that accepts each entry: 0.1.2 for `[[work_item_type]]` and
+`[[work_item_rule]]`, and 0.1.0 for every other entry. When `config add` appends an entry, it warns
+`machine_cannot_read_entry` (Phase 2) for each machine of the store whose newest event has a `writer_version` below the
+first version that accepts the entry; the warning names the machine, its label, the version of its newest event, and the
+entry. A machine of the store that holds no event gives no warning: the store knows the version of a machine by its
+events alone. The versions compare as the `writer_version` of an event does ([event-schema.md](event-schema.md) ›
+Fields), so a development version comes before the release of the same number: a machine whose newest event has a
+development version of the first version that accepts the entry, such as `0.1.2.dev0` for `[[work_item_type]]`, is
+named. For example, a journey adds this entry to the time-zone history:
 
 ```toml
 [[time_zone]]
@@ -177,6 +179,14 @@ specific than every other matching rule, it wins. Otherwise the ledger applies n
 keeps the category that the adapter stored, and the report shows the configuration error with the rules and one event
 that they match. The default identity rule, one repository identity as one project, applies only to events that no
 identity rule of a configuration matches, so it never makes a configuration error.
+
+A work-item rule (Phase 2) matches an event as an identity rule does, and the most specific matching work-item rule
+gives the work item of the event: its `work_item`, or, without one, the branch of the event. Two work-item rules that
+match an event, neither more specific, are the configuration error `work_item_rule_conflict`, and the event takes no
+work item from a rule. The work item belongs to the project that attribution gives the event, so an event with no
+project takes no work item from a rule, and an event with no branch takes none from a rule without `work_item`; an
+annotation wins over the rule ([metrics.md](metrics.md) › Attribution). With no work-item rule, a work item comes only
+from declared events.
 
 ## Writes
 
