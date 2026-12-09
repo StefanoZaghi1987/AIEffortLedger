@@ -109,9 +109,11 @@ the fields of a schema version that the ledger writes. An absent field is not wr
 gives each event the lowest schema version that holds its kind and its fields and whose ledgers count it: `1` for an
 event that version 1 holds and counts, `2` for an agent output with token parts, and `3` for declared usage (Phase 2)
 and for an estimate (Phase 4). Versions 1 and 2 hold declared usage, and their ledgers use it in no figure. So an older
-ledger warns `newer_schema_version` once for a report in whose period it reads an event in part, leaves one out, or does
-not use one. A field that changes no figure of an older version does not raise the version: `labels` (Phase 2) on an
-annotation or on a manual entry stays at version 1. Version 0.1.1 of the ledger wrote `2` on every event.
+ledger warns `newer_schema_version` once for a report when a line of a newer schema version has its `timestamp`, its
+interval, or its `day` in the period of the report, or is among the events that the report reads, at any instant or in
+its sessions: the ledger reads such an event in part, leaves it out, or does not use it. A field that changes no figure
+of an older version does not raise the version: `labels` (Phase 2) on an annotation or on a manual entry stays at
+version 1. Version 0.1.1 of the ledger wrote `2` on every event.
 
 A new schema version only adds fields, kinds, or values of a field; it never changes the meaning of an existing field,
 kind, or value (ADR 0023). A reader therefore reads an event of a newer schema version with the fields that it knows and
@@ -234,9 +236,3 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   session is tested yet. To specify with a real sample.
 - Which source has precedence for each kind when two sources record the same session (for example hooks for human
   signals, native logs for token usage). To specify with the first source other than native logs (Phase 3).
-- The exact scope of `newer_schema_version` (Encoding against [command-line.md](command-line.md) › JSON documents):
-  whether an older ledger warns only for newer events in the period of the report, or for every newer event that the
-  report selects ([architecture.md](architecture.md) › Data flow), and how the boundary handles events that an older
-  ledger does not select (such as declared usage and estimates in the period) and bookkeeping events at any instant
-  (session annotations, retractions, purges, and estimates of unrelated sessions or periods). To specify at the start of
-  Phase 2.

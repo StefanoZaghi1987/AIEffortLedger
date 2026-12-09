@@ -40,9 +40,11 @@ Values in options:
 - an instant is `YYYY-MM-DDTHH:MM`, a local time of the person, or an RFC 3339 instant with an offset or `Z`; the
   `--from` of a time-zone entry is always an RFC 3339 instant;
 - a project is its project identifier, or, when no identifier matches, the name that an entry of the person
-  configuration gives to one project; a value that no entry holds is the project identifier of the event, as the person
-  wrote it, and the report warns `declared_project_unknown` when nothing resolves it; `-` is the unattributed time,
-  which has no work item;
+  configuration gives to one project, or, when no entry gives that name, the name that a report shows for a project:
+  the last part, or the last parts, of the path of one repository identity of the store, or the first 12 characters of
+  the hash of one root commit; a name that two projects give or show stops the command with `ambiguous_name`, which
+  names the option; a value that nothing resolves is the project identifier of the event, as the person wrote it, and
+  the report warns `declared_project_unknown`; `-` is the unattributed time, which has no work item;
 - a work item is its work item identifier, or, when no identifier matches, its name, among the work items of the project
   of the command when it names one; a name that two projects or two work items give stops the command with
   `ambiguous_name`, which names the option;
@@ -486,7 +488,7 @@ The codes of Phase 2, and of the parts of later phases that are built beside it,
 | `work_item_rule_conflict` | two work-item rules match an event and neither is more specific; the event takes no work item from a rule (configuration error) |
 | `model_without_price` | a model in use has no valid price for a token category, a request type, or a value of a price factor of an agent output; its cost is unknown; one warning for each model names the model and each token category, request type, or value of a price factor that has no price |
 | `model_without_provider` | a model identifier has no provider in the provider table; the warning names it |
-| `output_without_cost_source` | no cost source matches an agent output, or declared usage with a model that declares no cost; its actual cost is unknown; one warning for the report names the models of the outputs and their count |
+| `output_without_cost_source` | no cost source matches an agent output, or declared usage with a model that declares no cost, inside the period of the report; its actual cost is unknown; one warning for each model names the model, the number of those outputs and parts of declared usage, and the first and the last local day that holds one |
 | `billing_period_open` | a billing period of a subscription that the report covers has not ended at the instant of the report; its figures are provisional |
 | `billing_period_mixed_currency` | the usage of one billing period of a subscription has list-price costs in more than one currency; every allocated cost of that billing period is unknown; the warning names the cost source, the billing period, and the currencies |
 | `configuration_entry_unknown` | the person configuration holds a key that the version does not know or that the type of its entry does not take: an entry, a single value, a key of the `[report]` table, or a key inside an entry; the key is left out whole and the other keys apply ([configuration.md](configuration.md) › Format); the warning names the key, the file, and the line |
@@ -548,11 +550,3 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
   whose text names the folder of native logs twice; when the files of one copy alone changed, that copy is read and no
   warning comes. To rule: the launch folder that wins, and how the warning names the two; the evidence is whether the
   native logs of an agent tool hold such a pair.
-
-- Whether a command that takes `<project>` (see Form) takes also the name that a report shows for a project without an
-  entry of the person configuration, which by default is the last part of the path of its repository identity or the
-  first 12 characters of a root-commit hash ([metrics.md](metrics.md) › Attribution). Today such a name is a value that
-  no entry holds: it stays as the person wrote it, the command completes with no warning, and the next report warns
-  `declared_project_unknown` and shows a new project under that name, while the events that an annotation covers, or the
-  declared event of the command, belong to it instead of the real project. To rule: the code reads the names that a
-  report shows for the store to give the value its identifier, or the text stands as it is.

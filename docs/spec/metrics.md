@@ -343,10 +343,11 @@ model, whose interval of local days holds the local day of the output, and whose
 one, is the agent tool of the output (ADR 0027). Declared usage with a model and without a cost is paid in the same way,
 part by part, by the local day of each part; a cost that declared usage declares is its actual cost. When two cost
 sources match an output, that is a configuration error, and the actual cost of the output is unknown; when none matches,
-its actual cost is unknown too, and the report names the outputs. The actual cost of a `metered` cost source is the
-list-price cost of the outputs that it pays. An `imported` cost source matches as the others do; the actual cost of the
-outputs that it pays is unknown, and the report warns `imported_cost_unknown`, which names the cost source (ADR 0013;
-the open point of [configuration.md](configuration.md) › To be confirmed).
+its actual cost is unknown too, and the report names, for each model, the number of those outputs and parts of declared
+usage, and their first and last local day. The actual cost of a `metered` cost source is the list-price cost of the
+outputs that it pays. An `imported` cost source matches as the others do; the actual cost of the outputs that it pays
+is unknown, and the report warns `imported_cost_unknown`, which names the cost source (ADR 0013; the open point of
+[configuration.md](configuration.md) › To be confirmed).
 
 Actual cost of a `subscription` cost source divides the fee of each billing period over the measured and declared usage
 that it pays in that period and whose list-price cost is known (ADR 0013). The billing periods of a subscription follow
@@ -429,6 +430,3 @@ by its mode at each idle gap. So the reader sees how much the figure depends on 
   provider. To specify with a real sample.
 - What an estimate must hold to enter a reference class: its values, and whether its work-item type, its size class, and
   its AI mode are required. To specify with the estimation method of Phase 4.
-- What the report names for an output that no cost source pays: Cost says "the report names the outputs", and
-  `output_without_cost_source` ([command-line.md](command-line.md) › JSON documents) names the models of the outputs
-  and their count. To rule before the task of the warning.
