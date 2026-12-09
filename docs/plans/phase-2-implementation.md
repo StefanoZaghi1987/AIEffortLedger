@@ -190,25 +190,27 @@ files. The table names, by module in the build order, the files that Phase 2 cha
 
 | Module | Files created | Files changed | Tasks |
 |---|---|---|---|
-| `events` | — | `events.py` (the checks of T0.1, the lowest schema version of an event, schema version 3 and its two kinds, the companion pairs) | T0.1, T0.2, T2.1, T2.3 |
-| `platform` | one file for the detached start of a command (D4; its name is chosen in T0.30) | `scheduler.py` (the GUI launcher beside the command, the cron line), `zones.py` (docstrings), `__init__.py` | T0.3, T0.4, T0.25, T0.30 |
-| `repository` | — | `discovery.py` | T0.5 |
-| `language` | — | `language.py`: the texts of every new warning, configuration error, and stop code; the labels, the help, the notes, and the questions of the new commands and options | T0.6, T0.9, T0.21, T0.22, T0.24, T0.26, T0.31, T1.1, T1.2, T1.8, T1.10, T1.15, T2.4, T2.16, T2.17, T2.19, T4.2, T4.4, T5.1 |
-| `configuration` | — | `person.py` (the readers of `[[price]]`, `[[model_provider]]`, `[[label_key]]`, `[[cost_source]]`, `[[work_item_type]]`; the field `warnings` of D12; the first day of the week), `writes.py` (the writers of `config add` and their checks), `values.py` (`ReportParameters.first_day_of_week`), `forms.py` (the forms of Phase 2), `__init__.py` | T0.7, T0.8, T1.1, T1.2, T1.4, T2.2, T2.10, T2.11, T3.1, T3.2, T4.1, T4.2, T4.3 |
-| `store` | — | `files.py`, `segments.py` (frozen reports of a period; the newest event of a machine) | T1.17, T4.2 |
-| `adapters` | — | `claude_code/__init__.py`, `reading.py`, `mapping.py`, `retention.py`, `completeness.py` | T0.2, T0.9, T0.10, T0.11, T0.12 |
-| `index` | — | `index.py` (the indexes on the instant and the session, the queries by kind at any instant, the outputs of a billing period) | T0.13, T0.14, T0.16, T1.6, T2.6, T2.14 |
-| `days` | — | `days.py` (the week and the month) | T1.3 |
-| `ingestion` | — | `run.py`, `state.py` (the size and the time of change of a file) | T0.15; the tests of T0.32 |
-| `selection` | — | `selection.py` (the whole history of a work item, the declared usage, the estimates, the outputs of a billing period) | T0.16, T1.6, T2.6, T2.14, T4.5 |
-| `metrics` | one file for the token usage by model | `agent.py` (comments), `__init__.py` | T0.12, T1.5 |
-| `attribution` | — | `annotations.py`, `split.py`, `__init__.py` (one overlap warning for each entry, token usage by bucket, labels) | T0.18, T1.5, T2.8, T2.18 |
-| `declared` | — | `declared.py` (the proposal against the shown values, calendar time and active days, the division of declared usage, the estimates) | T0.19, T0.20, T1.7, T2.7, T2.8, T4.5 |
-| `setup` | — | `setup.py` (the cron line; step 6 shows the commands of the plugin) | T0.25, T0.29, T5.1 |
-| `cost` | the subpackage `cost/`: `__init__.py`, `tables.py` (the price table and the provider table, with the shipped rows), and the files that T1.9–T2.16 add, one by responsibility — the list-price cost of an agent output, the cost source of each output, the billing periods with the division of a fee | — | T1.8–T1.11, T2.9, T2.12–T2.17, T6.1 |
-| `reports` | — | `documents.py`, `text.py`, `record.py`, `frozen.py`, `__init__.py` (the period document and its text, the record of Phase 2, the frozen reports of a period, the decimal separator of the language) | T0.20–T0.24, T1.13, T1.15–T1.18, T2.8, T2.10, T2.17, T2.19 |
-| `cli` | — | `__init__.py` (`ACTIONS`, `ingest --detach`, `last_detached.json`, the stop of D2), `arguments.py` (the options and the readers of Phase 2), `entry_actions.py` (`usage add`, `estimate add`, the labels), `store_actions.py` (`config add` of Phase 2, `ingest --detach`), `report_actions.py` (`report period` and its frozen path), `figures.py` (the speed task, the period figures), `setup_actions.py` (the cron line, the stop and the warning of D2, step 6), `output.py` (the codes that give exit code 3) | T0.8, T0.9, T0.25, T0.26, T0.31, T1.1, T1.2, T1.3, T1.10, T1.12–T1.14, T1.17, T2.2–T2.5, T2.11, T2.17, T2.19, T3.1, T3.2, T4.2–T4.5, T5.1 |
-| Plugin | `plugin/.claude-plugin/plugin.json` (the manifest, with the option `ledger_command`), `plugin/hooks/hooks.json` (the `SessionEnd` command hook, `"async": true`, in exec form), `.claude-plugin/marketplace.json` (one entry, a `git-subdir` source of `plugin/` pinned with `ref` and `sha`) | `.claude-plugin/marketplace.json` (the pin moves to the tag) | T0.33, T0.34, T6.4 |
+| `events` | — | `src/ai_effort_ledger/events.py` | T0.1, T0.2, T0.16, T2.1, T2.4 |
+| `platform` | `src/ai_effort_ledger/platform/detached.py` | `src/ai_effort_ledger/platform/identity.py`, `src/ai_effort_ledger/platform/zones.py`, `src/ai_effort_ledger/platform/scheduler.py`, `src/ai_effort_ledger/platform/__init__.py` | T0.3, T0.4, T0.25, T0.26, T0.30 |
+| `repository` | — | `src/ai_effort_ledger/repository/objects.py`, `src/ai_effort_ledger/repository/discovery.py`, `src/ai_effort_ledger/repository/__init__.py` | T0.5 |
+| `language` | — | `src/ai_effort_ledger/language.py` | T0.6, T0.9, T0.25, T0.26, T0.31, T1.1, T1.2, T1.8, T1.9, T1.12, T1.15, T1.18, T2.2, T2.3, T2.4, T2.11, T2.12, T2.16, T2.19, T3.1, T4.2, T4.4, T4.5, T5.1 |
+| `configuration` | — | `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/configuration/values.py` | T0.7, T0.8, T1.1, T1.2, T1.3, T1.4, T2.2, T2.10, T2.11, T3.1, T3.2, T4.1, T4.3 |
+| `store` | — | `src/ai_effort_ledger/store/segments.py`, `src/ai_effort_ledger/store/__init__.py` | T4.2 |
+| `adapters` | — | `src/ai_effort_ledger/adapters/claude_code/mapping.py`, `src/ai_effort_ledger/adapters/claude_code/reading.py`, `src/ai_effort_ledger/adapters/claude_code/retention.py` | T0.2, T0.9, T0.10, T0.11 |
+| `index` | — | `src/ai_effort_ledger/index.py` | T0.13, T0.14, T0.16, T1.6, T2.14 |
+| `days` | — | `src/ai_effort_ledger/days.py` | T0.8, T1.3 |
+| `ingestion` | — | `src/ai_effort_ledger/ingestion/run.py`, `src/ai_effort_ledger/ingestion/state.py` | T0.9, T0.15, T0.16 |
+| `selection` | — | `src/ai_effort_ledger/selection.py` | T0.16, T1.6, T2.6, T2.14, T4.5 |
+| `metrics` | `src/ai_effort_ledger/metrics/usage.py` | `src/ai_effort_ledger/metrics/__init__.py`, `src/ai_effort_ledger/metrics/human.py`, `src/ai_effort_ledger/metrics/agent.py`, `src/ai_effort_ledger/metrics/classes.py` | T1.5, T1.7a |
+| `attribution` | — | `src/ai_effort_ledger/attribution/split.py`, `src/ai_effort_ledger/attribution/annotations.py`, `src/ai_effort_ledger/attribution/__init__.py` | T0.18, T1.5, T1.7a, T2.8, T2.18, T2.19 |
+| `declared` | — | `src/ai_effort_ledger/declared.py` | T0.19, T0.21, T1.7, T1.7a, T1.13, T2.7, T2.8, T4.5 |
+| `setup` | — | `src/ai_effort_ledger/setup.py` | T0.4, T0.25, T0.26, T0.29, T5.1 |
+| `cost` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cost/tables.py`, `src/ai_effort_ledger/cost/list_price.py`, `src/ai_effort_ledger/cost/figures.py`, `src/ai_effort_ledger/cost/shipped.py`, `src/ai_effort_ledger/cost/sources.py`, `src/ai_effort_ledger/cost/billing.py` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cost/tables.py`, `src/ai_effort_ledger/cost/list_price.py`, `src/ai_effort_ledger/cost/billing.py`, `src/ai_effort_ledger/cost/figures.py`, `src/ai_effort_ledger/cost/shipped.py` | T1.8, T1.9, T1.10, T1.11, T2.9, T2.12, T2.13, T2.15, T2.16, T2.17, T6.1 |
+| `reports` | — | `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/reports/__init__.py`, `src/ai_effort_ledger/reports/record.py` | T0.20, T0.21, T0.22, T0.23, T0.24, T1.13, T1.14, T1.15, T1.16, T1.17, T1.18, T2.5, T2.8, T2.10, T2.17, T2.19, T4.4 |
+| `cli` | — | `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/cli/output.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/cli/setup_actions.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/figures.py` | T0.4, T0.8, T0.9, T0.25, T0.26, T0.31, T1.1, T1.2, T1.3, T1.7a, T1.10, T1.12, T1.13, T1.14, T1.16, T1.17, T1.18, T2.2, T2.3, T2.4, T2.5, T2.8, T2.11, T2.17, T2.19, T3.1, T3.2, T4.2, T4.3, T4.4, T4.5, T5.1 |
+| `Files of the repository` | `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/`, `config-add_project.txt`, `.json`, `config-add_work_item.txt`, `config-add_category_rule.txt`, `report-timesheet_retraction.txt`, `report-day_retraction.txt`, `tests/test_platform_detached.py`, `tests/test_ingestion_detach.py`, `tests/test_plugin.py`, `tests/test_cost.py`, `tests/fixtures/text/period-en.txt`, `tests/fixtures/text/period-it.txt`, `tests/fixtures/expected/en/help_usage.txt`, `tests/fixtures/expected/en/help_usage-add.txt`, `tests/fixtures/expected/it/help_usage.txt`, `tests/fixtures/expected/it/help_usage-add.txt`, `tests/fixtures/text/entries-declared-usage-en.txt`, `tests/fixtures/expected/{en,it}/report-period_actual_cost.{txt,json}`, `tests/fixtures/expected/{en,it}/report-period_by_label.{txt,json}`, `tests/fixtures/expected/{en,it}/help_estimate.txt`, `tests/fixtures/expected/{en,it}/help_estimate-add.txt`, `tests/test_codes.py`, `it/`, `help_<command>.txt`, `tests/test_benchmark.py` | `~/.claude/escalations.md`, `tests/test_events.py`, `tests/test_adapter_claude_code.py`, `tests/test_privacy.py`, `tests/fixtures/expected/en/entries_annotations.json`, `tests/fixtures/expected/en/entries_declared_day.json`, `tests/fixtures/expected/it/`, `tests/test_platform.py`, `pyproject.toml`, `tests/test_package.py`, `tests/test_cli.py`, `tests/test_repository.py`, `tests/test_language.py`, `tests/fixtures/text/timesheet-it.txt`, `tests/test_configuration.py`, `tests/test_days.py`, `tests/test_ingestion.py`, `tests/test_scenarios.py`, `tests/test_index.py`, `tests/test_selection.py`, `tests/test_attribution.py`, `tests/test_declared.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/fixtures/expected/{en,it}/`, `report-day_*.json`, `report-day_*.txt`, `tests/test_frozen_files.py`, `tests/test_setup.py`, `CLAUDE.md`, `tests/fixtures/expected/en/`, `tests/support.py`, `tests/test_metrics.py`, `tests/benchmark.py`, `tests/test_cost.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt`, `tests/fixtures/expected/en/help_annotate.txt`, `tests/fixtures/expected/en/help_entry-add.txt`, `tests/fixtures/expected/it/help_annotate.txt`, `tests/fixtures/expected/it/help_entry-add.txt`, `tests/fixtures/expected/en/help_report-period.txt`, `tests/fixtures/expected/it/help_report-period.txt`, `tests/test_store.py`, `tests/fixtures/expected/en/setup_first.txt`, `tests/fixtures/expected/it/setup_first.txt`, `tests/fixtures/expected/en/setup_second.txt`, `tests/fixtures/expected/it/setup_second.txt`, `tests/test_plugin.py` | T0.0, T0.1, T0.2, T0.3, T0.4, T0.5, T0.6, T0.7, T0.8, T0.9, T0.10, T0.11, T0.12, T0.13, T0.14, T0.15, T0.16, T0.18, T0.19, T0.20, T0.21, T0.22, T0.23, T0.24, T0.25, T0.26, T0.27, T0.28, T0.29, T0.30, T0.31, T0.32, T0.33, T0.34, T1.1, T1.2, T1.3, T1.4, T1.5, T1.6, T1.7, T1.7a, T1.8, T1.9, T1.10, T1.11, T1.12, T1.13, T1.14, T1.15, T1.16, T1.17, T1.18, T1.19, T2.1, T2.2, T2.3, T2.4, T2.5, T2.6, T2.7, T2.8, T2.9, T2.10, T2.11, T2.12, T2.13, T2.14, T2.15, T2.16, T2.17, T2.18, T2.19, T2.20, T3.1, T3.2, T4.1, T4.2, T4.3, T4.4, T4.5, T5.1, T5.2, T5.3, T5.4, T6.1, T6.2, T6.3, T6.4 |
+| `Documentation` | `docs/research/plugin-test-install-<YYYY-MM>.md`, `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/research/shipped-rows-v0.1.2-<yyyy>-<mm>.md` | `docs/spec/claude-code-adapter.md`, `docs/spec/event-schema.md`, `docs/spec/architecture.md`, `docs/spec/`, `docs/spec/metrics.md`, `README.md`, `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md` | T0.12, T0.30, T0.31, T0.34, T1.8, T5.5, T6.1, T6.2 |
+| `Plugin` | `plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`, `.claude-plugin/marketplace.json` | `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | T0.33, T0.34, T6.2, T6.3, T6.4 |
 
 Files of the repository that no module builds:
 
@@ -341,7 +343,7 @@ commits; a task whose **Covers** names no task depends on nothing but G0.
   holds — is one dated line in `~/.claude/escalations.md` that names the file and the gap, and one item in the `## To
   be confirmed` section of that page. The controller corrects no page.
 - [ ] **Step 4: Record the result** in the report of the review: the criteria walked, the flags written, and the tasks
-  that carry a mark `[flag]` or `[N-53]` after the walk.
+  that carry a mark `[flag]`, `[N-53]`, or `[N-62]` after the walk.
 
 ### Task T0.1: `events` — the reader checks `event_uid`, the calendar, and the items of two fields
 
@@ -534,6 +536,12 @@ class TestNoOutputStreams(unittest.TestCase):                                   
                         mock.patch("sys.stderr", None), mock.patch("sys.stdin", None):
                     self.assertEqual(cli.main(words, context), 0)
 
+    def test_the_running_context_asks_nothing_without_a_standard_input(self) -> None:
+        # the path of the GUI launcher: `main` with no context builds it with `_running_context`
+        with mock.patch("sys.stdin", None), \
+                mock.patch("ai_effort_ledger.cli.installation_identifier", return_value=None):
+            self.assertIsNone(cli._running_context().ask)       # the machine is not read
+
     # tests/test_package.py
     def test_gui_script_runs_main(self) -> None:
         gui = {e.name: e.value for e in importlib.metadata.entry_points(group="gui_scripts")}
@@ -667,7 +675,7 @@ class TestNoOutputStreams(unittest.TestCase):                                   
                             encoding="utf-8")
             with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
                 configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values["line"], 19)
+        self.assertEqual(stopped.exception.values["line"], 17)
 
     def test_a_relative_folder_in_a_rule_is_unreadable(self) -> None:
         for folder in ("home/u", "Work", "D:Work", "./x", "../Work"):
@@ -685,7 +693,7 @@ class TestNoOutputStreams(unittest.TestCase):                                   
     def test_a_to_before_its_from_is_unreadable(self) -> None:
         with support.TemporaryFolder() as work:
             path = work / "configuration.toml"
-            path.write_text(_RULES.replace("2026-01-01", "2026-12-05"), encoding="utf-8")
+            path.write_text(_RULES.replace("2026-01-01", "2027-01-05"), encoding="utf-8")
             with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
                 configuration.read_person_configuration(work)
             self.assertEqual(stopped.exception.values["line"], 10)
@@ -862,11 +870,11 @@ each append); `command-line.md` › Exit codes (`dated_fact_conflict`), › Comm
         with support.TemporaryFolder() as base:
             world = build_world(base)
             first, second = base / "projects-a", base / "projects-b"
-            record = support.prompt_record("Invented text of the person.", _MOMENT, "uuid-one")
+            record = support.prompt_record("Invented text of the person.", _PROMPT_AT, "uuid-one")
             support.write_session(first, "session-1", [record], {}, first / "work")
             shutil.copytree(first, second)
-            support.settle([support.session_file(first, "session-1"),
-                            support.session_file(second, "session-1")])
+            settle([support.session_file(first, "session-1"),       # `settle` of this file
+                    support.session_file(second, "session-1")])
             same = ingest(world, machine=machine_for([first, second]))
             self.assertEqual([warning["code"] for warning in same.warnings],
                              ["ambiguous_session_folder"])
@@ -874,7 +882,7 @@ each append); `command-line.md` › Exit codes (`dated_fact_conflict`), › Comm
                              [len(support.stored_events(world.store_folder)), 0])
             support.write_session(second, "session-1", [dict(record, uuid="uuid-two")], {},
                                   second / "work")
-            support.settle([support.session_file(second, "session-1")])
+            settle([support.session_file(second, "session-1")])
             differ = ingest(world, machine=machine_for([first, second]))
             self.assertIn({"code": "session_copies_differ",
                            "values": {"session_id": "session-1", "first": str(first),
@@ -1016,8 +1024,9 @@ the interruption).
 
 ```python
     def test_a_record_without_invocation_takes_the_last_one_shown(self) -> None:
-        prompt = support.prompt_record("Invented text of the person.",
-                                       "2026-11-19T08:30:00.000Z", "u-1")
+        prompt = {**support.prompt_record("Invented text of the person.",
+                                          "2026-11-19T08:30:00.000Z", "u-1"),
+                  "entrypoint": "cli"}                     # it shows `interactive`
         queued = support.queue_record("Invented queued text.", "2026-11-19T08:31:00.000Z")
         events, warnings = claude_code.map_session(
             [adapters.SessionRecord("", 0, 1, prompt), adapters.SessionRecord("", 0, 2, queued)],
@@ -1076,9 +1085,12 @@ class TestPeriodIndexes(unittest.TestCase):
             index.sessions_and_events(support.utc("2026-11-10T00:00:00"),
                                       support.utc("2026-11-11T00:00:00"),
                                       purges=store.PurgeSet.from_events([]))
+            # the queries alone, as `_plans_of_key_lookups` filters them: `BEGIN` and `COMMIT`
+            # of the read transaction give no plan
             plans = [" ".join(str(cell) for row in index.recorder.execute(
                 "EXPLAIN QUERY PLAN " + statement, parameters).fetchall() for cell in row)
-                     for statement, parameters in list(index.recorder.statements)]
+                     for statement, parameters in list(index.recorder.statements)
+                     if statement.lstrip().upper().startswith("SELECT")]
             self.assertTrue(any("USING INDEX lines_timestamp" in plan for plan in plans), plans)
             self.assertTrue(any("USING INDEX lines_session" in plan for plan in plans), plans)
             # no read of the whole table
@@ -1152,16 +1164,24 @@ class TestPeriodIndexes(unittest.TestCase):
 - Produces: no new name; `_ingest` records `state.files` and `state.file_versions` before it calls `read_sessions`.
 - Uses: `file_stamp`, `SourcesState` (`ingestion/state.py`); `sessions_to_read`.
 
-- [ ] **Step 1: Write the failing tests** (in `RunIngestion`; `build_world`, `person_with`, `machine_for`,
-  `write_prompt_session`, and `stored_events` are the helpers of the file and of `support`):
+- [ ] **Step 1: Write the failing tests** (in `RunIngestion`; `build_world`, `ingest`, `prompt_of`, `settle`,
+  `SETTLE`, `_UUID_ONE`, `_UUID_TWO`, and `_TOOL_AT` are of the file; `write_session`, `session_file`,
+  `output_record`, and `stored_events` of `support`):
 
 ```python
     def test_held_back_events_enter_at_the_first_ingestion_after_the_settle_time(self) -> None:
         with support.TemporaryFolder() as base:
             world = build_world(base)
-            path = support.write_prompt_session(world.logs, base / "work")
+            # a prompt, then the last response: a session that is not settled holds it back
+            support.write_session(world.logs, "session-one", [
+                prompt_of(_UUID_ONE),
+                support.output_record("Invented answer.", _TOOL_AT, _UUID_TWO, "msg_last_01")],
+                {}, base / "work")
+            path = support.session_file(world.logs, "session-one")
+            settle([path])                    # of this file: two settle times before `NOW`
             changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
-            first = ingest(world, now=changed + timedelta(seconds=SETTLE))
+            # one second before the settle time passes: the session is not settled yet
+            first = ingest(world, now=changed + timedelta(seconds=SETTLE - 1))
             count = len(support.stored_events(world.store_folder))
             self.assertEqual(first.sources[0].sessions_held_back, 1)
             # the same file, older now
@@ -1242,6 +1262,8 @@ the task is written to the sentence of › Encoding ("in whose period") and foll
   the bounds of its period: the warning comes once when a line of a newer schema version — an event read in part,
   or one left out — has its instant in the period of the report (`event-schema.md` › Encoding); a newer line of
   another period, or a bookkeeping event of any instant, gives none. `has_newer` stays for the tests of the index.
+  `INDEX_FORMAT` stays: an index built before keeps the empty columns of its left-out lines until `index rebuild`
+  (no result depends on the index, `architecture.md` › Local index).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -1313,6 +1335,12 @@ the task is written to the sentence of › Encoding ("in whose period") and foll
                                          "signal_gap")
                            for signal in signals], [], [], [], [])
         # four annotations give the sessions their work items, `w1` and `w2` of each project
+        notes = [{"schema_version": events.SCHEMA_VERSION, "source": "ledger",
+                  "event_uid": f"note-{number}", "timestamp": _at("12:00"),
+                  "writer_version": "0.1.0", "actor": "human", "kind": "annotation",
+                  "machine": _MACHINE, "work_item": item,
+                  "annotates": {"tool": _TOOL, "session_id": f"s-{number}"}}
+                 for number, item in enumerate(("w1", "w2", "w1", "w2"))]
         confirmation = _confirmation("uid-one", _at("18:00"), [_entry(_ALPHA, 201),
                                                                _entry(_BETA, 201)])
         figures, _ = _figures_of(signals, [confirmation], [], person, annotations=notes)
@@ -1395,7 +1423,7 @@ the task is written to the sentence of › Encoding ("in whose period") and foll
 
 ```python
     def test_the_documents_hold_the_totals_of_the_day(self) -> None:      # tests/test_reports.py
-        declared = _day_figures(_DAY, DECLARED_DAY, (3000, 2000, None), None)
+        declared = _day_figures(_DAY, "declared_day", (3000, 2000, None), None)
         measured = _measured()
         report = reports.timesheet_document([declared, measured], _names())
         self.assertEqual([day["with_manual_entries_total"] for day in report["days"]],
@@ -1791,7 +1819,8 @@ A2b-11, A2c-32, A2c-35; D5.
 marks —.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`,
+- Modify: `docs/spec/architecture.md` (› Runtime: the name of the variable, D5),
+  `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`,
   `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`,
   `tests/test_language.py`, `tests/test_reports_output.py`, and the expected files `ingest-detach_*` of
   `tests/fixtures/expected/{en,it}/`
@@ -1815,13 +1844,18 @@ marks —.
   - no setup: `setup_required`, exit 1, no copy starts; a development version without its variable:
     `development_version`, exit 1, no copy starts (A2b-10);
   - a start that the operating system refuses: `detach_failed`, exit 1, `program` and `error` in the envelope;
+  - no absolute path of the installed command (`Context.executable` None, T0.26): `detach_failed`, exit 1,
+    `program` the word of the command that the ledger has, and no copy starts; `[flag]`: the page names no text
+    for the value `error` of this case (`command-line.md` › Exit codes);
   - a run without `--detach` and with the variable in its environment — the copy — writes its JSON document to
     the file and prints nothing;
   - the report tests en/it of `ingest --detach`, text and JSON; and, on a fixture store, a copy that signals when
     it ends: the command has returned before that (A2c-35).
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Guard, start, write, return**: `ingest --detach` runs the guards of every command that writes
-  before it starts the copy (`command-line.md` › Commands), starts the same installed command without `--detach`
+  before it starts the copy (`command-line.md` › Commands); with no absolute path of the installed command it stops
+  with `detach_failed` (`program` the word of the command) and starts nothing, the only code of the page for a start
+  that fails (`command-line.md` › Exit codes); else it starts the same installed command without `--detach`
   through `platform.start_detached`, with the machine-local data folder as working folder and
   `AI_EFFORT_LEDGER_DETACHED=1` in its environment (D5: the name enters `architecture.md` › Runtime), writes its
   document to `last_detached.json`, and returns at once; the copy finds the variable, writes its own document to
@@ -1846,16 +1880,26 @@ shows, in the module that the test names).
   `ai_effort_ledger.cli.main(["ingest", "--store", <store>])`, with the environment of `support.world_environ` and
   `AI_EFFORT_LEDGER_DETACHED=1`.
 - Uses: `StoreLock`, `LOCK_FILE`, `INDEX_FILE`, `inside_folder` (`platform`, `ingestion/run.py`, `cli`);
-  `stored_events`, `world`, `write_prompt_session`, `settle` (`support`).
+  `stored_events`, `world`, `write_session`, `session_file`, `prompt_record`, `settle` (`support`); its own helper
+  `_write_prompt_session(logs, cwd) -> Path`, in the new file.
 
 - [ ] **Step 1: Write the tests**:
 
 ```python
-    # the file of the task
+# the file of the task
+def _write_prompt_session(logs: Path, cwd: Path) -> Path:
+    """Write one session that holds one prompt of the person, invented text, into the folder of
+    native logs, and give the path of its file."""
+    record = support.prompt_record("Invented text of the person.", "2026-11-20T09:15:00.000Z",
+                                   "3f1c0000-0000-4000-8000-0000000000b1")
+    support.write_session(logs, "session-one", [record], {}, cwd)
+    return support.session_file(logs, "session-one")
+
+
     def test_the_copy_waits_for_the_lock_of_a_scheduled_ingestion(self) -> None:
         with support.TemporaryFolder() as home:
             world = support.world(home, support.FIXTURE_MACHINE)
-            path = support.write_prompt_session(world.logs, home / "work")
+            path = _write_prompt_session(world.logs[0], home / "work")
             support.settle([path])
             target = inside_folder(world.context, world.store)           # `cli.inside_folder`
             with StoreLock(target / LOCK_FILE):
@@ -1899,9 +1943,13 @@ confirmed (the entry); `GLOSSARY.md` › Plugin, › Plugin option; `docs/resear
   a `title`, a `description`); `plugin/hooks/hooks.json` with one `SessionEnd` hook in exec form; the marketplace
   `.claude-plugin/marketplace.json` with one entry whose source is `git-subdir`, pinned to the branch and to the
   commit that holds `plugin/`.
-- Uses: nothing of the package (no Python).
+- Uses: `events.version_key` in the test alone; the plugin itself holds no Python.
 
-- [ ] **Step 1: Write the failing test** (`tests/test_plugin.py`; the files are read as JSON):
+- [ ] **Step 1: Write the failing test** (`tests/test_plugin.py`; the files are read as JSON). The test reads its
+  expectation and pins no literal branch name, so it holds at every step of the release (`architecture.md` ›
+  Release, steps 3–6): `ref` is the branch of the execution, or the tag `v<version>` of a release whose version is
+  not above the version of `pyproject.toml` (`events.version_key`: a development version of the same number comes
+  before the release); `sha` is a full hash; the `version` of the manifest equals the version of `pyproject.toml`.
 
 ```python
 class TestPluginFiles(unittest.TestCase):
@@ -1927,9 +1975,22 @@ class TestPluginFiles(unittest.TestCase):
         market = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual([entry["name"] for entry in market["plugins"]], ["ai-effort-ledger"])
         source = market["plugins"][0]["source"]
-        self.assertEqual((source["type"], source["path"], source["ref"]),
-                         ("git-subdir", "./plugin", "feat-phase-2-plan"))
+        self.assertEqual((source["type"], source["path"]), ("git-subdir", "./plugin"))
         self.assertRegex(source["sha"], r"^[0-9a-f]{40}$")
+        # `ref` is the branch of the execution, or the tag of a release whose version is not
+        # above the package: no literal name (architecture.md › Release, steps 3-6)
+        tag = re.fullmatch(r"v([0-9]+(?:\.[0-9]+)*)", source["ref"])
+        if tag is None:
+            self.assertRegex(source["ref"], r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")     # a branch
+        else:   # `0.1.2.dev0` comes before `v0.1.2`; `0.1.3.dev0` after it
+            self.assertLessEqual(events.version_key(tag.group(1)),
+                                 events.version_key(_package_version(root)))
+
+
+def _package_version(root: Path) -> str:
+    """The version of `pyproject.toml`, as `tests/test_package.py` reads it."""
+    with open(root / "pyproject.toml", "rb") as stream:
+        return tomllib.load(stream)["project"]["version"]
 ```
 
 - [ ] **Step 2: Run and see it fail.**
@@ -1959,15 +2020,16 @@ class TestPluginFiles(unittest.TestCase):
 `GLOSSARY.md` › Test install; `architecture.md` › Release (step 3, the procedure of a temporary store);
 `docs/research/claude-code-plugin-2026-11.md` › 2, › 8; D7, D8; behaviour A2c-34.
 **Covers:** behaviour A2c-34; debt Q-54; criterion C7; depends on T0.33, D7, D8; marks [gate] — G2: the owner
-pushes the branch, then gives the result of the test install; on a failure, the owner rules what becomes of the
-plugin and of C7 before T5.1, T6.2, and T6.4. G4 after this task: the owner says whether the branch is pushed, and
+pushes the branch, then gives the result of the test install, and rules the two edits of the specification that the
+note proposes with `[flag]`; on a failure, the owner rules what becomes of the plugin and of C7 before T5.1, T6.2,
+and T6.4. G4 after this task: the owner says whether the branch is pushed, and
 the six jobs of the workflow pass before T1.1.
 
 **Files:**
-- Create: `docs/research/plugin-test-install-<YYYY-MM>.md` (dated; facts and ratios only, no personal value)
-- Modify: `docs/spec/ingestion.md` (the item of › To be confirmed closes by deletion; its ruling becomes a sentence
-  of the body), `docs/spec/architecture.md` › Project structure (the row of `.claude-plugin/marketplace.json` loses
-  "to confirm"), and, only if the test install says so, the entry of T0.33
+- Create: `docs/research/plugin-test-install-<YYYY-MM>.md` (dated; facts and ratios only, no personal value; it
+  proposes the two edits of the specification that would close the open point, each marked `[flag]`)
+- Modify: only if the test install says so, the entry of T0.33 (`.claude-plugin/marketplace.json`); no page of
+  `docs/spec/`: the open point closes when the owner rules at G2 (`CLAUDE.md` › Documents)
 
 - [ ] **Step 1: Gate G2 — the push.** The owner pushes `feat-phase-2-plan` (D7): the entry of T0.33 names the
   branch and the commit of the plugin, and Claude Code fetches them from GitHub. No subagent runs a git command of
@@ -1986,11 +2048,13 @@ the six jobs of the workflow pass before T1.1.
 - [ ] **Step 4: Put the machine back**: run `setup --store <the store folder of the person>` with the options of
   the person (`architecture.md` › Release, step 3), delete the temporary store and the temporary configuration
   folder by hand. Then write the dated note — the version of Claude Code, each yes or no of step 3, the source
-  form that held — with no path of the machine, and close the open point: the item of `ingestion.md` › To be
-  confirmed leaves, and the body says what the test install showed. A step that failed is NOT fixed here: it goes
-  to the owner at G2 (the fallbacks the page names: a relative-path entry with `version` changed only at a release;
-  `ledger_command` required).
-- [ ] **Step 5: Checkpoint** (the note and the two pages), then gate G4: the owner says whether to push the branch,
+  form that held — with no path of the machine, and PROPOSE in it, each marked `[flag]`, the two edits that would
+  close the open point: the item of `ingestion.md` › To be confirmed leaves and the body says what the test install
+  showed; the row of `.claude-plugin/marketplace.json` in `architecture.md` › Project structure loses "to confirm".
+  The task edits no page of the specification. Gate G2 puts the two edits to the owner, who rules what becomes of
+  the plugin and of the open point. A step that failed is NOT fixed here: it goes to the owner at G2 (the fallbacks
+  the page names: a relative-path entry with `version` changed only at a release; `ledger_command` required).
+- [ ] **Step 5: Checkpoint** (the note), then gate G4: the owner says whether to push the branch,
   and the six jobs of the workflow pass before T1.1. The two commands that setup step 6 shows are on `HEAD`
   already (`command-line.md` › Setup); setup shows them from T5.1.
 
@@ -2027,6 +2091,23 @@ of D11), T1.8, T1.9, T1.10, T1.11, T1.12, T1.13, T1.14, T1.15, T1.16, T1.17, T1.
 
 - [ ] **Step 1: Write the failing tests**:
 
+Seven tests of `tests/test_configuration.py` assert `ConfigurationUnreadable` for a key that the version does not
+know. Each is rewritten as its warning counterpart, on the same text; the names after "becomes" are tests below:
+
+- `test_a_top_level_first_day_of_week_is_unreadable` becomes `test_a_top_level_first_day_of_week_is_left_out`;
+- `test_removed_phase_key_is_unreadable_with_line` becomes
+  `test_an_entry_the_version_does_not_know_is_left_out_whole`;
+- `test_a_single_value_behind_another_key_is_unreadable_at_its_key_line` becomes
+  `test_a_single_value_is_left_out_at_its_key_line`;
+- `test_a_mistyped_single_table_header_names_its_line` becomes
+  `test_a_table_the_version_does_not_know_is_left_out_whole`;
+- `test_a_report_key_the_format_does_not_name_is_unreadable_at_the_key_line` becomes
+  `test_a_key_of_the_report_table_is_left_out_at_its_key_line`;
+- `test_an_entry_key_the_format_does_not_name_is_unreadable_at_the_entry_line` becomes
+  `test_a_key_inside_an_entry_is_left_out_and_the_rule_applies`, the first test below;
+- `test_no_entry_reader_accepts_a_key_the_format_does_not_name` becomes
+  `test_every_entry_reader_leaves_out_a_key_the_format_does_not_name`, the last test below.
+
 ```python
 def test_a_key_inside_an_entry_is_left_out_and_the_rule_applies(self) -> None:
     # Q-43: a typo in an optional key of an identity rule warns; the rule applies without it
@@ -2041,8 +2122,8 @@ def test_a_key_inside_an_entry_is_left_out_and_the_rule_applies(self) -> None:
     self.assertEqual(person.identity_rules, [configuration.IdentityRule(
         project="project-a", repository="example/project-a", folder=None, branch=None,
         first=None, last=None, line=1)])
-    self.assertEqual(person.warnings, [{"code": "configuration_entry_unknown", "values": {
-        "key": "brnach", "file": str(path), "line": 1}}])
+    self.assertEqual(person.warnings, ({"code": "configuration_entry_unknown", "values": {
+        "key": "brnach", "file": str(path), "line": 1}},))
 
 def test_an_entry_the_version_does_not_know_is_left_out_whole(self) -> None:
     # [[hourly_rate]] of _REMOVED_PHASE -> one warning (key "hourly_rate", line 5);
@@ -2060,10 +2141,18 @@ def test_a_top_level_first_day_of_week_is_left_out(self) -> None:
 def test_a_wrong_form_in_a_known_key_is_still_unreadable(self) -> None:
     # zone = "Europe/Nowhere", and an identity rule without a condition: ConfigurationUnreadable
 def test_later_phase_entries_give_no_warning(self) -> None:
-    # [[label_key]], [[cost_source]], [[price]], [[model_provider]] -> person.warnings == ()
+    # [[label_key]], [[cost_source]], [[price]], [[model_provider]], on _LATER_PHASES
+    # -> person.warnings == ()
+def test_every_entry_reader_leaves_out_a_key_the_format_does_not_name(self) -> None:
+    # the six entries of the former test of that rule, each with a key "extra" that the
+    # Keys column of configuration.md › Format does not name -> one warning (key "extra",
+    # line 1) for each, and each entry reads back
 ```
 
-In `tests/test_cli.py` (the helpers of `test_a_language_outside_the_languages_stops_with_the_unreadable_file`):
+In `tests/test_cli.py` (the helpers of `test_a_language_outside_the_languages_stops_with_the_unreadable_file`).
+The key goes before the first header of the file, among the single values of the file: the file that setup writes
+ends with its `[[day_start]]` entry (`writes.py` › `create_person_configuration`), so a line appended after it
+would be a key inside that entry, warned at the line of the entry, not at its own line.
 
 ```python
 def test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code(self) -> None:
@@ -2071,8 +2160,10 @@ def test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code(self) -> 
         world = build_world(base)
         set_up(world, world.store, recorded=str(world.store))
         path = world.store / PERSON_FILE
-        path.write_text(path.read_text(encoding="utf-8") + "nonsense = true\n",
-                        encoding="utf-8")
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        first_header = next(i for i, line in enumerate(lines) if line.startswith("[["))
+        lines.insert(first_header, "nonsense = true\n")   # a single value of the file
+        path.write_text("".join(lines), encoding="utf-8")
         code, _shown, error = run_action(world, ["config", "show"])
         self.assertEqual((code, error.startswith("warning: ")), (0, True))
         code, shown, _error = run_action(world, ["config", "show", "--json"])
@@ -2080,8 +2171,7 @@ def test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code(self) -> 
         warning = json.loads(shown)["warnings"][0]
         self.assertEqual(warning["code"], "configuration_entry_unknown")
         self.assertEqual(warning["values"], {"key": "nonsense", "file": str(path),
-                                             "line": len(path.read_text(
-                                                 encoding="utf-8").splitlines())})
+                                             "line": first_header + 1})
 ```
 
 - `tests/test_language.py`: `configuration_entry_unknown` in the hand list of
@@ -2093,9 +2183,12 @@ def test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code(self) -> 
   value, with the line the reader names today — the first header of the entry for a key of the file, the line of the
   assignment for a single value or a key of `[report]`, the line of the entry for a key inside an entry — and the
   key is deleted from `data` before any reader runs (`configuration.md` › Format; ADR 0030).
-  `read_person_configuration` collects the values of the file, of `[report]`, and of each entry into `warnings`. A
-  wrong form in a known key and an entry without a key it needs still raise `ConfigurationUnreadable`; the entries
-  of `_LATER_PHASE`, which have no reader, give no warning. In `language.py`, the code joins `WARNING_CODES` with
+  `_entries(data, text, path, name) -> tuple[list[tuple[int, dict[str, object]]], list[dict]]` returns its entries
+  with the warnings of the keys it left out, and `_report_table(data, path, text) -> tuple[dict, list[dict]]` the
+  table with its own, because each calls `_leave_out_unnamed` itself; `read_person_configuration` collects the
+  values of the file, of `[report]`, and of each entry into `warnings`. A wrong form in a known key and an entry
+  without a key it needs still raise `ConfigurationUnreadable`; the entries of `_LATER_PHASE`, which have no
+  reader, give no warning. In `language.py`, the code joins `WARNING_CODES` with
   its two texts in `_TEXTS`. In `cli/output.py`, `configured`; each action of `cli` that holds a
   `PersonConfiguration` returns `configured(Outcome(...), person)`. The code joins no set of `INCOMPLETE_CODES`,
   so the exit code stays 0 (`command-line.md` › Exit codes).
@@ -2113,7 +2206,7 @@ Reproducibility.
 - Modify: `src/ai_effort_ledger/configuration/values.py`, `src/ai_effort_ledger/configuration/forms.py`,
   `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`,
   `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/figures.py`,
-  `src/ai_effort_ledger/language.py`, `src/ai_effort_ledger/reports/frozen.py`
+  `src/ai_effort_ledger/language.py`
 - Modify tests: `tests/test_configuration.py`, `tests/test_cli.py`, `tests/test_reports.py`,
   `tests/test_language.py`, `tests/fixtures/expected/en/` and `tests/fixtures/expected/it/`
 
@@ -2125,8 +2218,8 @@ Reproducibility.
   (`_report_parameters` of `cli/arguments.py`), with the help key `help_option_first_day_of_week` and the metavar
   key `metavar_week_day`; `person.report["first_day_of_week"]`: the number, when the file gives the key.
 - Uses: `resolve_parameters`, `_report_table` (`configuration/person.py`); `report_options`,
-  `_REPORT_PARAMETERS` (`cli/figures.py`); `report_record` (`reports/record.py`); `_record_changes`
-  (`reports/frozen.py`).
+  `_REPORT_PARAMETERS` (`cli/figures.py`); `report_record` (`reports/record.py`); `differences`
+  (`reports/frozen.py`), which holds the rule of D18 since T0.23.
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -2160,7 +2253,8 @@ def test_a_first_day_of_week_that_is_no_day_is_a_wrong_value(self) -> None:
 ```python
 # tests/test_reports.py (FrozenReportTests)
 def test_changed_compares_only_the_members_both_records_hold(self) -> None:
-    """D18: the record of a frozen report of 0.1.1 holds no first day of the week and no
+    """A regression test: it passes before the change of this task, because T0.23 wrote the
+    rule. D18: the record of a frozen report of 0.1.1 holds no first day of the week and no
     price table; a record of now that holds them shows no row for them."""
     old = {"parameters": {"idle_gap": 600}, "identity_rules": [], "category_rules": [],
            "dated_facts": {"time_zones": [], "day_starts": []}}
@@ -2179,9 +2273,7 @@ def test_changed_compares_only_the_members_both_records_hold(self) -> None:
   function accepts, keeps the number, and stops at the line of the key for any other value (`configuration.md` ›
   Format). `arguments.py`: the option joins `_report_parameters`, so `timesheet`, `sessions`, `report timesheet`,
   and `report day` take it; `cli/figures._REPORT_PARAMETERS` gains the name, so the option wins over the person
-  configuration and the record holds the number (`configuration.md` › Order; D18). `frozen.py`:
-  `_record_changes` compares a parameter, a part of the record, and a part of `dated_facts` only when both
-  records hold it (`command-line.md` › Frozen reports; D18).
+  configuration and the record holds the number (`configuration.md` › Order; D18).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`. Write again, with
   `WriteOutputTests`, each expected JSON file whose document holds `record` or the report parameters (the member
   `first_day_of_week: 1`) and the help files of `timesheet`, `sessions`, `report timesheet`, and `report day`, in
@@ -2247,10 +2339,11 @@ def test_a_month_value_is_a_year_and_a_month_of_the_calendar(self) -> None:
 - [ ] **Step 3: Count the days.** `days.py`: `week_of` steps back from `day` to the latest date whose ISO number
   is the first day of the week — the week of a Sunday with Sunday first starts on that day — and on six days;
   `month_days` takes the first day of the month and the day before the first day of the next; `iso_week` writes
-  `date.isocalendar()` of `first` as `YYYY-Www` when the first day of the week is Monday and `last` is six days
-  after `first`, and gives None otherwise (`metrics.md` › Days and weeks). `forms.py`: `is_month` accepts four
-  digits, a hyphen, and a month from `01` to `12`; `arguments.py`: `read_month` over `is_month` (`command-line.md` ›
-  Form). The parser of `report period` takes `read_day` for `--week` and `read_month` for `--month` in T1.12.
+  `date.isocalendar()` of `first` as `YYYY-Www` when the first day of the week is Monday, `first` is a Monday, and
+  `last` is six days after `first`, and gives None otherwise (`metrics.md` › Days and weeks). `forms.py`: `is_month`
+  accepts four digits, a hyphen, and a month from `01` to `12`; `arguments.py`: `read_month` over `is_month`
+  (`command-line.md` › Form). The parser of `report period` takes `read_day` for `--week` and `read_month` for
+  `--month` in T1.12.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -2280,7 +2373,8 @@ identifier, Price table, Provider table, Row of the person.
 - Uses: `_entries`, `_leave_out_unnamed` (T1.1), `_day`, `_text` (`configuration/person.py`); the forms
   `events.CURRENCY_TEXT` and `events.DECIMAL_TEXT`, which `configuration` cannot import (its row of the Modules
   table): `forms.py` holds a copy, as `writes.py` copies `TOOL_CATEGORIES`, and a shared table of the tests pins that
-  the copy and the original accept the same texts.
+  the copy and the original accept the same texts. The copy is verbatim, `[0-9]` and `[A-Z]`, never the `\d` that
+  the other forms of `forms.py` write, which also matches the digits outside ASCII (`events.py` writes `[0-9]`).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -2300,11 +2394,11 @@ def test_price_rows_read_with_their_tables(self) -> None:
     )
     with support.TemporaryFolder() as folder:
         person = _person(folder, _MINIMAL + "\n" + text)
-    self.assertEqual(person.prices, [configuration.PriceRow(
+    self.assertEqual(person.prices, (configuration.PriceRow(
         provider="provider-a", model="model-a", currency="USD", first=date(2026, 12, 1),
         input_length_above=200000, tokens={"input": "4", "output": "20.123456789"},
         requests={"web_search": "0.01"},
-        price_factors={"speed": {"fast": "2", "standard": "1"}}, line=5)])
+        price_factors={"speed": {"fast": "2", "standard": "1"}}, line=5),))
     self.assertEqual(person.warnings, ())
 
 def test_a_row_written_as_config_add_writes_it_reads_the_same(self) -> None:
@@ -2329,18 +2423,23 @@ def test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict(self) -> No
     # conflict; two provider rows of one model from one day are one too
 ```
 
+- `tests/test_configuration.py`: `_LATER_PHASES` gives its `[[price]]` entry `from` and the three tables with
+  values that `_price` reads, so that the two tests of the later phases, `test_later_phase_keys_are_accepted` and
+  `test_later_phase_entries_give_no_warning` (T1.1), pass with the two readers and still hold no warning; the other
+  entries of the text change nothing.
+
 ```python
 # tests/support.py: two shared tables;
 # tests/test_events.py and tests/test_configuration.py read them
 CURRENCY_TEXTS = (("USD", True), ("EUR", True), ("usd", False), ("US", False), ("USDX", False))
 DECIMAL_TEXTS = (("0", True), ("12.50", True), ("20.123456789", True), (".5", False),
-                 ("1e3", False))
+                 ("1e3", False), ("\u0661\u0662", False))   # two Arabic-Indic digits
 ```
 
 - `tests/test_events.py` and `tests/test_configuration.py`: each text of `CURRENCY_TEXTS` has one verdict in
   `events.CURRENCY_TEXT.fullmatch` and in `configuration.is_currency`; each text of `DECIMAL_TEXTS` has one verdict
   in `events.DECIMAL_TEXT.fullmatch` and in `configuration.is_decimal` (D15: one check for events, `config add`,
-  and the reader).
+  and the reader); the last text holds digits outside ASCII, which no form accepts.
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Read the two rows.** `person.py`: `_ENTRY_KEYS` gains `price` (`provider`, `model`, `currency`,
   `from`, `input_length_above`, `tokens`, `requests`, `price_factors`) and `model_provider` (`model`, `provider`,
@@ -2428,8 +2527,9 @@ def test_token_usage_by_bucket_adds_up_to_the_person(self) -> None:
 ### Task T1.6: `selection` — the whole history of the work items that have an active day in the period
 
 **Spec:** `architecture.md` › Data flow (the paragraph of a report: what `report period` alone also selects);
-`metrics.md` › Calendar time; `GLOSSARY.md` › Event of work, Active day.
-**Covers:** behaviours A2c-05; debt —; criteria C1, C5; depends on T0.14, D9; marks —.
+`metrics.md` › Calendar time, › Attribution (the identity that an event takes from the previous event of its
+session); `GLOSSARY.md` › Event of work, Active day, Timesheet confirmation.
+**Covers:** behaviours A2c-05; debt —; criteria C1, C5; depends on T0.14, D9; marks [N-53].
 
 **Files:**
 - Modify: `src/ai_effort_ledger/index.py`, `src/ai_effort_ledger/selection.py`
@@ -2440,13 +2540,15 @@ def test_token_usage_by_bucket_adds_up_to_the_person(self) -> None:
   these kinds at any instant that the purges leave, in the order of their timestamps; `LocalIndex.events_between(
   start: datetime, end: datetime, *, purges: PurgeSet) -> list[Event]`: the events whose `timestamp` is in
   `[start, end)`; `LocalIndex.intervals_between(start, end, *, purges, kinds: Sequence[str] = ("manual_entry",
-  "annotation"))`; `History(NamedTuple)`: `annotations`, `session_events`, `manual_entries`, `declared_usage`, and
-  `confirmations`, each a `list[Event]`, and `cancelled: set[EventKey]`: the annotations, the events of the
-  sessions, the manual entries, and the declared usage are the live ones, and `confirmations` holds every
-  confirmation that names one of the work items, retracted or not, for the chain of `replaces`;
+  "annotation"))`; `History(NamedTuple)`: `annotations`, `session_events`, `carried`, `manual_entries`,
+  `declared_usage`, and `confirmations`, each a `list[Event]`, and `cancelled: set[EventKey]`: the annotations,
+  the events of the sessions and of the intervals, the manual entries, and the declared usage are the live ones;
+  `carried` holds the events before the intervals whose folder, branch, or repository identity an event of an
+  interval takes (Step 3); and `confirmations` holds every confirmation of each day that a confirmation naming one
+  of the work items covers, retracted or not, with or without the work item, for the chain of `replaces`;
   `select_history(index: LocalIndex, work_items: Sequence[str], *, purges: PurgeSet) -> History`.
-- Uses: `_winning_events`, `session_events` (`index`); `cancelled` (`selection`); `event_key`, `event_order`
-  (`events`).
+- Uses: `_winning_events`, `session_events`, `confirmations_of` (`index`; T0.14); `cancelled` (`selection`);
+  `event_key`, `event_order` (`events`).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -2475,8 +2577,17 @@ def test_the_history_of_a_work_item_comes_from_the_whole_store(self) -> None:
     #    history.annotations: both annotations; the fourth session gives no event.
 
 def test_the_confirmations_and_the_declared_usage_of_the_work_item_join(self) -> None:
-    # a confirmation whose entries hold the work item, one without it, and a declared usage that
-    # holds it -> the first confirmation and the declared usage alone
+    # a confirmation of a day whose entries hold the work item, a later confirmation of that
+    # day whose entries hold it not, a retracted confirmation of that day, a confirmation of
+    # another day without it, and a declared usage that holds it -> history.confirmations
+    # holds the three confirmations of the first day, retracted or not, and no other;
+    # history.declared_usage holds the declared usage alone
+
+def test_an_event_of_an_interval_takes_the_identity_in_effect_before_it(self) -> None:
+    # a session whose events after its first hold no folder, branch, or repository identity
+    # of their own; an interval annotation starts after the first event -> history.carried
+    # holds that event alone; event_buckets on history.carried and the events of the
+    # interval gives them the project that the whole session gives
 ```
 
 - [ ] **Step 2: Run and see it fail.**
@@ -2487,9 +2598,17 @@ def test_the_confirmations_and_the_declared_usage_of_the_work_item_join(self) ->
   `index.session_events`; each live interval annotation gives the events of its interval through
   `index.events_between`; the manual entries, the declared usage, and the timesheet confirmations by kind are
   filtered in Python on their `work_item` — a confirmation on the work items of its `entries`, retracted or not;
-  every other event that a retraction cancels is left out, and `cancelled` holds their keys
-  (`architecture.md` › Data flow). Only `report period` calls it, with the work items that have an active day in
-  the period (T1.7, T1.13).
+  `confirmations` then holds every confirmation of the days that those confirmations name, through
+  `index.confirmations_of` (T0.14), because the latest confirmation of a day gives the timesheet entries of the
+  day whether or not it holds the work item (`GLOSSARY.md` › Timesheet confirmation); every other event that a
+  retraction cancels is left out, and `cancelled` holds their keys (`architecture.md` › Data flow).
+  An event of an interval that holds no folder, branch, or repository identity of its own takes those of the
+  previous event of its session (`metrics.md` › Attribution), and that event can lie before the interval: for each
+  session whose first event in the interval lacks one of the three, `select_history` reads the session through
+  `index.session_events`, and `carried` holds, for each of the three that it lacks, the latest live event of the
+  session before the start of the interval that holds it; `event_buckets` takes `carried` before the events
+  (T1.13), and no figure counts a carried event as an event of work. Only `report period` calls it, with the work
+  items that have an active day in the period (T1.7, T1.13).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -2537,6 +2656,11 @@ def test_manual_entries_count_by_the_days_of_their_interval(self) -> None:
     # retracted entry gives none; the timesheet entries of the latest confirmation of a
     # declared day give that day; the entries of a confirmation that a later one replaces
     # give none
+
+def test_a_later_confirmation_without_the_work_item_gives_the_work_item_no_day(self) -> None:
+    # two confirmations of one declared day, neither retracted: the earlier holds the work
+    # item in its entries, the later holds it not -> entry_work_days gives the work item no
+    # day for it; the bucket that an entry of the later confirmation names has that day
 ```
 
 ```python
@@ -2555,8 +2679,9 @@ def test_calendar_time_across_a_change_of_time_zone(self) -> None:
   that `human_signals` counts — a headless prompt only when the report counts it — and the events of the other
   kinds, reads the bucket of each, and gives the local day of its instant. `entry_work_days` gives a manual entry
   every local day that its interval touches, a timesheet entry the day of the latest confirmation of its day that
-  is not retracted, and a declared usage the days of its interval or of its timestamp (`metrics.md` › Calendar
-  time). `calendar_time` gives the first day, the last day, and the count of the days.
+  is not retracted — among every confirmation of the day that `History.confirmations` holds (T1.6), also the ones
+  that do not hold the work item — and a declared usage the days of its interval or of its timestamp (`metrics.md`
+  › Calendar time). `calendar_time` gives the first day, the last day, and the count of the days.
   `active_work_items` reads the bucket of each line of the timesheet of each day: a bucket that holds time in the
   day or a line of its latest confirmation (`architecture.md` › Data flow).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
@@ -2568,7 +2693,7 @@ The task that D11 adds to M1, before the cost tasks. Its number moves no other n
 
 **Spec:** `product.md` › Phase 2 (criterion 1); `architecture.md` › Tests (the benchmark); `command-line.md` ›
 Reports (`report period` shows no human time at idle gaps); `metrics.md` › Uncertainty.
-**Covers:** behaviours —; debt —; criteria C1; depends on T1.5, T1.7, D11; marks —.
+**Covers:** behaviours —; debt —; criteria C1; depends on T1.5, T1.7, D11, D23; marks —.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/metrics/human.py`, `src/ai_effort_ledger/metrics/agent.py`,
@@ -2586,8 +2711,14 @@ Reports (`report period` shows no human time at idle gaps); `metrics.md` › Unc
   = None) -> list[Turn]`, `attribute(session_events, annotations, manual_entries, metrics, person, days,
   confirmations=(), *, stream: Stream | None = None) -> Attribution`, and `event_buckets(session_events,
   annotations, person, days, *, stream: Stream | None = None)`: a `stream` given is already in the order of the
-  stream, and the function orders the events of the sessions no more.
-- Uses: `Stream`, `stream_of` (`metrics`); `_probe`, `_timed`, `_context` (`tests/benchmark.py`).
+  stream, and the function orders the events of the sessions no more;
+  `benchmark.prepare_store(root: Path, days: int, sessions: int, lines: int) -> cli.Context`
+  (`tests/benchmark.py`): everything that lies outside every time — the invented native logs of `days` days,
+  the `Context`, the two configurations, and the store folder; the option `--days <n>` of the script gives `days`
+  (30 by default, the store of today; D23: one builder, a size option), and a store of more than 30 days holds
+  one work item annotated over its whole period by one interval annotation, written through `annotate`; `_probe`
+  calls it before the timed commands.
+- Uses: `Stream`, `stream_of` (`metrics`); `_context`, `_timed` (`tests/benchmark.py`); `cli.main`, `annotate`.
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -2611,12 +2742,18 @@ def test_the_figures_of_a_period_without_the_idle_gaps_equal_the_others(self) ->
   `event_buckets`; they and their helpers read `stream.events` and order the events of the sessions no more; a
   function called alone still orders what it receives, so the tests of the modules change nothing. `day_figures`
   computes the human time at idle gaps only when `idle_gaps` is true (`command-line.md` › Reports;
-  `metrics.md` › Uncertainty). `tests/benchmark.py` times, in `_probe`, the figures of one month through
-  `figures_of_days(..., idle_gaps=False)` on the store it writes, under a line that says it is the pipeline of
-  `report period`, which has no command before T1.13; T1.14 puts the command in its place.
+  `metrics.md` › Uncertainty). `tests/benchmark.py`: `_probe` builds its store through
+  `prepare_store(root, days, sessions, lines)`, what it did itself before the timed commands, and times commands
+  through `cli.main` only, as `architecture.md` › Tests says; it gains no line for the pipeline of
+  `report period`, which has no command before T1.13. So the store of one year exists from this task. No test of
+  the suite runs the probe or its builder; `tests/test_benchmark.py` (T5.4) runs the builders at a tiny size.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
-- [ ] **Step 5: Measure by hand.** Run `python -I tests/benchmark.py` on the default store, then with
-  `--days 365`, and read the line of the figures of the month. The budget: the two gains the profile names — the
+- [ ] **Step 5: Measure by hand.** The profile of this task — the measurement that times the pipeline outside
+  `cli.main` — is a SCRATCH SCRIPT of the implementer, outside the repository, and it stays there: it imports
+  the package and the builders of `tests/benchmark.py`, builds a store with `prepare_store`, runs the first
+  ingestion through `cli.main`, and times the figures of one month through `figures_of_days(...,
+  idle_gaps=False)`. Run it on the store of 30 days, then on the store of one year (`days = 365`), and read the
+  time of the figures of the month. The budget: the two gains the profile names — the
   idle-gap figures that `report period` does not show and the stream ordered again and again — bring the 19.8 s
   of the month to about half, so that the month and the read of the outputs of a year (9.7 s) fit under the 30 s
   of criterion 1 with the division still to come (D11; `product.md` › Phase 2). When the run shows less, order the
@@ -2629,11 +2766,11 @@ def test_the_figures_of_a_period_without_the_idle_gaps_equal_the_others(self) ->
 **Spec:** `metrics.md` › Cost (the provider of a model); `configuration.md` › Format (the provider table;
 `dated_fact_conflict`); `architecture.md` › Modules, › Tests; `command-line.md` › JSON documents
 (`model_without_provider`); ADR 0007.
-**Covers:** behaviours A2a-05, A2b-38, A2c-01; debt —; criteria C6; depends on T1.4, D25; marks —.
+**Covers:** behaviours A2a-05, A2b-38, A2c-01; debt —; criteria C6; depends on T1.4, D14, D25; marks —.
 
 **Files:**
 - Create: `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cost/tables.py`, `tests/test_cost.py`
-- Modify: `src/ai_effort_ledger/language.py`
+- Modify: `src/ai_effort_ledger/language.py`, `docs/spec/metrics.md` (the sentence of D14 in › Cost)
 - Modify tests: `tests/test_language.py`
 
 **Interfaces:**
@@ -2683,14 +2820,18 @@ def test_two_provider_rows_of_one_model_from_one_day_stop(self) -> None:
 - `tests/test_language.py`: `model_without_provider` in the hand list of `test_codes_are_the_table_of_the_spec`;
   both texts name `model`.
 - [ ] **Step 2: Run and see it fail.**
-- [ ] **Step 3: Lay the two lists.** `cost/tables.py`: for each model identifier the table holds two dated lists,
-  the rows of the person and the shipped rows, each in the order of its first day, a row valid from its first day
-  to the day before the next one of its list; `provider_of` gives the provider of the row of the person valid on
-  the day, else of the shipped row, else None, and compares the identifier in its exact form (`metrics.md` ›
-  Cost; `configuration.md` › Format). The constructor stops with `DatedFactConflict` on two rows of the person
-  that share a model and a first day (T1.4). `models_without_provider` names each model identifier in use that
-  has no provider on a day of its use (`command-line.md` › JSON documents). `language.py` holds the code and its
-  two texts; the exit code 3 of the code joins in T1.10.
+- [ ] **Step 3: Lay the two lists.** First the sentence of D14 in `metrics.md` › Cost, and it covers both tables:
+  "the price table valid on its date" (`metrics.md:307`, `:327`) is the price table valid on the local day of the
+  output, and the provider of a model (`metrics.md:312`) comes from the provider table valid on that local day, as
+  the `from` of a row is a local date and cost sources use the local day. Then: `cost/tables.py`: for each model
+  identifier the table holds two dated lists, the rows of the person and the shipped rows, each in the order of its
+  first day, a row valid from its first day to the day before the next one of its list; `provider_of` gives the
+  provider of the row of the person valid on the day, else of the shipped row, else None, and compares the
+  identifier in its exact form (`metrics.md` › Cost; `configuration.md` › Format). The constructor stops with
+  `DatedFactConflict` on two rows of the person that share a model and a first day (T1.4).
+  `models_without_provider` names each model identifier in use that has no provider on a day of its use
+  (`command-line.md` › JSON documents). `language.py` holds the code and its two texts; the exit code 3 of the
+  code joins in T1.10.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`, which from this task
   on reads the row of `cost` (`architecture.md` › Tests).
 - [ ] **Step 5: Checkpoint.**
@@ -2763,16 +2904,15 @@ def test_the_row_of_the_person_wins_while_valid_in_the_currency_of_the_shipped_r
 def test_a_row_of_the_person_in_another_currency_replaces_the_shipped_row(self) -> None:
 def test_each_model_with_something_unpriced_is_named_once_with_what_has_no_price(self) -> None:
     # Q-52: three outputs of model-a without the prices of output, cache_write_1h, and
-    # cache_read -> one value: model "model-a", unpriced ["output", "cache_write_1h", "cache_read"]
+    # cache_read -> one value: model "model-a", unpriced ["cache_read", "cache_write_1h",
+    # "output"], in the order of the texts in Unicode code points
 def test_an_output_before_the_first_shipped_day_has_no_price(self) -> None:
 def test_an_output_without_a_provider_has_an_unknown_cost_and_no_model_without_price(self) -> None:
 ```
 
 - `tests/test_language.py`: `model_without_price` in the hand list; both texts name `model` and `unpriced`.
 - [ ] **Step 2: Run and see it fail.**
-- [ ] **Step 3: Price the output.** First the sentence of D14 in `metrics.md` › Cost: "the price table valid on
-  its date" (`metrics.md:307`, `:327`) is the price table valid on the local day of the output, as the `from` of
-  a row is a local date. Then: `PriceTable` holds, for each provider, model, and threshold, two dated lists,
+- [ ] **Step 3: Price the output.** `PriceTable` holds, for each provider, model, and threshold, two dated lists,
   the rows of the person and the shipped rows; a row is valid from its first day to the day before the next one of
   its list; when both are valid, a row of the person in the currency of the shipped row wins price by price and
   multiplier by multiplier, and a row in another currency replaces the whole row; outside its days the shipped row
@@ -2785,7 +2925,11 @@ def test_an_output_without_a_provider_has_an_unknown_cost_and_no_model_without_p
   division, under a precision that no product of a report reaches (`metrics.md` › Cost;
   `cost-precision-2026-11.md` › The JSON document). The constructor stops with `DatedFactConflict` on two rows of
   the person with one key and one first day (T1.4). `list_price_costs` reads the provider on the local day of each
-  output (D14) and gives one `model_without_price` for each model with an unknown cost.
+  output (D14; T1.8) and gives one `model_without_price` for each model with an unknown cost. A value of a price
+  factor without a multiplier is named `<factor>=<value>`, as `speed=turbo` in the tests: `turbo` is an invented
+  value, because the values of a price factor are an open set. The names in `unpriced` come in the order of their
+  texts in Unicode code points, as the groups of a label key do (`command-line.md` › JSON documents): the order is
+  stable on every machine and after a merge.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -2952,8 +3096,8 @@ def test_a_first_day_after_the_last_is_a_wrong_value_naming_to(self) -> None:
     # report period --from 2026-11-22 --to 2026-11-20 -> WrongValue("--to", "2026-11-20")
 ```
 
-- `tests/test_reports_output.py`: `HELP_WORDS` gains `report period` (its docstring counts one parser more);
-  `tests/test_language.py`: the four new help keys.
+- `tests/test_reports_output.py`: `HELP_COMMANDS` gains `"report-period": ("report", "period")`, and its docstring
+  counts 23 parsers; `tests/test_language.py`: the four new help keys.
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Declare the command.** `arguments.py`: the parser takes its three forms — one and only one of
   `--from` with `--to`, `--week`, and `--month`: none is a missing argument, two are arguments that do not go
@@ -2963,16 +3107,18 @@ def test_a_first_day_after_the_last_is_a_wrong_value_naming_to(self) -> None:
   `--month`, and raises `WrongValue("--to", ...)` when the first day comes after the last
   (`command-line.md` › Commands, › Form). `language.py` holds the help of the command and of its two options and
   the metavar of the month, in both languages.
-- [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`. Write again, with
-  `WriteOutputTests`, `help_report.txt` and the new `help_report-period.txt`, in English and in Italian.
+- [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`. Write, with
+  `WriteOutputTests`, the new `help_report-period.txt`, in English and in Italian, and read each written file
+  against the help of the parser before it lands. `help_main.txt` lists the group `report` and no subcommand, so
+  it does not change.
 - [ ] **Step 5: Checkpoint.**
 
 ### Task T1.13: `reports` — the JSON document of `report period`
 
 **Spec:** `command-line.md` › Reports (`report period`), › JSON documents (`report period`); `metrics.md` ›
 Quantities, › Calendar time, › Agent time, › Days and weeks; `architecture.md` › Data flow, › Modules; ADR 0007.
-**Covers:** behaviours A2b-19, A2b-22, A2b-29, A2c-06; debt Q-58; criteria C2, C5; depends on T1.5, T1.7, T1.12,
-D11, D26; marks —.
+**Covers:** behaviours A2b-19, A2b-22, A2b-29, A2c-06; debt Q-58; criteria C2, C5; depends on T0.20, T1.5, T1.7,
+T1.12, D11, D26; marks —.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/cli/report_actions.py`,
@@ -3010,8 +3156,9 @@ def test_the_reports_of_two_periods_add_up_to_their_union(self) -> None:
     # for every figure that adds up over periods
 
 def test_agent_time_is_divided_among_the_buckets_of_each_day(self) -> None:
-    # the whole seconds of the agent time of the person of a day are divided among its buckets
-    # with the largest-remainder method, as the human time is, so that both rules above hold
+    # the agent time of each bucket of a day is the whole-second figure that `report day`
+    # shows for it (T0.20), so that both rules above hold and a period of one day equals
+    # `report day`
 
 def test_the_week_shows_for_one_whole_monday_week_only(self) -> None:
     # A2b-22: --week of a Monday-first week -> "2026-W46" for 2026-11-09..2026-11-15;
@@ -3039,14 +3186,17 @@ def test_a_reversed_period_of_report_period_names_to(self) -> None:
   of the days without idle-gap figures, then, on the window of the period (`window_of_days`), the token usage by
   bucket (`Attribution.token_usage`) and the share of unknown invocation; it reads the history of the work items
   that have an active day in the period (`select_history`, a second open of the index, already up to date),
-  attributes the events of its sessions with `event_buckets` on the annotations of the history, and gives their
+  attributes the events of its sessions with `event_buckets` on `carried` and `session_events` of the history —
+  `carried` first, and no carried event in a figure — and on the annotations of the history, and gives their
   calendar time (`architecture.md` › Data flow). `reports/documents.py`: `period_document` writes `from`, `to`,
   `week` (`iso_week`), `person`, `projects`, `work_items`, in the order of `command-line.md` › Reports, with
   the keys of its row of › JSON documents that M1 computes. The four human-time values are the lines and the
-  totals of the timesheet of each day added over the days (`command-line.md` › Reports). Agent time, like human
-  time, is divided on each day: the whole seconds of the person of the day go to its buckets by the
-  largest-remainder method, and the cells of the days are added, so that the parts add up to the person and the
-  periods to their union (`product.md` › Phase 2, criterion 2). The parallel ratio, the shares, and the share of
+  totals of the timesheet of each day added over the days (`command-line.md` › Reports). Agent time is not
+  divided again: the period takes, for each bucket of each day, the whole seconds that the division of T0.20 gives
+  it in `report day` — the whole seconds of the agent time of the person of a day go to its buckets with
+  `largest_remainder` (`metrics.md` › Attribution, › Declared values) — and adds the cells of the days, so that the
+  parts add up to the person, the periods to their union, and a period of one day equals `report day`
+  (`product.md` › Phase 2, criterion 2). The parallel ratio, the shares, and the share of
   unknown invocation come from the exact milliseconds of the whole window; blocked time and activity classes are
   the per-day figures of `report day` added over the days. In M1 `declared_agent_time` is 0 and the declared part
   of each `tokens` row is empty: T2.8 gives both their value. `cli/report_actions.py`: `report_period` resolves
@@ -3060,7 +3210,8 @@ def test_a_reversed_period_of_report_period_names_to(self) -> None:
 **Spec:** `command-line.md` › Reports (the table of list-price cost), › JSON documents (`list_price_cost`,
 `list_price_totals`; "Only `report period` computes cost"), › Output (costs); `architecture.md` › Modules (the
 order of the data flow), › Data flow, › Tests; `metrics.md` › Cost.
-**Covers:** behaviours A2b-20, A2b-43, A2c-02; debt —; criteria C2; depends on T1.10, T1.11, T1.13; marks —.
+**Covers:** behaviours A2b-20, A2b-43, A2c-02; debt —; criteria C1, C2; depends on T1.7a, T1.10, T1.11, T1.13;
+marks —.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/cli/report_actions.py`,
@@ -3073,10 +3224,16 @@ order of the data flow), › Data flow, › Tests; `metrics.md` › Cost.
   Decimal | None]`, and `cost_warnings: list[dict]`, its last fields (D13); `period_document` gains, as its last
   two parameters, `list_price: Mapping[Bucket, Sequence[tuple[str, str | None, Decimal | None]]]` and
   `list_price_totals: Mapping[str, Decimal | None]` — `cli` turns each `CostFigure` into a tuple, because
-  `reports` imports no name of `cost`; the keys `list_price_cost` on each holder and `list_price_totals` on the
-  person.
+  `reports` imports no name of `cost`; the key `list_price_cost` on each holder and the key `list_price_totals` at
+  the top level of the document, beside `person` (`command-line.md` › JSON documents);
+  `benchmark.write_phase_two_configuration(context: cli.Context, first: datetime, last: datetime) -> None`
+  (`tests/benchmark.py`): writes, into the person configuration of the probe, one `[[model_provider]]` entry and
+  one `[[price]]` entry for the model of the invented logs, with invented values and the provider `provider-a`,
+  valid from the local day of `first`; `first` and `last` are the first and the last instant of the logs of the
+  store; `_probe` calls it after `prepare_store` (T1.7a), and `_commands(month)` gains its fifth command,
+  `report period --month <YYYY-MM>` of the month of its last day.
 - Uses: `outputs_in` (T1.5); `ProviderTable` (T1.8); `list_price_costs`, `PriceTable` (T1.9); `list_price_figures`,
-  `totals_by_currency` (T1.10).
+  `totals_by_currency` (T1.10); `prepare_store`, `_context`, `_timed` (`tests/benchmark.py`); `cli.main`.
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -3117,22 +3274,29 @@ def test_a_model_without_price_gives_the_exit_code_3_through_the_command(self) -
   `cost` for `report period` only). The warnings of the cost follow those of the report, so that only
   `report period` gives them (`command-line.md` › JSON documents). `reports/documents.py`: each holder holds
   `list_price_cost`, a row for each model and currency with `measured` and `declared` as decimal text or null;
-  the person holds `list_price_totals` (`command-line.md` › JSON documents, › Output). The outputs of a billing
-  period, which M2 adds, will come from one light read of their cost fields, never from day figures (D11; T2.14).
-  `tests/benchmark.py`: `_commands` gains `report period --month <the month of the probe>` through `cli.main`; the
-  person configuration of the probe gains an invented provider row and an invented price row for the model of the
-  invented logs, so that the command completes; the line of the pipeline of T1.7a goes (`architecture.md` › Tests).
+  the document holds `list_price_totals` at its top level, beside `person` (`command-line.md` › JSON documents,
+  › Output; D26). The outputs of a billing period, which M2 adds, will come from one light read of their cost
+  fields, never from day figures (D11; T2.14). `tests/benchmark.py`: `_probe` calls
+  `write_phase_two_configuration(context, first, last)` after `prepare_store` (T1.7a); the two entries go into the
+  person configuration of the probe as text, after the entries that `create_person_configuration` wrote, because
+  `config add price` and `config add model-provider` come in T3.1 and T3.2; `_commands` gains `report period
+  --month <the month of the probe>` through `cli.main`, so that the command completes and the run times the period
+  with its cost (`architecture.md` › Tests).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
-- [ ] **Step 5: Measure by hand.** Run `python -I tests/benchmark.py` on the default store and read the time of
-  the period of one month with its cost, against the line of the pipeline that T1.7a measured (D11: the benchmark
-  by hand after the cost tasks). The run of criterion 1 on the store of one year with the subscription is T5.4.
+- [ ] **Step 5: Measure by hand.** Run `python -I tests/benchmark.py` on the default store, then with
+  `--days 365`: the store of one year holds the interval annotation over its whole period (T1.7a), so its month
+  runs the path of the calendar time. Read the time of `report period --month` with its cost on both stores, and
+  write the seconds next to the budget of criterion 1: the month of the store of one year under 30 seconds, the
+  subscription still to come (`product.md` › Phase 2; D11: the benchmark by hand after the cost tasks). The
+  seconds go to the report of the implementer, never to the repository; the dated note of the benchmark is T6.1.
+  The run of criterion 1 with the subscription is T5.4.
 - [ ] **Step 6: Checkpoint.**
 
 ### Task T1.15: `reports`, `language` — the text of `report period`: one table for each family
 
 **Spec:** `command-line.md` › Reports (the paragraph on the text of `report period`), › Output (durations; costs;
 shares and the parallel ratio), › JSON documents (`report period`); `GLOSSARY.md` (the Italian terms of the titles).
-**Covers:** behaviours A2b-07, A2b-24, A2b-45; debt —; criteria C2; depends on T1.14; marks [gate] G3, [flag].
+**Covers:** behaviours A2b-07, A2b-24, A2b-45; debt —; criteria C2; depends on T0.24, T1.14; marks [gate] G3.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/language.py`
@@ -3148,8 +3312,8 @@ shares and the parallel ratio), › JSON documents (`report period`); `GLOSSARY.
   `unknown` / `non noto` for null (the Italian word of the label `unknown_invocation_share`); the label keys of
   the seven families, of their columns, and of the three
   columns of the quantities with declared values (`measured`, `with_declared`, `declared`), in both languages.
-- Uses: `_table`, `_duration`, `_project_cell`, `_shown`, `_frozen_sections` (`reports/text.py`); `label`
-  (`language`).
+- Uses: `_table`, `_duration`, `_project_cell`, `_shown`, `_frozen_sections`, `_decimal` (T0.24) (`reports/text.py`);
+  `label` (`language`).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -3180,7 +3344,8 @@ def test_the_italian_text_uses_the_terms_of_the_glossary(self) -> None:
     # render(period document, "it") == _expected("period-it")
 ```
 
-- `tests/test_reports_output.py`: the text files of the two pairs of T1.13 (`kinds=("txt", "json")`).
+- `tests/test_reports_output.py`: the text files of the two pairs of T1.13 (`kinds=("txt", "json")`): the English
+  `report-period_frozen_period.txt` is written in Step 5 and the others in Step 6, so these tests fail until then.
 - `tests/test_language.py`: every new label key holds both texts.
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Lay out the tables.** `_period` writes the title with the first and the last day, and the ISO
@@ -3191,17 +3356,21 @@ def test_the_italian_text_uses_the_terms_of_the_glossary(self) -> None:
   share of unknown invocation on the row of the person. The table of actual cost joins in T2.17. Each table runs
   the person, the projects, the work items with their project, the unattributed bucket last; the rows of one kind
   follow the order of the lists of the JSON document. A duration is `H:MM`; a cost goes through `format_cost`
-  (`command-line.md` › Output). Shares and the parallel ratio show two decimals with a point in English and a comma
-  in Italian, as `command-line.md` › Output says. [flag] The text of Phase 1 writes them with a point in both
-  languages (`reports/text.py:477-479`, `_decimal`; `tests/fixtures/expected/it/report-day_parallel_agents.txt:5`
-  shows `1.50`) against `command-line.md:87-88`; this task writes the period to the spec and leaves `_decimal` of
-  the Phase 1 reports to the ruling of the owner.
-- [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
-- [ ] **Step 5: Gate G3.** Write `report-period_frozen_period.txt` in English first, with `WriteOutputTests`, and
-  give it to the owner. The owner approves its layout, or names what changes; the other text files of
-  `report period` (English and Italian) copy the approved layout only after the approval. Stop here until the
-  owner answers.
-- [ ] **Step 6: Checkpoint.**
+  (`command-line.md` › Output). Shares and the parallel ratio go through `_decimal(value, language)` (T0.24): two
+  decimals with a point in English and a comma in Italian, as `command-line.md` › Output says.
+- [ ] **Step 4: Write the English text; see the tests pass.** Write `tests/fixtures/text/period-en.txt` by hand,
+  from the definition of the period document and the layout of Step 3: it is the first text of `report period`,
+  and its layout is the one the owner approves. Run the tests of the task that read the English text and see them
+  pass. The full suite waits for Step 6: it holds text files that the gate holds back.
+- [ ] **Step 5: Gate G3.** Write `report-period_frozen_period.txt` in English, with `WriteOutputTests`, on the
+  layout of `period-en.txt`, and give both files to the owner. The owner approves the layout, or names what
+  changes; the other text files of `report period` (English and Italian) copy the approved layout only after the
+  approval. Stop here until the owner answers.
+- [ ] **Step 6: Write the other text files, then the full suite.** After the approval: write
+  `tests/fixtures/text/period-it.txt` by hand and, with `WriteOutputTests`, the other text files of the two pairs
+  of T1.13, in English and in Italian, each on the approved layout and each read against the rule before it
+  lands; then run the full suite and `python -I tests/style.py`.
+- [ ] **Step 7: Checkpoint.**
 
 ### Task T1.16: `reports` — the report record holds the first day of the week, the price rows, the provider rows
 
@@ -3222,7 +3391,7 @@ def test_the_italian_text_uses_the_terms_of_the_glossary(self) -> None:
   `provider`, `from`, in the order of the file; `_DATED_PARTS` (`reports/frozen.py`) gains `prices` and
   `providers`, and `_RECORD_KINDS` their kinds, so that `changed` compares them. The first day of the week is in
   `parameters` since T1.2. The cost sources join `dated_facts` in T2.10.
-- Uses: `PriceRow`, `ProviderRow` (T1.4); `_record_changes`, `_list_changes` (`reports/frozen.py`, T1.2).
+- Uses: `PriceRow`, `ProviderRow` (T1.4); `_record_changes`, `_list_changes` (`reports/frozen.py`).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -3238,7 +3407,8 @@ def test_a_changed_price_row_is_a_row_of_changed(self) -> None:
     # -> one row: path "dated_facts.prices[0]", the frozen row and the row of now
 
 def test_a_record_of_0_1_1_shows_no_change_for_the_members_it_does_not_hold(self) -> None:
-    """D18: the record of a frozen report that 0.1.1 wrote holds no first day of the
+    """A regression test: it passes before the change of this task, because T0.23 wrote the
+    rule. D18: the record of a frozen report that 0.1.1 wrote holds no first day of the
     week, no `prices`, and no `providers`; a record of now that holds them, with any
     value, shows no row of `changed` for them, and still one row for a changed idle gap."""
     old = {"ledger": "0.1.1", "parameters": {"idle_gap": 600},
@@ -3249,22 +3419,26 @@ def test_a_record_of_0_1_1_shows_no_change_for_the_members_it_does_not_hold(self
            "dated_facts": {"time_zones": [], "day_starts": [],
                            "prices": [{"provider": "provider-a"}], "providers": []}}
     rows = reports.differences({"record": old}, {"record": now})[1]
-    self.assertEqual([row["path"] for row in rows], ["parameters.idle_gap"])
+    self.assertEqual(sorted(row["path"] for row in rows), ["ledger", "parameters.idle_gap"])
 ```
+
+  The two records differ in `ledger`, so `changed` holds the row of `ledger` too (T0.23); the member that the
+  record of now alone holds gives no row.
 
 ```python
 # tests/test_frozen_files.py
 def test_a_frozen_report_of_0_1_1_compares_with_a_report_of_now(self) -> None:
     # a frozen `report day` file whose record is written as 0.1.1 writes it (no
     # first_day_of_week, no prices, no providers); `frozen show` of it on a store whose
-    # person holds a price row gives changed == [] when nothing else changed
+    # person holds a price row gives changed == [the row of "ledger"] alone: the two
+    # records differ in the ledger, and in nothing else
 ```
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Record the rows.** `record.py` writes the two lists under `dated_facts`, the dated facts of the
   report (`metrics.md` › Reproducibility; `architecture.md` › Report record); every report that holds a record
   writes them, as it writes the first day of the week. `frozen.py`: `_DATED_PARTS` and `_RECORD_KINDS` gain the
-  two parts, and `_record_changes` compares a part only when both records hold it (D18, written in T1.2;
+  two parts, and `_record_changes` compares a part only when both records hold it (D18, written in T0.23;
   `command-line.md` › Frozen reports). The reader of frozen files keeps reading a record without these members.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`. Write again, with
   `WriteOutputTests`, each expected JSON file whose document holds `record`, in English and in Italian; read each
@@ -3413,12 +3587,13 @@ def test_a_period_that_no_frozen_period_holds_shows_no_differences(self) -> None
   `frozen_period_report` (T1.17), text and JSON, in English and in Italian (Q-59).
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Compare the totals of the period.** `frozen.py`: `differences` takes, for two documents of `report
-  period`, the figures of `_period_figures` in place of the days; the rows follow the order of the frozen
-  document, then the figures that only the document of now holds (`command-line.md` › JSON documents, `frozen
-  show`). `report_actions.py`: `report_period` compares with `latest_frozen_period` of its own first and last day
-  and adds `differences` and `changed` when one exists, before the freeze of its own document
-  (`command-line.md` › Frozen reports). `text.py`: the table of the differences shows the columns of the keys that
-  its rows hold.
+  period`, the figures of `_period_figures` in place of the days; the rows follow the walk order of
+  `_period_figures` — `person`, then `projects`, then `work_items`, then `week` and `list_price_totals`, an order
+  of the walk and not of the keys of the document —, then the figures that only the document of now holds
+  (`command-line.md` › JSON documents, `frozen show`). `report_actions.py`: `report_period` compares with
+  `latest_frozen_period` of its own first and last day and adds `differences` and `changed` when one exists, before
+  the freeze of its own document (`command-line.md` › Frozen reports). `text.py`: the table of the differences
+  shows the columns of the keys that its rows hold.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -3570,7 +3745,7 @@ def test_reader_ignores_a_field_held_without_its_companion(self):
 
     def read(**fields: Any) -> events.Event:
         return events.decode_line(
-            events.encode_event(sample_event(**usage, **fields))).event
+            events.encode_event(sample_event(**{**usage, **fields}))).event
 
     self.assertNotIn("tokens", read(duration=60, tokens={"input": 10}))
     self.assertIn("model", read(duration=60, model="model-a"))
@@ -3620,9 +3795,10 @@ criteria C9; depends on T1.1.
   `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt`
 
 **Interfaces:**
-- Produces: `PersonConfiguration.label_keys: list[str]` (the allow-list of label keys, in the order of the file; `[]` by
-  default); `is_label_key(text: str) -> bool` in `configuration/forms.py` (a non-empty text that holds no `=`): one
-  check for the reader, `config add label-key`, and the `--label` values of T2.3; `ENTRY_KEYS["label_key"] = ("key",)`;
+- Produces: `PersonConfiguration.label_keys: tuple[str, ...] = ()` (the allow-list of label keys, in the order of the
+  file; a tuple, as `warnings` is, because a default is shared); `is_label_key(text: str) -> bool` in
+  `configuration/forms.py` (a non-empty text that holds no `=`): one check for the reader, `config add label-key`, and
+  the `--label` values of T2.3; `ENTRY_KEYS["label_key"] = ("key",)`;
   `_CHECKS["label_key"] = {"key": is_label_key}`; the option `--key <label key>` of `config add`; the help key
   `help_option_key`.
 - Uses: from T1.1, the reader rule of `configuration_entry_unknown` (a key inside an entry that the entry does not take
@@ -3644,19 +3820,19 @@ key = "feature"
 
 def test_label_keys_are_the_allow_list_in_the_order_of_the_file(self) -> None:
     with support.TemporaryFolder() as folder:
-        self.assertEqual(_person(folder, _LABELS).label_keys, ["team", "feature"])
+        self.assertEqual(_person(folder, _LABELS).label_keys, ("team", "feature"))
     with support.TemporaryFolder() as folder:
-        self.assertEqual(_person(folder, _MINIMAL).label_keys, [])
+        self.assertEqual(_person(folder, _MINIMAL).label_keys, ())
 
 def test_label_key_of_another_form_is_unreadable(self) -> None:
-    # `key = "a=b"` and a [[label_key]] without `key`: unreadable at the line of the entry (line 6)
+    # `key = "a=b"` and a [[label_key]] without `key`: unreadable at the line of the entry (line 5)
     for text in ('[[label_key]]\nkey = "a=b"\n', "[[label_key]]\n"):
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
             path.write_text(_MINIMAL + "\n" + text, encoding="utf-8")
             with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
                 configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 6})
+        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 5})
     # one check for the command line too
     self.assertTrue(configuration.is_label_key("team"))
     self.assertFalse(configuration.is_label_key("team=x") or configuration.is_label_key(""))
@@ -3664,7 +3840,7 @@ def test_label_key_of_another_form_is_unreadable(self) -> None:
 
 In `tests/test_cli.py::TestStoreActions.test_config_add_each_entry`: the case
 `(["label-key", "--key", "team"], {"entry": "label_key", "key": "team"})` joins `cases`, and the person read at the end
-holds `person.label_keys == ["team"]`. New test beside it:
+holds `person.label_keys == ("team",)`. New test beside it:
 
 ```python
 def test_config_add_label_key_with_an_equals_sign_exits_2(self) -> None:
@@ -3681,10 +3857,11 @@ def test_config_add_label_key_with_an_equals_sign_exits_2(self) -> None:
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Read the entry and write it** (`configuration.md` › Format, › Writes). The entry `label_key` leaves
-  `_LATER_PHASE` and gets its reader: `_ENTRY_KEYS["label_key"] = frozenset({"key"})`, so the rule of T1.1 leaves any
-  other key of the entry out; `_label_key(entry, path, line) -> str` reads `key` with `_text` and refuses a text that
-  holds `=` with `ConfigurationUnreadable` at the line of the entry; `PersonConfiguration` gains `label_keys` at its
-  end, `[]` by default (D13). On the command line: `ENTRY_KEYS["label_key"] = ("key",)`, `_CHECKS["label_key"]` holds
+  `_LATER_PHASE` and joins `_NAMED_KEYS` (the reader still accepts the key of the file), and gets its reader:
+  `_ENTRY_KEYS["label_key"] = frozenset({"key"})`, so the rule of T1.1 leaves any other key of the entry out;
+  `_label_key(entry, path, line) -> str` reads `key` with `_text` and refuses a text that holds `=` with
+  `ConfigurationUnreadable` at the line of the entry; `PersonConfiguration` gains `label_keys` at its end, `()` by
+  default (D13). On the command line: `ENTRY_KEYS["label_key"] = ("key",)`, `_CHECKS["label_key"]` holds
   `is_label_key`, `arguments.py` declares `--key` for `config add` (no reader: the text stays as typed),
   `store_actions.py` adds `"key"` to `_OPTION_KEYS` and `"label_key": ("key",)` to `_REQUIRED`. The choices of the
   entry and the document of `config add` follow from `ENTRY_KEYS`. The spec names no check of a duplicate label key, so
@@ -3700,7 +3877,7 @@ def test_config_add_label_key_with_an_equals_sign_exits_2(self) -> None:
 `entry add`), › Exit codes; `event-schema.md` › Fields (`labels`), › Encoding (`labels` does not raise the version);
 `metrics.md` › Attribution (Labels: checked when a person writes the label).
 **Covers:** behaviours A2a-24 (the half of the write), A2b-04, A2b-12, A2b-13, A2b-48; debt Q-45; criteria C4; depends
-on T2.2.
+on T2.2; marks [gate] — G0: the rule for a key given twice (R3-F09).
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/entry_actions.py`,
@@ -3781,7 +3958,7 @@ token usage of declared usage), › Exit codes, › JSON documents (`event_uid`)
 `model`, `tokens`, `duration`, `cost` and `currency`, `project`), › Encoding (the currency), › Keys and invariants (what
 a declared usage holds); `metrics.md` › Declared values (declared usage).
 **Covers:** behaviours A2b-03, A2b-05, A2b-14, A2b-46; debt Q-53 (the half `usage add`); criteria C5; depends on T2.1,
-T2.3, D15; marks [N-62].
+T2.3, D15; marks [N-62], [gate] — G0: the rule for a key given twice (R3-F09).
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/arguments.py`,
@@ -3802,7 +3979,8 @@ T2.3, D15; marks [N-62].
   the command line); the help keys `help_usage`, `help_usage_add`, and `help_option_<name>` for each new option.
 - Uses: `ledger_event`, `lowest_version` (T0.2); `_project`, `_work_item`, `_instant`, `_labels`, `_outcome`,
   `MissingArgument`, `WrongValue` (`cli/entry_actions.py`, T2.3); `read_instant`, `read_day`, `read_duration`,
-  `check_values`, `declare` (`cli/arguments.py`); `LocalDays.day_parts`.
+  `check_values`, `declare`, `ConflictingArguments` (`cli/arguments.py`); `_check_shape` of `annotate`
+  (`cli/entry_actions.py`: the code of the stop of an interval given with one end only); `LocalDays.day_parts`.
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -3841,10 +4019,13 @@ def test_usage_add_writes_declared_usage_with_an_interval(self):       # TestEnt
         self.assertEqual((usage["project"], usage["work_item"], usage["tool"]),
                          ("example-product", "feature-a", "claude-code"))
         self.assertEqual(usage["timestamp"], "2026-11-24T12:00:00.000Z")   # the instant of writing
-# `--day`: start of the day to the start of the next;
+
 def test_usage_add_with_a_day_and_without_an_interval(self):
-    # no interval: the event holds no `start` and no `end`
+    # `--day`: `start` at the start of the local day and `end` at the start of the next one
     ...
+# with neither: the event holds no `start` and no `end`, and the usage belongs to the local day
+# of its `timestamp` (the day of writing)
+def test_usage_add_without_an_interval_and_without_a_day(self):
 # `--project -`: no `project`; `--work-item` with it: exit 2
 def test_usage_add_for_the_unattributed_bucket(self):
 # each line below: exit 2, no event in the store
@@ -3852,25 +4033,34 @@ def test_usage_add_refuses_what_the_spec_refuses(self):
     #   --tokens without --model; --cost without --currency; --currency without --cost
     #   --cost 1.1234567 -> names --cost; --currency eur -> names --currency
     #   none of --duration, --tokens, --cost -> missing_argument
-    #   no interval and no --day -> missing_argument; --day with --from -> conflicting_arguments
+    #   --from 2026-11-20T08:00 without --to -> missing_argument naming --to
+    #   --from with --to and --day -> conflicting_arguments naming --day, --from, and --to
     #   --from 2026-11-20T12:00 --to 2026-11-20T08:00 -> wrong_value naming --to
 ```
 
 In `tests/test_events.py`: `test_currency_has_one_check` — `is_currency("EUR")` is true; `"eur"`, `"EURO"`, and `"E1R"`
-are false; a line with `currency: "eur"` is broken (`_broken_of`).
+are false; a line with `currency: "eur"` is broken (`_broken_of`). D15 asks for one check, and `is_currency` exists
+twice: `events.is_currency` (this task) and `configuration.is_currency` (T1.4; `configuration` cannot import
+`events`). So the test also reads the shared table `support.CURRENCY_TEXTS` (T1.4) and holds that each text has one
+verdict in the two, as the test of `TOOL_CATEGORIES` holds the copy equal to the original
+(`configuration/writes.py:22`).
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Write the command** (`command-line.md` › Commands, › Form). `arguments.py` declares `usage` with `add`:
-  `--project` and `--tool` required; `--work-item`; `--from` and `--to` (`read_instant`) or `--day` (`read_day`) in a
-  mutually exclusive group, one of them needed; `--duration` (`read_duration`); `--model`; `--tokens`, repeatable
+  `--project` and `--tool` required; `--work-item`; `--from` and `--to` (`read_instant`) or `--day` (`read_day`): each
+  optional, the day and the interval not together; `--duration` (`read_duration`); `--model`; `--tokens`, repeatable
   (`read_token_usage`); `--cost` and `--currency`; `--label`, repeatable (T2.3); `--note`. `usage_add` takes the lock
   as `entry add` does and writes `declared_usage` with `ledger_event`: `tool`; `project` unless it is `-`;
   `work_item` (with `--project -`, `MissingArgument` names `--project`); `start` and `end` from the interval or from
-  `_day_interval` of `--day`, and neither without them; `duration`, `tokens` (an object from the repeatable values),
+  `_day_interval` of `--day`, and neither when the line gives neither, so the usage belongs to the local day of its
+  `timestamp` (`command-line.md` › Commands); `duration`, `tokens` (an object from the repeatable values),
   `model`, `cost`, `currency`, `labels`, `note` as given. The stops, each before the store changes: `--tokens` without
   `--model`, `--cost` or `--currency` without the other, a decimal of more than six decimals, and a currency of another
   form are `WrongValue` naming the option given (`--tokens`, `--cost`, `--currency`); none of `--duration`, `--tokens`,
-  `--cost` is `MissingArgument` naming the three; an interval whose start does not come before its end is `WrongValue`
+  `--cost` is `MissingArgument` naming the three; the shape of the interval stops as the command of Phase 1 that takes
+  the same pair stops (`annotate`, `_check_shape`): `--from` without `--to` is `MissingArgument` naming `--to` (exit
+  code 2), and `--day` with `--from` or `--to` is `ConflictingArguments` naming `--day` and the ends given (exit code
+  2); an interval whose start does not come before its end is `WrongValue`
   naming `--to`. `ENCODINGS["currency"]` becomes `is_currency` (`CURRENCY_TEXT.fullmatch`). The command warns nothing
   for a machine whose ledger does not use the event. [N-62] `<project>` keeps the rule of `_project` as the page has it
   today (`command-line.md:533-539` is open).
@@ -3882,7 +4072,7 @@ are false; a line with `currency: "eur"` is broken (`_broken_of`).
 
 **Spec:** `command-line.md` › Commands (`entries`, `retract`), › JSON documents (`entries`), › Output (durations and
 costs in a table); `event-schema.md` › Keys and invariants (the key of an event that a command writes).
-**Covers:** behaviours A2b-16, A2b-17 (the part declared usage; T4.4 adds the estimate); depends on T2.4.
+**Covers:** behaviours A2b-16, A2b-17 (the part declared usage; T4.4 adds the estimate); depends on T2.4, T1.15.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/reports/text.py`, `tests/test_cli.py`,
@@ -3894,9 +4084,11 @@ costs in a table); `event-schema.md` › Keys and invariants (the key of an even
 **Interfaces:**
 - Produces: `LISTED_KINDS` gains `declared_usage`; `RETRACTABLE_KINDS` gains `declared_usage` (`cli/entry_actions.py`);
   `_pairs(value: Mapping[str, object]) -> str` in `reports/text.py`: `<key>=<value>` for each member, joined by `, `, in
-  the order of the keys as text, for the cells `tokens` and `labels` of `entries`.
+  the order of the keys as text, for the cells `tokens` and `labels` of `entries`; `_cell` gains the parameter
+  `language`: `_cell(key: str, value: object, language: str) -> str`, for the cell of `cost`.
 - Uses: `entries`, `retract`, `ledger_event_by_uid`, `WrongKind` (`cli/entry_actions.py`); `entries_document`
-  (`reports/documents.py`: every field of the event, by name); `_entries`, `_cell`, `_table` (`reports/text.py`).
+  (`reports/documents.py`: every field of the event, by name); `_entries`, `_cell`, `_table` (`reports/text.py`);
+  `format_cost(value, language)` (T1.15; a cross-part name): two decimals and the decimal separator of the language.
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -3929,16 +4121,18 @@ def test_entries_lists_declared_usage_and_retract_takes_it(self):
 ```
 
 In `tests/test_reports.py`: `test_entries_show_declared_usage` renders the document that `entries_document` gives for
-that event and compares it with `_expected("entries-declared-usage-en")`: the columns `duration`, `model`, `tokens`,
-`cost`, `currency`, `labels` after the others; `duration` as `1:00`; `tokens` as `input=100`; `labels` as
+that event and compares it with `_expected("entries-declared-usage-en")`: the columns after `event_uid`, `kind`, and
+`timestamp` in the order of their names, as `_entries` sorts them (`reports/text.py:364`), so the expected file is
+written in that order; `duration` as `1:00`; `tokens` as `input=100`; `labels` as
 `team=Invented`; `cost` with two decimals. The existing test of `retract` on a `purge` (`wrong_kind`, exit 2) stays.
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: List and retract the new kind** (`command-line.md` › Commands). `declared_usage` joins `LISTED_KINDS`
   and `RETRACTABLE_KINDS`; nothing else changes in the two actions, since `entries_document` already writes every field
   of an event and `retract` works by event key. In the text of `entries`, a column comes for each field that an entry
-  holds; `_cell` gives the cells of `tokens` and `labels` through `_pairs`, `duration` stays a duration (`H:MM`), and
-  `cost` is a cost of a table (two decimals, the decimal separator of the language). The expected files of Phase 1 do
+  holds, in the order of the names; `_cell` gives the cells of `tokens` and `labels` through `_pairs`, `duration` stays
+  a duration (`H:MM`), and `cost` goes through `format_cost` with the `language` that `_cell` now takes (two decimals,
+  the decimal separator of the language). The expected files of Phase 1 do
   not change: no store of Phase 1 holds a declared usage, so no column comes.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
@@ -4180,6 +4374,9 @@ def test_period_document_holds_the_declared_values(self):
     self.assertEqual([one["declared"] for one in row["tokens"]], [{"input": 16}])
 # and its measured figures are 0
 def test_a_project_that_only_declared_usage_names_has_a_row(self):
+# criterion 3, in JSON: the `declared_agent_time` of the documents of 29 and of 30 November
+# (3600 and 54000) adds up to that of the document of the two days (57600)
+def test_the_declared_agent_time_of_two_one_day_documents_adds_up_in_the_document(self):
 def test_declared_values_change_no_activity_class(self):
 ```
 
@@ -4208,14 +4405,16 @@ price table).
 **Covers:** behaviours A2a-23; criteria C5; depends on T2.8, T1.10.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cost.py` (or `cost/__init__.py`, as T1.8 creates it), `tests/test_cost.py`
+- Modify: `src/ai_effort_ledger/cost/list_price.py` (the file of T1.9), `src/ai_effort_ledger/cost/__init__.py`
+  (it re-exports the public names), `tests/test_cost.py`
 
 **Interfaces:**
-- Produces: `class PartCost(NamedTuple)`: `part: DeclaredPart`, `cost: Decimal | None`, `currency: str | None` — the
-  exact list-price cost of the token usage of one part on its local day, or `None` when a token category with a count
+- Produces (`cost/list_price.py`, in `__all__`): `class PartCost(NamedTuple)`: `part: DeclaredPart`,
+  `cost: Decimal | None`, `currency: str | None` — the exact list-price cost of the token usage of one part on its local
+  day, or `None` when a token category with a count
   above 0 has no price; `declared_part_costs(parts: Sequence[DeclaredPart], prices: PriceTable, providers:
-  ProviderTable) -> tuple[list[PartCost], list[dict]]`: one `PartCost` for each part that holds token usage and a model,
-  in the order of the parts, and the notices as values (code and values).
+  ProviderTable) -> tuple[list[PartCost], list[dict]]`: one `PartCost` for each part that holds a model, in the order
+  of the parts, and the notices as values (code and values).
 - Uses: `DeclaredPart` (T2.7); `ProviderTable.provider_of(model, day)` (T1.8), `PriceTable.row_of(provider, model, day,
   input_length)` (T1.9; `input_length` 0 gives the row without a threshold), `list_price_cost(output, row) -> Priced`
   (T1.9), with the shipped rows of T1.11; the notices `model_without_provider` and `model_without_price` in the values
@@ -4246,8 +4445,8 @@ def test_a_category_without_a_price_leaves_the_cost_unknown(self):
     ...
 # cost None, one `model_without_provider`
 def test_a_model_without_a_provider_is_named(self):
-# costs == [] in both cases
-def test_a_part_without_tokens_or_without_a_model_has_no_list_price_cost(self):
+# a part without a model: costs == []; a part with a model and no tokens: one PartCost of cost 0
+def test_a_part_without_a_model_has_no_list_price_cost_and_one_without_tokens_costs_zero(self):
 ```
 
 - [ ] **Step 2: Run and see it fail.**
@@ -4258,8 +4457,10 @@ def test_a_part_without_tokens_or_without_a_model_has_no_list_price_cost(self):
   per million tokens, exact in `Decimal`. No request count and no price factor takes part: a declared part is priced as
   an output whose factors all have the multiplier 1. A category with a count above 0 and no price leaves the cost `None`
   and gives `model_without_price`; a model without a provider gives `model_without_provider`. The currency is that of
-  the row. A part without token usage or without a model is not listed: it has no list-price cost, so it takes no part
-  in the divisions of T2.15 and T2.16 (a plan choice: the page prices declared token usage only).
+  the row. A part with a model and no token usage is listed with the cost `0`: nothing of it is priced, so it needs no
+  price row and its `currency` is `None`. A part without a model is not listed: it has no provider, so no cost source
+  pays it, and it takes no part in the divisions of T2.15 and T2.16 (a plan choice: the page pays declared usage with
+  a model only).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -4349,8 +4550,9 @@ one), in the order of the file; a person configuration without cost sources give
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Read the entry and record it** (`configuration.md` › Format; `architecture.md` › Report record). The
-  entry `cost_source` leaves `_LATER_PHASE`. `_cost_source(entry, path, line)` reads `name`, `type`, `provider`, and
-  `from` (`_text` and `_day`); `to` and `tool` are optional, and `to` before `from` makes the file unreadable. The keys
+  entry `cost_source` leaves `_LATER_PHASE` and joins `_NAMED_KEYS`. `_cost_source(entry, path, line)` reads `name`,
+  `type`, `provider`, and `from` (`_text` and `_day`); `to` and `tool` are optional, and `to` before `from` makes the
+  file unreadable. The keys
   that the type does not take go through `_leave_out_unnamed` with `configuration_entry_unknown` and the entry applies
   without them (Q-51: a `metered` source that holds the keys of a subscription pays as metered); the keys of `imported`
   beyond the six are open (`configuration.md` › To be confirmed), so they are left out the same way. For `subscription`,
@@ -4378,9 +4580,9 @@ Format (the name of a cost source is unique); ADR 0027.
 - Produces: `ENTRY_KEYS["cost_source"] = ("name", "type", "provider", "from", "to", "tool", "fee", "currency",
   "billing_period", "renewal_day")`; `_CHECKS["cost_source"]` (name, provider, and tool: a non-empty text; type:
   `subscription` or `metered`; `from`, `to`, and `renewal_day`: a day; fee: `is_fee`; currency: `is_currency`;
-  `billing_period`: `month` or `year`); `_REQUIRED["cost_source"] = ("name", "type", "provider", "from")`; the options
-  `--name`, `--type`, `--provider`, `--to`, `--tool`, `--fee`, `--currency`, `--billing-period`, and `--renewal-day` of
-  `config add` (`--from` exists), and their help keys.
+  `billing_period`: `month` or `year`); `_REQUIRED["cost_source"] = ("name", "type", "provider", "from")`; the new
+  options `--type`, `--provider`, `--fee`, `--currency`, `--billing-period`, and `--renewal-day` of `config add`
+  (`--from`, `--to`, `--name`, and `--tool` exist already), and the help keys of the new ones.
 - Uses: `is_fee`, `is_currency`, `BILLING_PERIODS`, `CostSource` (T2.10, T1.4); `dated_fact_conflict` (T1.4) and
   `DatedFactConflict` (T0.8); `append_entry`, `WrongValue` (`configuration/writes.py`); `_OPTION_KEYS`, `_REQUIRED`,
   `_values`, `_dated` (`cli/store_actions.py`).
@@ -4435,9 +4637,12 @@ def test_config_add_cost_source_with_a_name_the_file_holds_stops(self) -> None:
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Write the entry** (`command-line.md` › Configuration entries; `configuration.md` › Writes).
-  `arguments.py` declares the options on `config add`: `--type` with the choices `subscription` and `metered` (the type
-  `imported` is not taken while its keys are open), `--billing-period` with the choices of `BILLING_PERIODS`, `--from`
-  and `--to` as day values, and the others as text. In `_values`: the four keys of a subscription given with `--type
+  `arguments.py` declares the new options on `config add`: `--type` with the choices `subscription` and `metered` (the
+  type `imported` is not taken while its keys are open), `--billing-period` with the choices of `BILLING_PERIODS`,
+  `--renewal-day` as a day value, and `--provider`, `--fee`, and `--currency` as text; `--from`, `--to`, `--name`, and
+  `--tool` exist already. In `_values`: `renewal_day` joins the keys that the loop of `_dated` reads (`from` and `to`
+  today, `cli/store_actions.py:214`), so `--renewal-day today` gives the local day of the run; the four keys of a
+  subscription given with `--type
   metered` stop with `ConflictingArguments`, which names the entry and each of them; a subscription without one of
   `--fee`, `--currency`, or `--billing-period` stops with `MissingArgument`; `--to` before `--from` stops with
   `WrongValue` naming `--to`. `_CHECKS` holds the checks of each key (`is_fee`, `is_currency`: D15), and `append_entry`
@@ -4453,20 +4658,23 @@ def test_config_add_cost_source_with_a_name_the_file_holds_stops(self) -> None:
 **Spec:** `metrics.md` › Cost (the paragraph on the cost source that pays each agent output; the figure of a cost);
 `command-line.md` › JSON documents (`cost_source_conflict`, `output_without_cost_source`, `imported_cost_unknown`),
 › Exit codes; `configuration.md` › Format (`[[cost_source]]`); ADR 0027, ADR 0013.
-**Covers:** behaviours A2a-30, A2a-31, A2b-36, A2b-39, A2b-42, A2c-16; criteria C5, C6; depends on T2.9, T2.10.
+**Covers:** behaviours A2a-30, A2a-31, A2b-36, A2b-39, A2b-42, A2c-16; criteria C5, C6; depends on T2.9, T2.10;
+marks [gate] — G0: what `output_without_cost_source` names (R4-F03); G0: the values of the new codes (R3-F12); [flag].
 [flag] The warning is written to `command-line.md:478` (the models and their count); `metrics.md:343` says "the report
 names the outputs" (`metrics.md` › To be confirmed, 429).
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cost.py` (or `cost/__init__.py`), `src/ai_effort_ledger/language.py`,
+- Create: `src/ai_effort_ledger/cost/sources.py`
+- Modify: `src/ai_effort_ledger/cost/__init__.py` (it re-exports the public names), `src/ai_effort_ledger/language.py`,
   `tests/test_cost.py`, `tests/test_language.py`
 
 **Interfaces:**
-- Produces: `class Usage(NamedTuple)`: `kind: str` (`"agent_output"` or `"declared_usage"`), `key: EventKey`, `day:
-  date`, `instant: datetime`, `bucket: Bucket`, `model: str`, `tool: str`, `list_price: Decimal | None`, `currency: str
-  | None` — one agent output or one part of declared usage with a model and no declared cost; `usage_of_parts(parts:
-  Sequence[DeclaredPart], part_costs: Sequence[PartCost]) -> list[Usage]` (the parts that hold token usage and a model
-  and no declared cost; `instant` is `part.start`); `match_cost_sources(usage: Sequence[Usage], sources:
+- Produces (`cost/sources.py`, in `__all__`): `class Usage(NamedTuple)`: `kind: str` (`"agent_output"` or
+  `"declared_usage"`), `key: EventKey`, `day: date`, `instant: datetime`, `bucket: Bucket`, `model: str`, `tool: str`,
+  `list_price: Decimal | None`, `currency: str | None` — one agent output or one part of declared usage with a model and
+  no declared cost; `usage_of_parts(parts: Sequence[DeclaredPart], part_costs: Sequence[PartCost]) -> list[Usage]` (the
+  parts that hold a model and no declared cost, with the list-price cost that `part_costs` gives them: 0 for a part
+  without token usage; `instant` is `part.start`); `match_cost_sources(usage: Sequence[Usage], sources:
   Sequence[CostSource], providers: ProviderTable) -> `tuple[list[PaidUsage], list[dict]]`, with `class
   PaidUsage(NamedTuple)`: `usage: Usage`, `cost_source: CostSource | None`, `conflict: bool`; `actual_costs(paid:
   Sequence[PaidUsage]) -> list[ActualCost]`, with `class ActualCost(NamedTuple)`: `usage: Usage`, `cost_source:
@@ -4519,8 +4727,9 @@ def test_the_actual_cost_of_a_metered_source_is_the_list_price_of_what_it_pays(s
     # two outputs paid by Metered B, list prices 2.00 and None (EUR): ActualCost 2.00 and None,
     # upper_bound False
 def test_a_declared_part_with_a_model_and_no_cost_is_matched_by_its_day(self):
-    # a part of model-a on 2026-11-29: paid by Subscription A; a part with a declared cost is not
-    # in `usage_of_parts`
+    # a part of model-a on 2026-11-29: paid by Subscription A; a part of model-a without
+    # tokens: a `Usage` of list-price cost 0; a part without a model: no `Usage`; a part
+    # with a declared cost is not in `usage_of_parts`
 # DatedFactConflict before any figure
 def test_two_cost_sources_of_one_name_stop_with_dated_fact_conflict(self):
 def test_no_cost_source_at_all_names_the_outputs_once(self):
@@ -4537,7 +4746,10 @@ def test_no_cost_source_at_all_names_the_outputs_once(self):
   `output_without_cost_source` of the report, which names the models and their count. `actual_costs`: a `metered` source
   costs its list-price cost (`upper_bound` false); an `imported` source costs nothing known (`None`) and gives
   `imported_cost_unknown`; a `subscription` source is left for T2.15 (`None` in this task). A declared part with a
-  declared cost is no `Usage`: its declared cost is its actual cost (T2.17). The three codes join `language` with their
+  declared cost is no `Usage`: its declared cost is its actual cost (T2.17). A declared part with a model and no
+  declared cost is a `Usage` with or without token usage: `output_without_cost_source` names declared usage with a
+  model that declares no cost (`command-line.md` › JSON documents); a part without a model is no `Usage`, because no
+  provider names it. The three codes join `language` with their
   English and Italian texts; none joins `INCOMPLETE_CODES` (a configuration error already gives exit code 3).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`
   (`tests/test_language.py::test_codes_are_the_table_of_the_spec` takes the three codes).
@@ -4551,18 +4763,22 @@ def test_no_cost_source_at_all_names_the_outputs_once(self):
 **Covers:** behaviours A2a-32; criteria C5; depends on T2.12.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cost.py` (or `cost/__init__.py`), `tests/test_cost.py`
+- Create: `src/ai_effort_ledger/cost/billing.py`
+- Modify: `src/ai_effort_ledger/cost/__init__.py` (it re-exports the public names), `tests/test_cost.py`
 
 **Interfaces:**
-- Produces: `class BillingPeriod(NamedTuple)`: `first: date`, `last: date` (the first and the last local day, both in
-  the period), `fee: Decimal`, `currency: str`; `billing_periods(source: CostSource, first: date, last: date) ->
+- Produces (`cost/billing.py`, in `__all__`): `class BillingPeriod(NamedTuple)`: `first: date`, `last: date` (the
+  first and the last local day, both in the period), `fee: Decimal`, `currency: str`; `billing_periods(source:
+  CostSource, first: date, last: date) ->
   list[BillingPeriod]`: the whole billing periods of the subscription that meet the local days from `first` to `last`,
-  in the order of their starts; `billing_period_open(period: BillingPeriod, today: date) -> bool` (the period has not
-  ended on the local day `today`).
+  from the one that holds the `from` of the cost source to the one that holds its `to` (when it has one), in the order
+  of their starts; `billing_period_open(period: BillingPeriod, today: date) -> bool` (the period has not ended on the
+  local day `today`).
 - Uses: `CostSource` (T2.10: `first`, `last`, `fee`, `currency`, `billing_period`, `renewal_day`).
 
 - [ ] **Step 1: Write the failing tests** (`tests/test_cost.py`; `_source(...)` builds a `CostSource` of type
-  `subscription` with the given renewal day, billing period, and fee):
+  `subscription` from 2025-01-01 with no `to`, with the given renewal day, billing period, and fee; a test gives `first`
+  and `last` when it needs another interval):
 
 ```python
 def test_monthly_periods_return_to_the_renewal_day(self):
@@ -4592,6 +4808,14 @@ def test_the_period_that_holds_from_can_start_before_it(self):
 def test_without_a_renewal_day_the_periods_start_from_from(self):
     # from 2026-11-15, report from 2026-11-10 to 2027-01-02: [2026-11-15, 2026-12-14], [2026-12-15,
     # 2027-01-14]
+def test_no_period_lies_before_the_one_that_holds_from(self):
+    # from 2026-11-15, renewal day 2026-11-20, report from 2026-09-01 to 2026-12-05: two
+    # periods of the report lie before the one that holds `from`; the periods are
+    # [2026-10-20, 2026-11-19], [2026-11-20, 2026-12-19]
+def test_no_period_lies_after_the_one_that_holds_to(self):
+    # from 2026-11-15, to 2026-12-05, renewal day 2026-11-20, report from 2026-11-10 to
+    # 2027-01-05: [2026-10-20, 2026-11-19], [2026-11-20, 2026-12-19]; the period
+    # [2026-12-20, 2027-01-19] meets the report and would be open: it is left out
 ```
 
 - [ ] **Step 2: Run and see it fail.**
@@ -4600,10 +4824,13 @@ def test_without_a_renewal_day_the_periods_start_from_from(self):
   when that month lacks it, in the month that comes `k` months after the month of the anchor; with `year`, the same in
   the year that comes `k` years after the year of the anchor. So the start returns to the day of the anchor in each
   month or year that has it. A billing period runs from its start to the day before the next start. `billing_periods`
-  walks back from the anchor to the period that holds `first` and forward to the period that holds `last`, and gives
-  those periods whole: the interval of the cost source bounds the usage that it pays (T2.12), not its periods, and the
-  whole fee of the first and of the last divides over that usage (`metrics.md` › Cost). A cost source of another type
-  gives no period.
+  walks back from the anchor to the period that holds `first` and forward to the period that holds `last`, and keeps
+  the periods that lie from the one that holds the `from` of the cost source to the one that holds its `to` (when it
+  has one), whole (`metrics.md` › Cost): the first and the last billing period of a cost source are those two. A period
+  before `from` or after `to` has no day inside the interval of the cost source: it pays no usage, so it gives no
+  figure and no `billing_period_open`. The interval bounds the usage that the source pays (T2.12), and the whole fee of
+  the period that holds `from` divides over the usage from `from` on, that of the period that holds `to` over the usage
+  up to `to`. A cost source of another type gives no period.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -4612,7 +4839,8 @@ def test_without_a_renewal_day_the_periods_start_from_from(self):
 **Spec:** `architecture.md` › Data flow (the sentence on the usage of every billing period), › Local index;
 `metrics.md` › Cost (the division runs over the whole billing period); `event-schema.md` › Keys and invariants (the
 copies of an event, the purges).
-**Covers:** behaviours A2c-14; criteria C1, C3; depends on T2.13, D11 (the light read), D9 (no index format change).
+**Covers:** behaviours A2c-14; criteria C1, C3; depends on T2.13, D11 (the light read), D9 (no index format change);
+marks [N-53].
 
 **Files:**
 - Modify: `src/ai_effort_ledger/index.py`, `src/ai_effort_ledger/selection.py`, `tests/test_index.py`,
@@ -4658,6 +4886,13 @@ def test_billing_usage_covers_the_periods_outside_the_report(self):
     self.assertEqual([one["event_uid"] for one in given.outputs], ["output-uid-1", "output-uid-2"])
     self.assertEqual([one["event_uid"] for one in given.declared_usage],
                      ["usage-uid-1", "usage-uid-2"])
+
+def test_an_output_of_a_session_that_crosses_the_first_day_of_the_report_is_left_out(self):
+    # the report is 30 November; a session from 22:00 of 29 November to 01:00 of 30 November
+    # (UTC) is whole in the selection of the report, margin included: its output at 22:30 of
+    # 29 November lies in the billing period and outside the days of the report, and is not
+    # read a second time
+    ...
 ```
 
 - [ ] **Step 2: Run and see it fail.**
@@ -4668,8 +4903,10 @@ def test_billing_usage_covers_the_periods_outside_the_report(self):
   `select_billing_usage` takes the pairs of local days that `cli` gives it: for each pair, `_period` gives its bounds in
   UTC (so every day has to have parts); the agent outputs come from `agent_outputs_between`; the declared usage comes by
   the two rules of T2.6 (`intervals_between` with the kind `declared_usage`, and `ledger_events_between` for the ones
-  without an interval); the keys that the retractions cancel leave, as in `select`. What lies inside the period of the
-  report is left out: the selection of the report already holds it with its whole events, and the report attributes it.
+  without an interval); the keys that the retractions cancel leave, as in `select`. What the selection of the report
+  holds is left out by event key, and not by the instant: the selection holds whole sessions, with the events of the
+  margin around the period, so an output of a session that crosses the first day of the report lies in the billing
+  period and in the selection; read again, it would take two shares (criterion 3). The report attributes what it holds.
   A period before the earliest entry of the time-zone history stops with `NoLocalDay`; a key that two ranges hold is
   read once.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
@@ -4684,15 +4921,17 @@ method); `docs/research/cost-precision-2026-11.md`; ADR 0013.
 criteria C3, C5; depends on T2.14.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cost.py` (or `cost/__init__.py`), `tests/test_cost.py`
+- Modify: `src/ai_effort_ledger/cost/billing.py`, `src/ai_effort_ledger/cost/__init__.py` (it re-exports the public
+  names), `tests/test_cost.py`
 
 **Interfaces:**
-- Produces: `usage_order(usage: Usage) -> tuple` (the instant, then the event key: source, session, event identifier, an
-  absent part as an empty text); `allocate_fee(period: BillingPeriod, paid: Sequence[PaidUsage], today: date) ->
-  list[ActualCost]`: for each value of `paid` that the source of the period pays on a day of the period, its allocated
-  cost in units of 0.000001.
-- Uses: `largest_remainder(total, shares, order, unit=1)` (`declared.py`); `BillingPeriod`, `billing_period_open`
-  (T2.13); `Usage`, `PaidUsage`, `ActualCost` (T2.12); `millionths` (T2.7).
+- Produces (`cost/billing.py`, in `__all__`): `usage_order(usage: Usage) -> tuple` (the instant, then the event key
+  through `events.event_order`: source, session, event identifier, an absent part before every text, as
+  `event-schema.md` › Keys and invariants rules); `allocate_fee(period: BillingPeriod, paid: Sequence[PaidUsage],
+  today: date) -> list[ActualCost]`: for each value of `paid` that the source of the period pays on a day of the period,
+  its allocated cost in units of 0.000001.
+- Uses: `largest_remainder(total, shares, order, unit=1)` (`declared.py`); `event_order` (`events`); `BillingPeriod`,
+  `billing_period_open` (T2.13); `Usage`, `PaidUsage`, `ActualCost` (T2.12); `millionths` (T2.7).
 
 - [ ] **Step 1: Write the failing tests** (`tests/test_cost.py`; `_paid([...])` builds outputs paid by one subscription,
   each with its instant and its list-price cost in EUR; `_period(...)` builds the `BillingPeriod`):
@@ -4744,11 +4983,12 @@ largest-remainder method, ties to the earlier day); `command-line.md` › JSON d
 **Covers:** behaviours A2a-34, A2a-35, A2b-41; criteria C3, C5, C6; depends on T2.15.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/cost.py` (or `cost/__init__.py`), `src/ai_effort_ledger/language.py`,
-  `tests/test_cost.py`, `tests/test_language.py`
+- Modify: `src/ai_effort_ledger/cost/billing.py`, `src/ai_effort_ledger/cost/__init__.py` (it re-exports the public
+  names), `src/ai_effort_ledger/language.py`, `tests/test_cost.py`, `tests/test_language.py`
 
 **Interfaces:**
-- Produces: `class UnattributedFee(NamedTuple)`: `day: date`, `cost: Decimal` (in units of 0.000001), `currency: str`,
+- Produces (`cost/billing.py`, in `__all__`): `class UnattributedFee(NamedTuple)`: `day: date`, `cost: Decimal`
+  (in units of 0.000001), `currency: str`,
   `cost_source: str` (its name), `provisional: bool`;
   `unattributed_fee(period: BillingPeriod, source: CostSource, today: date) -> list[UnattributedFee]`;
   `class PeriodAllocation(NamedTuple)`: `period: BillingPeriod`, `costs: list[ActualCost]`,
@@ -4819,14 +5059,15 @@ def test_an_open_period_makes_the_unattributed_fee_provisional(self):
 ended); `command-line.md` › Reports (the table of actual cost and its fixed note; the columns of the quantities with
 declared values), › JSON documents (`report period`: `actual_cost`, `actual_cost_totals`; `frozen show`;
 `billing_period_open`), › Frozen reports, › Output; `docs/research/cost-bound-flag-2026-11.md`.
-**Covers:** behaviours A2a-36, A2a-37, A2b-21, A2b-40; debt Q-47; criteria C2, C6; depends on T2.16, T1.15.
+**Covers:** behaviours A2a-36, A2a-37, A2b-21, A2b-40; debt Q-47; criteria C1 (the run of the benchmark by hand), C2,
+C6; depends on T2.16, T1.15, T1.14 (the probe of the benchmark).
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cost/figures.py`, `src/ai_effort_ledger/cost/__init__.py`,
   `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`,
   `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/cli/report_actions.py` (the pipeline of `report
   period`), `src/ai_effort_ledger/language.py`, `tests/test_cost.py`, `tests/test_reports.py`,
-  `tests/test_reports_output.py`, `tests/test_language.py`
+  `tests/test_reports_output.py`, `tests/test_language.py`, `tests/benchmark.py`
 - Create: the expected files `tests/fixtures/expected/{en,it}/report-period_actual_cost.{txt,json}`
 
 **Interfaces:**
@@ -4873,7 +5114,10 @@ def test_the_unattributed_fee_of_a_period_without_usage_is_a_row_of_the_unattrib
 
 In `tests/test_reports.py`: `period_document` writes on each holder `actual_cost` — the rows of its buckets added, each
 with `cost_source`, `currency`, `cost` (decimal text or `null`), `provisional`, and `upper_bound` — and
-`actual_cost_totals` on the document; a holder with no actual cost holds `[]`. In `tests/test_reports_output.py`: the
+`actual_cost_totals` on the document; a holder with no actual cost holds `[]`. A second report holds one whole billing
+period of the subscription and no other cost: `test_the_actual_cost_texts_of_a_whole_billing_period_add_up_to_its_fee`
+reads the `cost` texts of the rows of `actual_cost` over the buckets as `Decimal`, and their sum is the fee of the
+period (criterion 3: a value that the ledger divides adds up exactly, in JSON). In `tests/test_reports_output.py`: the
 report test `report-period_actual_cost` (en and it) on a fixture store that holds the three sources: the table of actual
 cost, the totals for each currency on the row of the person, `unknown` where a cost is unknown, and the note under the
 table; the JSON holds the warnings in the list that holds them and the exit code is 0.
@@ -4893,7 +5137,14 @@ table; the JSON holds the warnings in the list that holds them and the exit code
   of `actual_cost` by `cost_source` and `currency`.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`
   (`tests/test_language.py::test_codes_are_the_table_of_the_spec` takes the code and the note).
-- [ ] **Step 5: Checkpoint.**
+- [ ] **Step 5: Extend the probe of the benchmark and measure by hand**, then the checkpoint.
+  `benchmark.write_phase_two_configuration` (T1.14) gains one cost source of type `subscription`, billed by the year,
+  written through `cli.main` with `config add cost-source` (T2.11): an invented name, the provider `provider-a`, an
+  invented fee in EUR, and a `from` before the first day of the invented logs. Run by hand
+  `python -I tests/benchmark.py --days 365` and read the time of `report period --month`: the store of one year holds
+  one work item annotated over its whole period by one interval annotation (T1.7a), so the month divides the fee of its
+  billing period over the usage of a year (criterion 1; doubt 5 of the skeleton). The seconds are recorded next to the
+  budget of 30 seconds, in the report of the implementer: never in the repository (the dated note is T6.1).
 
 ### Task T2.18: `attribution` — the labels of annotations, manual entries, and declared usage
 
@@ -4912,7 +5163,7 @@ table; the JSON holds the warnings in the list that holds them and the exit code
   `entry_text(entry: Event, label_key: str) -> str | None`: the text that a manual entry or a declared usage gives to a
   label key.
   (`attribution/split.py`): `Attribution.labels: dict[EventKey, dict[str, str]]` (built by `attribute` from the
-  annotations: the eleventh parameter of the constructor, after `inferred`, with `{}` as its default);
+  annotations: the last parameter of the constructor, after `declared_buckets` (T2.8), with `{}` as its default);
   `Attribution.text_of(self, event: Event, label_key: str) -> str | None` (the text of a session event, or of a manual
   entry or a declared usage from its own `labels`);
   `labelled_human_time(parts: Sequence[tuple[Span, Event]], manual_entries: Sequence[Event], labels:
@@ -4926,21 +5177,25 @@ table; the JSON holds the warnings in the list that holds them and the exit code
 
 ```python
 def test_the_labels_of_annotations_apply_in_timestamp_order_key_by_key(self):
-    first = _signal("2026-11-19T09:00:00.000Z", "signal-uid-1", kind="prompt")
-    # before the third annotation
-    later = _signal("2026-11-19T10:00:00.000Z", "signal-uid-2", kind="prompt")
-    team = _note("2026-11-19T08:00:00.000Z", "note-uid-1", labels={"team": "Invented A"})
+    # interval annotations: the coverage of each one gives the texts that the test expects
+    team = _note("2026-11-19T08:00:00.000Z", "note-uid-1", labels={"team": "Invented A"},
+                 start="2026-11-19T08:00:00.000Z", end="2026-11-19T12:00:00.000Z")
     # another key only
-    kind = _note("2026-11-19T09:30:00.000Z", "note-uid-2", labels={"kind": "feature"})
-    team_again = _note("2026-11-19T11:00:00.000Z", "note-uid-3", labels={"team": "Invented B"})
+    kind = _note("2026-11-19T09:30:00.000Z", "note-uid-2", labels={"kind": "feature"},
+                 start="2026-11-19T09:00:00.000Z", end="2026-11-19T11:00:00.000Z")
+    team_again = _note("2026-11-19T11:00:00.000Z", "note-uid-3", labels={"team": "Invented B"},
+                       start="2026-11-19T11:00:00.000Z", end="2026-11-19T13:00:00.000Z")
+    first = _signal("2026-11-19T09:00:00.000Z", "signal-uid-1", kind="prompt")
+    # inside the interval of the second annotation
+    later = _signal("2026-11-19T10:00:00.000Z", "signal-uid-2", kind="prompt")
+    # after the start of the third annotation
+    after = _signal("2026-11-19T12:00:00.000Z", "signal-uid-3", kind="prompt")
     given = attribution.attribute(session_events, [team, kind, team_again], [], metrics, person,
                                   local)
     self.assertEqual(given.labels[events.event_key(first)], {"team": "Invented A"})
     self.assertEqual(given.text_of(later, "team"), "Invented A")
     # the second annotation gave that key only
     self.assertEqual(given.text_of(later, "kind"), "feature")
-    # after the third annotation
-    after = _signal("2026-11-19T12:00:00.000Z", "signal-uid-3", kind="prompt")
     self.assertEqual(given.text_of(after, "team"), "Invented B")
     self.assertIsNone(given.text_of(later, "not_a_key"))
 
@@ -5111,6 +5366,8 @@ class DeclaredUsageScenario(unittest.TestCase):
     # without an interval, without a model, for the unattributed bucket: 600 s on the day of its
     # timestamp, no
     #   list-price cost, no cost source
+    # for a project only, without a work item, an interval, or a model: 900 s on the day of its
+    # `timestamp`, on the row of the project; no row of a work item
     # with a declared cost of 1.50 EUR: the actual cost of the unattributed bucket is 1.50, a row
     # with no cost source
     # a change of time zone inside the interval (the journey of Phase 1): the parts follow the
@@ -5128,8 +5385,8 @@ class LabelScenario(unittest.TestCase):
   code or of the hand computation; a fault of the page is flagged in the report of the task, never resolved here.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.** Gate G4 (end of Milestone 2): the owner says whether to push the branch; the six jobs of
-  the workflow pass before T3.1. Doubt 5 of the skeleton: run `python -I tests/benchmark.py` by hand after T2.17 with
-  the store of one year, not only at T5.4.
+  the workflow pass before T3.1. Doubt 5 of the skeleton: the run of the benchmark by hand on the store of one year,
+  with the subscription, is Step 5 of T2.17; T5.4 runs it again for criterion 1.
 
 ## Milestone 3 — P2.3: the writers of the rows of the person
 
@@ -5141,7 +5398,8 @@ before the next task.
 **Spec:** `command-line.md` › Configuration entries (`price`), › Form (a decimal, a currency, the split of
 `<left>=<right>`); `configuration.md` › Writes (quoted keys and inline tables), › Format (the row `[[price]]`; a price
 takes any number of decimals); ADR 0028.
-**Covers:** behaviours A2a-38, A2c-22 (the part `config add price`); criteria C9; depends on T1.4, T2.20, D16.
+**Covers:** behaviours A2a-38, A2c-22 (the part `config add price`); criteria C9; depends on T1.4, T2.20, D16; marks
+[gate] — G0: the rule for a key given twice (R3-F09).
 
 **Files:**
 - Modify: `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/arguments.py`,
@@ -5557,7 +5815,8 @@ def test_estimate_add_warns_nothing_for_an_older_machine(self):
 selects the estimates at any instant), › Modules (the row `declared`); `command-line.md` › Reports (the warning),
 › JSON documents (`estimate_after_work_started`), › Exit codes (exit code 0); `product.md` › Phase 2, criterion 8;
 ADR 0029.
-**Covers:** behaviours A2a-17, A2b-23, A2c-27, A2c-28; criteria C6, C8; depends on T4.4, T1.7, T1.13, T2.7.
+**Covers:** behaviours A2a-17, A2b-23, A2c-27, A2c-28; criteria C6, C8; depends on T4.4, T1.7, T1.13, T2.7; marks
+[N-53].
 
 **Files:**
 - Modify: `src/ai_effort_ledger/selection.py`, `src/ai_effort_ledger/declared.py`,
@@ -5656,17 +5915,17 @@ whether to push the branch; on yes, the six jobs of the workflow pass before T6.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/setup.py`, `src/ai_effort_ledger/cli/setup_actions.py`,
-  `src/ai_effort_ledger/language.py`, `tests/test_setup.py`, `tests/fixtures/expected/en/setup_first.txt`,
-  `tests/fixtures/expected/it/setup_first.txt`, `tests/fixtures/expected/en/setup_second.txt`,
-  `tests/fixtures/expected/it/setup_second.txt`
+  `src/ai_effort_ledger/language.py`, `tests/test_setup.py`, `tests/test_language.py`,
+  `tests/fixtures/expected/en/setup_first.txt`, `tests/fixtures/expected/it/setup_first.txt`,
+  `tests/fixtures/expected/en/setup_second.txt`, `tests/fixtures/expected/it/setup_second.txt`
 
 **Interfaces:**
 - Produces: `setup.PluginCommands(NamedTuple)` with `add_marketplace: str`, `install: str`, `command: str | None`;
-  `setup.plugin_commands(executable: Path) -> PluginCommands`; the constants `setup.PLUGIN_NAME`,
-  `setup.MARKETPLACE_NAME`, and `setup.MARKETPLACE_SOURCE` of `setup.py`; `SetupResult.plugin: PluginCommands | None
-  = None`, a last field (D13);
-  `language.note(key: str, language: str, values: Mapping[str, object] | None = None) -> str`; the label keys
-  `plugin_commands` and `installed_command`; the note key `plugin_install`.
+  `setup.plugin_commands(executable: Path | None) -> PluginCommands`, whose `command` is `str(executable)` or `None`;
+  the constants `setup.PLUGIN_NAME`, `setup.MARKETPLACE_NAME`, and `setup.MARKETPLACE_SOURCE` of `setup.py`;
+  `SetupResult.plugin: PluginCommands | None = None`, a last field (D13); `language.note` (`language.py:887`) gains
+  its third parameter `values: Mapping[str, object] | None = None` — the task extends the function, it does not produce
+  it; the label keys `plugin_commands` and `installed_command`; the note key `plugin_install`.
 - Uses: `SetupContext.executable` and `Context.executable` (T0.26), `run_setup`, `_text_of`, `label`.
 
 - [ ] **Step 1: Write the failing tests**:
@@ -5682,7 +5941,7 @@ def test_setup_shows_the_plugin_commands(self) -> None:        # tests/test_setu
             str(EXECUTABLE)))
 
 def test_setup_without_an_absolute_command_shows_no_path(self) -> None:
-    # a context whose executable is the bare name of the command -> plugin.command is None
+    # a context whose executable is None (T0.26 found no absolute path) -> plugin.command is None
 
 def test_marketplace_command_pins_no_ref(self) -> None:        # no "#" in MARKETPLACE_SOURCE
 
@@ -5703,9 +5962,10 @@ def test_plugin_names_are_those_of_the_repository_files(self) -> None:
   their form for a shell, as the dated note of T0.34 records them: `claude plugin marketplace add
   <MARKETPLACE_SOURCE>`, with no tag because the default branch pins the latest release (`architecture.md` › Release),
   and `claude plugin install
-  <PLUGIN_NAME>@<MARKETPLACE_NAME>`; `command` is the executable as text when its path is absolute, and `None` when the
-  ledger found no absolute path, a case where step 6 already warns `installed_command_not_found` (T0.26). `run_setup`
-  returns the value in the last field of `SetupResult`. `_text_of` appends after the lines of the scheduled ingestion:
+  <PLUGIN_NAME>@<MARKETPLACE_NAME>`; `command` is `str(executable)` when T0.26 found an absolute path of the installed
+  command, and `None` when `executable` is `None`, a case where step 6 already warns `installed_command_not_found`
+  (T0.26). `run_setup` returns the value in the last field of `SetupResult`. `_text_of` appends after the lines of the
+  scheduled ingestion:
   the label `plugin_commands`, the two commands, the note `plugin_install` (the person runs them; the ledger never
   writes the settings of Claude Code), and, only when `command` is not `None`, the label `installed_command` with the
   path, which the person gives to the plugin option `ledger_command` when the `PATH` of Claude Code does not hold the
@@ -5756,9 +6016,16 @@ class PhaseCodeTests(support.FixtureStores):
     def test_each_code_comes_from_its_fixture_store(self) -> None:
         for code, store, words, held_in, expected in CODES:
             with self.subTest(code=code):
-                # a command that writes (`config add`) builds its own store in a temporary folder
-                with contextlib.chdir(self._homes[store]):
-                    code_read, out, _ = support.run_main(self._contexts[store], *words, "--json")
+                if words[:2] == ("config", "add"):
+                    # `config add` writes into its store: a copy of that store, built afresh
+                    with support.TemporaryFolder() as home:
+                        context = support.fixture_store(store, home)
+                        with contextlib.chdir(home):
+                            code_read, out, _ = support.run_main(context, *words, "--json")
+                else:
+                    with contextlib.chdir(self._homes[store]):
+                        code_read, out, _ = support.run_main(
+                            self._contexts[store], *words, "--json")
                 self.assertEqual(code_read, expected)
                 self.assertIn(code, [item["code"] for item in json.loads(out)[held_in]])
 ```
@@ -5781,7 +6048,10 @@ class PhaseCodeTests(support.FixtureStores):
 - [ ] **Step 2: Run and see it fail**: a store that no builder knows stops the class in `setUpClass`.
 - [ ] **Step 3: Give each code its store.** A store that an earlier task of the table already built for its own tests is
   used; a code with no store gets one: a builder `_build_<name>` in `support._BUILDERS`, its name in `FIXTURE_NAMES`,
-  its period in `FIXTURE_PERIODS`, written by hand with invented text. The entry of the cost source of type `imported`
+  its period in `FIXTURE_PERIODS`, written by hand with invented text. Each store gives a provider row and a price row
+  for every model it uses, except the two stores whose case is the missing row (`model_without_price`,
+  `model_without_provider`): another of those two warnings in a store changes the exit code that its row expects
+  (`command-line.md` › Exit codes). The entry of the cost source of type `imported`
   is written by hand in its store, because `config add cost-source` takes no `imported`
   (`configuration.md` › To be confirmed). A code that its store does not give is a defect of the module that should
   give it: the fix goes into the code of that module, with a test in its test file; a fix that touches more than one
@@ -5799,14 +6069,17 @@ Phase 1 (criterion 9), › Phase 2 (criteria 2, 4); ADR 0003, ADR 0012, ADR 0023
 **Covers:** behaviours —; debt Q-56; criteria C2, C4, C9, P1-9; depends on T5.2.
 
 **Files:**
-- Create: `tests/fixtures/expected/en/` and `it/` files, text and JSON, for each row of Step 1 (`<command>_<store>`,
-  the words of the command joined by `-`; `help_<command>.txt` for a new command)
+- Create: the `tests/fixtures/expected/en/` and `it/` files, text and JSON, that no earlier task wrote for the rows of
+  Step 1 (`<command>_<store>`, the words of the command joined by `-`; `help_<command>.txt` for a new command)
 - Modify: `tests/test_reports_output.py`, `tests/test_privacy.py`, `tests/support.py` (a fixture store that a report
   test of this task reads and no earlier task built)
 
 - [ ] **Step 1: Write the expected files by hand**, text and JSON, English and Italian, with the fixed `now`, `new_uid`,
-  and `version` of the fixture stores, for each command and option of Phase 2. A command that writes runs on a fixture
-  store of its own (`architecture.md` › Tests):
+  and `version` of the fixture stores, for each command and option of Phase 2: only the files that no earlier task
+  wrote — the help files of `report period`, `usage add`, and `estimate add` are those of T1.13, T2.4, and T4.4, which
+  this task only runs. A command that writes into a store runs on a fixture store of its own (`architecture.md` ›
+  Tests); `config add` runs on a machine that the test prepares, in a world of its own for each run, as
+  `StoreOutputTests._assert_config_add` does on `HEAD`:
 
   | Command and options | Store |
   |---|---|
@@ -5817,11 +6090,11 @@ Phase 1 (criterion 9), › Phase 2 (criteria 2, 4); ADR 0003, ADR 0012, ADR 0023
   | `usage add` with each of its options; `--tokens` without `--model` and `--cost` without `--currency` (exit 2) | T2.4 |
   | `estimate add` with each of its options | T4.4 |
   | `entries <day>` over declared usage and estimates; `retract <event_uid>` of each | T2.5, T4.4 |
-  | `config add label-key`, `cost-source` (subscription with a renewal day; metered), `price` (`--token-price`, `--request-price`, `--multiplier`, `--input-length-above`), `model-provider`, `work-item-type`; each followed by `config show`, which reads the entry back (criterion 9) | T2.11, T3.1, T3.2, T4.3 |
+  | `config add label-key`, `cost-source` (subscription with a renewal day; metered), `price` (`--token-price`, `--request-price`, `--multiplier`, `--input-length-above`), `model-provider`, `work-item-type`; each followed by `config show`, which reads the entry back (criterion 9) | a machine that the test prepares, of its own for each run; the tasks of the cases: T2.11, T3.1, T3.2, T4.3 |
   | `ingest --detach`: the text, and the document with `detached` true and no `sources` | T0.31 |
   | `setup` that warns `installed_command_not_found` and goes on; `schedule create` that stops with it (exit 1) | T0.26 |
   | `schedule show` with `cron_line` where only cron exists | T0.25 |
-  | `--help` of `report period`, `usage add`, `estimate add`, and the main help | — |
+  | `--help` of `report period`, `usage add`, `estimate add`, and the main help | — (no file to write: the help files are those of the tasks that add the commands) |
 
 - [ ] **Step 2: Write the tests.** One method of `ReportOutputTests` or `WriteOutputTests` by row, through
   `_assert_output` or `_assert_pair`; a row of `HELP_COMMANDS` by new command. A test that keeps the table whole:
@@ -5840,43 +6113,46 @@ def test_each_output_of_phase_2_has_its_four_files(self) -> None:
   the definition of the store shows it wrong, or when a sentence of the specification supports it.
 - [ ] **Step 4: Extend the privacy test** (`tests/test_privacy.py`). `TestPrivacy.setUpClass` also writes, through the
   commands and with invented text, declared usage with a model and a label, an estimate, an annotation with a label,
-  and a manual entry with a label. In `test_store_lines_hold_schema_fields_only`, the version of a line is no longer
-  the constant: it is the lowest schema version of its kind, `events.lowest_version(record["kind"], record)` (T0.2);
-  the fields stay inside `events.FIELDS`, and each line still decodes as an event. The other four tests change nothing:
-  they scan the files and the events as before, now over a store that holds the events of schema version 3 and the
-  texts of labels and notes that the person wrote.
+  and a manual entry with a label. The five tests change nothing: since T0.2, `test_store_lines_hold_schema_fields_only`
+  asserts the lowest schema version of the kind of each line, and its fields stay inside `events.FIELDS` and each line
+  still decodes as an event; the tests scan the files and the events as before, now over a store that holds the events
+  of schema version 3 and the texts of labels and notes that the person wrote.
 - [ ] **Step 5: Run the full suite** and `python -I tests/style.py`.
 - [ ] **Step 6: Checkpoint.**
 
 ### Task T5.4: `tests` — the benchmark of Phase 2: the store of one year and criterion 1
 
 **Spec:** `architecture.md` › Tests (the benchmark); `product.md` › Phase 2 (criterion 1); `metrics.md` › Cost (the
-division of the fee of a billing period), › Calendar time; `configuration.md` › Writes; ADR 0013.
+division of the fee of a billing period), › Calendar time; ADR 0013.
 
-**Covers:** behaviours A2c-21; debt —; criteria C1; depends on T5.3, D11, D23; marks [gate] (G5).
+**Covers:** behaviours A2c-21; debt —; criteria C1; depends on T5.3, T1.14, T2.17, D11, D23; marks [gate] (G5).
 
 **Files:**
 - Create: `tests/test_benchmark.py`
 - Modify: `tests/benchmark.py`
 
 **Interfaces:**
-- Produces: `benchmark.prepare_store(root: Path, days: int, sessions: int, lines: int) -> cli.Context` (everything
-  that lies outside every time: the invented native logs, the `Context`, the two configurations, the store folder, and
-  the configuration of Phase 2); `benchmark.write_phase_two_configuration(context: cli.Context, first: datetime,
-  last: datetime) -> None`; `_commands(month)` gives five commands, the fifth being `report period --month <YYYY-MM>`
-  of the month of the last day; `_probe` calls `prepare_store`.
-- Uses: `cli.main`, `Context`, `config add model-provider`, `config add price`, `config add cost-source`, `annotate`
-  (T2.3, T2.11, T3.1, T3.2).
+- Produces: neither function of the probe: `prepare_store` comes from T1.7a and `write_phase_two_configuration` from
+  T1.14, extended by T2.17. The printed result of the script names the two times of criterion 1 — the report of one
+  day and `report period --month` — and says that the store holds the configuration of Phase 2.
+- Uses: `benchmark.prepare_store(root: Path, days: int, sessions: int, lines: int) -> cli.Context` (T1.7a);
+  `benchmark.write_phase_two_configuration(context: cli.Context, first: datetime, last: datetime) -> None` (T1.14;
+  T2.17); `_commands`, `_timed`, `_month` (`tests/benchmark.py`); `cli.main`, `Context`.
 
-- [ ] **Step 1: Write the failing test** in `tests/test_benchmark.py`. It runs the builders of the script at a tiny
-  size, never the timed probe, and touches only its temporary folder:
+- [ ] **Step 1: Write the test** in `tests/test_benchmark.py`, a regression test: the functions that it runs are those
+  of T1.7a, T1.14, and T2.17, so it passes before the change of this task. It runs the builders of the script at a tiny
+  size, as `_probe` does before its timed commands — `prepare_store`, then `write_phase_two_configuration`, each once
+  —, never the timed probe itself, and touches only its temporary folder:
 
 ```python
 class PhaseTwoStoreTests(unittest.TestCase):
     def test_the_month_of_the_store_divides_the_fee(self) -> None:
+        # a regression test: it passes before the change of this task
         with tempfile.TemporaryDirectory(prefix="ai_effort_ledger_benchmark_test_") as name:
             root = Path(name)
             context = benchmark.prepare_store(root, 3, 1, 20)       # the builders, at a tiny size
+            last = context.now                                    # the logs span three days
+            benchmark.write_phase_two_configuration(context, last - timedelta(days=3), last)
             benchmark._timed(["ingest"], context)
             month = benchmark._commands(benchmark._month(context.now.date()))[-1][1]
             _, code, out, _ = benchmark._timed(month, context)
@@ -5891,16 +6167,16 @@ class PhaseTwoStoreTests(unittest.TestCase):
         self.assertTrue(document["actual_cost_totals"])
 ```
 
-- [ ] **Step 2: Run and see it fail.**
-- [ ] **Step 3: Change the script.** `prepare_store` holds what `_probe` did before the timed commands, and then
-  calls `write_phase_two_configuration`, which writes through `cli.main` what criterion 1 names, with invented values
-  and the provider `provider-a`: a provider row and a price row for the model of the invented logs; one cost source of
-  type `subscription`, billed by the year; and one annotation of a work item over the whole span of the logs
-  (`annotate --from --to --work-item`, so that the events keep the project that attribution gives them). `_commands`
-  adds `report period --month <YYYY-MM>`; the printed result names the two times of criterion 1 and says that the
-  store holds the configuration of Phase 2. The store of one year is `python -I tests/benchmark.py --days 365` (D23):
-  the same ten sessions a day, so about 3,650,000 lines. The module docstring says that no test runs the probe and
-  that `tests/test_benchmark.py` runs its builders at a tiny size.
+- [ ] **Step 2: Run it and see it pass**: a regression test passes before the change of its task.
+- [ ] **Step 3: Change the script.** The script holds, from T1.7a, T1.14, and T2.17, what criterion 1 names:
+  `prepare_store` builds the store of `<n>` days of invented native logs, with one work item annotated over its whole
+  period when `<n>` is more than 30; `write_phase_two_configuration` writes, through `cli.main`, with invented values
+  and the provider `provider-a`, the provider row and the price row of the model of the invented logs and one cost
+  source of type `subscription`, billed by the year; `_commands` ends with `report period --month <YYYY-MM>`. This
+  task writes no row a second time. The printed result names the two times of criterion 1 and says that the store
+  holds the configuration of Phase 2. The store of one year is `python -I tests/benchmark.py --days 365` (D23): the
+  same ten sessions a day, so about 3,650,000 lines. The module docstring says that no test runs the probe and that
+  `tests/test_benchmark.py` runs its builders at a tiny size.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Gate G5.** Ask the owner to run `python -I tests/benchmark.py` and `python -I tests/benchmark.py
   --days 365` on a laptop, and to give the seconds. Criterion 1: the report of one day on the store of one year takes
@@ -5920,6 +6196,9 @@ class PhaseTwoStoreTests(unittest.TestCase):
 **Files:**
 - Modify: `README.md`
 
+- [ ] **Step 0: Ask for the effort.** Recommend `/effort xhigh` to the owner for the acceptance walk, which is the final
+  verification pass before the release, and wait for the owner to set it before Step 1. It is the one exception that
+  `## Execution` lists.
 - [ ] **Step 1: Walk each criterion C1–C10** through the table of `## Execution` of this plan: from the page of the
   criterion, through the pages between, to its tasks and to the tests that they name, as the code and the tests are at
   the end of the phase. For each row, run the named tests and read the page. A criterion is met when each of its
@@ -5935,8 +6214,7 @@ class PhaseTwoStoreTests(unittest.TestCase):
   the GUI launcher on Windows; `report period`, `usage add`, `estimate add`, and the new entries of `config add`. The
   version in › Install stays until T6.2. No personal value, no real folder, no internal project name
   (`CLAUDE.md` › Privacy).
-- [ ] **Step 5: Run the full suite and `python -I tests/style.py`**. Recommend `/effort xhigh` to the owner for the
-  acceptance walk, which is the final verification pass before the release, and wait for the owner to set it.
+- [ ] **Step 5: Run the full suite and `python -I tests/style.py`.**
 - [ ] **Step 6: Report the walk to the owner**, in Italian: each criterion with its verdict, the lists of Steps 1 and 3.
 - [ ] **Step 7: Gate G4.** Ask the owner whether to push the branch; on yes, push and check that the six jobs of the
   workflow pass before T6.1.
@@ -5952,16 +6230,18 @@ its push); G6 at T6.1; G7 at T6.2. No gate G4: the commits of a release are on `
 **Spec:** `architecture.md` › Release (steps 1–2), › Tests (the benchmark); `metrics.md` › Cost (the shipped rows and
 their date); `product.md` › Phase 2 (criteria 1, 5); ADR 0007, ADR 0028.
 
-**Covers:** behaviours A2c-12; debt —; criteria C1, C5; depends on T5.5, D22; marks [gate] (G6, and G8 before).
+**Covers:** behaviours A2c-12; debt —; criteria C1, C5; depends on T5.5, D22; marks [gate] (G8 at Step 0, G6).
 
 **Files:**
-- Modify: the file of the shipped rows of `cost` (T1.11), `tests/test_cost.py` when a test reads the rows of the release
+- Modify: `src/ai_effort_ledger/cost/shipped.py` (T1.11), `tests/test_cost.py` when a test reads the rows of the
+  release
 - Create: `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/research/shipped-rows-v0.1.2-<yyyy>-<mm>.md`
 
-It runs on `master`, after the squash of the branch of the execution (gate G8).
-
-- [ ] **Step 1: Run the tests**: the full suite, `python -I tests/style.py`, and the workflow on the squash commit; the
-  owner asks for the push of `master`.
+- [ ] **Step 0: Gate G8.** The squash of the branch of the execution into `master` is the owner's (`## Global
+  Constraints`). The task runs on `master` after the squash, and waits here until the owner says that the squash is
+  done.
+- [ ] **Step 1: Run the tests**: the full suite, `python -I tests/style.py`, and the workflow on the squash commit; ask
+  the owner to push `master`, and wait: the six jobs of the workflow run on the push.
 - [ ] **Step 2: Gate G6.** The owner gives the dated note of the shipped prices, from primary sources, and the rows that
   ship (D22). The controller prepares the note from the price pages of Anthropic and of Z.ai, read on the day of the
   release: the models of each provider with the price of each token category and of each request type, the multiplier of
@@ -5974,10 +6254,11 @@ It runs on `master`, after the squash of the branch of the execution (gate G8).
   letters, a date, and one price at least. A row that fails is corrected from the note.
 - [ ] **Step 4: Run the benchmark on a laptop** and write `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`: the seconds
   of the five commands on the store of 30 days and on the store of one year, and the processor. The owner runs
-  `python -I tests/benchmark.py` and `python -I tests/benchmark.py --days 365` on the commit of the release; the
-  seconds of G5 are reused only when no commit since T5.4 touched a module that a report runs. The targets are those of
-  criterion 1 and of criterion 10 of Phase 1. A missed target stops the release (T6.2–T6.4): the owner decides between a
-  fix on a branch and a ruling that accepts the seconds of the note.
+  `python -I tests/benchmark.py` and `python -I tests/benchmark.py --days 365` on the code of the release — the squash
+  commit on `master` with the rows of Step 3 —; the seconds of G5 are not reused, because the note of a release holds
+  the run of that release (`architecture.md` › Release, step 2). The targets are those of criterion 1 and of criterion
+  10 of Phase 1. A missed target stops the release (T6.2–T6.4): the owner decides between a fix on a branch and a
+  ruling that accepts the seconds of the note.
 - [ ] **Step 5: Commit** the rows and the two notes on `master`.
 - [ ] **Step 6: Checkpoint.**
 
@@ -5990,10 +6271,13 @@ It runs on `master`, after the squash of the branch of the execution (gate G8).
 **Covers:** behaviours A2c-36; debt —; criteria C7; depends on T6.1; marks [gate] (G7).
 
 **Files:**
-- Modify: `pyproject.toml`, `README.md` (› Install), `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`
+- Modify: `pyproject.toml`, `plugin/.claude-plugin/plugin.json` (the `version`), `README.md` (› Install),
+  `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`
 
-- [ ] **Step 1: Set the release version** `0.1.2`, without the development mark, in `pyproject.toml` and in the two
-  lines of `README.md` › Install; run `uv pip install -e .` in `.venv`, then `tests/test_package.py`.
+- [ ] **Step 1: Set the release version** `0.1.2`, without the development mark, in `pyproject.toml`, in the `version`
+  of `plugin/.claude-plugin/plugin.json`, and in each version of `README.md` › Install — the sentence and the two
+  commands —; the sentence on the first release, `v0.1.0`, does not change. Run `uv pip install -e .` in `.venv`, then
+  `tests/test_package.py`.
 - [ ] **Step 2: Prepare the commands of the check** in one file for the owner, run on the laptop, each able to run as it
   is written; the owner runs them. The check of `architecture.md` › Release, step 3: install the version; on a
   temporary store over the real folders of native logs, `ingest` finds new events; with `setup --schedule yes` and
@@ -6002,11 +6286,13 @@ It runs on `master`, after the squash of the branch of the execution (gate G8).
   as it was, or `schedule remove`), and delete the temporary store folder by hand. On Windows the check also covers
   the GUI launcher (D3): `ai-effort-ledgerw` is beside the command in the folder of the tool, `schedule show` names it
   in the command of the entry, and the ingestion at its time opens no window.
-- [ ] **Step 3: Gate G7.** The owner runs the check of criterion 7 by hand: at the end of a session of Claude Code with
-  the plugin installed from the working tree, the store holds the complete events of the session with no scheduled
-  ingestion, and the hook returns before the ingestion ends. The third clause, on an event that is not complete yet,
-  holds by the test of T0.32. The check reads counts of events only: no text of the session leaves the machine
-  (`CLAUDE.md` › Privacy).
+- [ ] **Step 3: Gate G7.** The owner runs the check of criterion 7 by hand. The plugin comes from the working tree
+  with no marketplace: in a temporary configuration folder of Claude Code (`CLAUDE_CONFIG_DIR`, as the world of T0.34
+  Step 2 sets it), one session starts with `claude --plugin-dir <folder>`, where `<folder>` is the folder `plugin/` of
+  the working tree, and the plugin loads from that folder for that session (`claude-code-plugin-2026-11.md` › 2). At
+  the end of the session, the store holds the complete events of the session with no scheduled ingestion, and the hook
+  returns before the ingestion ends. The third clause, on an event that is not complete yet, holds by the test of
+  T0.32. The check reads counts of events only: no text of the session leaves the machine (`CLAUDE.md` › Privacy).
 - [ ] **Step 4: Record in the note of step 2** (the benchmark note) that the checks held, on which operating systems,
   and without their numbers. Commit on `master`.
 - [ ] **Step 5: Checkpoint.**
@@ -6018,19 +6304,17 @@ It runs on `master`, after the squash of the branch of the execution (gate G8).
 **Covers:** behaviours —; debt —; criteria —; depends on T6.2; marks [gate] (G8).
 
 **Files:**
-- Modify: `pyproject.toml`
+- Modify: `pyproject.toml`, `plugin/.claude-plugin/plugin.json` (the `version`)
 
-- [ ] **Step 1: Gate G8.** On the word of the owner, tag the commit of T6.2 `v0.1.2` and push the commit and the tag;
-  the owner pushes. Then read the workflow on GitHub: its six jobs pass on the release commit.
+- [ ] **Step 1: Gate G8.** The owner tags the commit of T6.2 `v0.1.2` and pushes the commit and the tag. Then read the
+  workflow on GitHub: its six jobs pass on the release commit.
 - [ ] **Step 2: Tell the owner** that an install pinned to a tag moves only with a second install:
   `uv tool install <repository URL>@v0.1.2`, or the line of `pipx`; `uv tool upgrade` does not move it.
-- [ ] **Step 3: Set the next version** `0.1.3.dev0` in `pyproject.toml`; `README.md` › Install keeps `v0.1.2`. Run
-  `uv pip install -e .` in `.venv`, then `tests/test_package.py` and the full suite.
-- [ ] **Step 4: Ask the owner, in one panel with the exact list**, whether to delete the branches that the squash
-  merged, local and remote, and any worktree of them (`feat-phase-2-plan`, `feat-phase-2-implementation`); on yes,
-  delete them.
-- [ ] **Step 5: Commit** the next version on `master`; push it only when the owner asks.
-- [ ] **Step 6: Checkpoint.**
+- [ ] **Step 3: Set the next version** `0.1.3.dev0` in `pyproject.toml` and in the `version` of
+  `plugin/.claude-plugin/plugin.json`; `README.md` › Install keeps `v0.1.2`. Run `uv pip install -e .` in `.venv`,
+  then `tests/test_package.py` and the full suite.
+- [ ] **Step 4: Commit** the next version on `master`; push it only when the owner asks.
+- [ ] **Step 5: Checkpoint.**
 
 ### Task T6.4: Release step 6 — the pin of the plugin moves to the tag
 
@@ -6040,111 +6324,312 @@ source pinned with `ref` and `sha`).
 **Covers:** behaviours A2c-37; debt —; criteria C7; depends on T6.3, D7.
 
 **Files:**
-- Modify: `.claude-plugin/marketplace.json`
+- Modify: `.claude-plugin/marketplace.json`, `tests/test_plugin.py`
 
 - [ ] **Step 1: Move the pin** in `.claude-plugin/marketplace.json`: `ref` to the tag `v0.1.2`, and `sha` to the full
   hash of the commit that the tag names — the commit of T6.2, which `git rev-parse v0.1.2^{commit}` gives, never the
   commit of the next version. The plugin entry stays a `git-subdir` source of `plugin/`, as the test install of T0.34
   confirmed it.
-- [ ] **Step 2: Run the tests that read the plugin files** (those of T0.33) and `python -I tests/style.py`.
+- [ ] **Step 2: Run the tests that read the plugin files** (those of T0.33) and `python -I tests/style.py`;
+  `tests/test_plugin.py` is one of them. Its rule holds here and on the release commit of T6.2: `ref` is the branch of
+  the execution, or the tag of a release not above the version of `pyproject.toml`; `sha` is a full hash.
 - [ ] **Step 3: Commit** on `master`; the owner pushes, and the six jobs of the workflow pass.
-- [ ] **Step 4: Checkpoint.**
+- [ ] **Step 4: Ask the owner, in one panel with the exact list**, whether to delete the branches that the squash
+  merged, local and remote, and any worktree of them (`feat-phase-2-plan`). On yes, the implementer deletes the local
+  branch and its worktrees; the owner deletes the remote branch, because a command of the network of git is never the
+  act of an implementer. The step comes after
+  Step 3: until that commit, `master` pins `ref` to the branch and `sha` to its commit, and the deletion of the branch
+  leaves that commit unreachable.
+- [ ] **Step 5: Checkpoint.**
 
 ## Tests by task
 
 The tests of each task by name, made from the tasks above: the test files of its Files block, and the test
-functions of its code blocks. A task of process has none; "none in a code block" marks a task whose tests the
-text describes only.
+functions of its code blocks. A task of process has none. "none in a code block" marks a task whose tests
+the text describes only.
 
 | Task | Test files | Tests |
 |---|---|---|
 | T0.0 | — | none in a code block |
-| T0.1 | tests/test_events.py | `test_event_uid_that_is_not_text_is_broken`, `test_instant_that_the_calendar_does_not_hold_is_broken`, `test_an_entry_without_duration_is_broken`, `test_a_purged_session_without_tool_or_session_id_is_broken` |
-| T0.2 | tests/test_events.py, tests/test_adapter_claude_code.py, tests/test_privacy.py | `test_lowest_version_follows_the_fields`, `test_each_event_takes_its_lowest_schema_version` |
-| T0.3 | tests/test_platform.py | `test_ioreg_output_with_a_byte_outside_the_code_page_degrades` |
-| T0.4 | tests/test_platform.py, tests/test_package.py, tests/test_cli.py | `test_windows_entry_runs_the_gui_launcher_beside_the_command`, `test_main_writes_nothing_and_gives_its_exit_code`, `test_gui_script_runs_main` |
-| T0.5 | tests/test_repository.py | `test_every_worktree_takes_the_root_of_the_common_head` |
-| T0.6 | tests/test_language.py | `test_two_italian_texts_use_the_glossary_terms` |
-| T0.7 | tests/test_configuration.py, tests/test_cli.py | `test_a_category_outside_the_eight_is_unreadable`, `test_a_relative_folder_in_a_rule_is_unreadable`, `test_a_to_before_its_from_is_unreadable`, `test_config_add_refuses_a_relative_folder_and_a_reversed_range` |
-| T0.8 | tests/test_configuration.py, tests/test_days.py, tests/test_cli.py | `test_append_refuses_a_start_the_list_holds`, `test_config_add_twice_with_one_start_stops`, `test_config_show_reads_the_person_file_once`, `test_each_entry_that_config_add_writes_reads_back` |
-| T0.9 | tests/test_adapter_claude_code.py, tests/test_ingestion.py, tests/test_cli.py, tests/test_language.py | `test_two_folders_that_hold_one_session_count_for_the_first` |
-| T0.10 | tests/test_adapter_claude_code.py | `test_invalid_records_are_merged_by_line_and_capped_by_file` |
-| T0.11 | tests/test_adapter_claude_code.py | `test_desktop_limit_is_the_shortest_value_above_zero`, `test_tool_result_with_an_interruption_text_gives_no_interruption` |
-| T0.12 | tests/test_adapter_claude_code.py, tests/test_metrics.py, tests/test_scenarios.py | `test_a_record_without_invocation_takes_the_last_one_shown` |
-| T0.13 | tests/test_index.py | `test_the_queries_of_a_period_read_the_indexes` |
-| T0.14 | tests/test_index.py | `test_confirmations_of_many_days_reads_in_chunks` |
-| T0.15 | tests/test_ingestion.py | `test_held_back_events_enter_at_the_first_ingestion_after_the_settle_time` |
-| T0.16 | tests/test_selection.py, tests/test_index.py | `test_newer_schema_warns_for_the_period_alone`, `test_a_left_out_line_keeps_its_columns` |
-| T0.18 | tests/test_attribution.py | `test_an_additional_entry_that_loses_to_another_entry_warns` |
-| T0.19 | tests/test_declared.py | `test_the_comparison_sums_the_values_that_the_report_shows` |
-| T0.20 | tests/test_reports.py | `test_the_measures_take_the_seconds_that_the_timesheet_shows` |
-| T0.21 | tests/test_declared.py, tests/test_reports.py, tests/test_reports_output.py | `test_the_documents_hold_the_totals_of_the_day` |
-| T0.22 | tests/test_reports.py, tests/test_reports_output.py | `test_a_declared_day_holds_the_declared_value_of_each_holder` |
-| T0.23 | tests/test_reports.py, tests/test_frozen_files.py | none in a code block |
-| T0.24 | tests/test_reports.py | `test_shows_use_the_separator_of_the_language` |
-| T0.25 | tests/test_platform.py, tests/test_setup.py, tests/test_cli.py | `test_carries_percent_after_an_even_run_of_backslashes` |
-| T0.26 | tests/test_cli.py, tests/test_setup.py, tests/test_language.py | `test_schedule_create_stops_when_no_absolute_path_exists` |
-| T0.27 | tests/test_reports_output.py | `test_config_add_of_a_project`, `test_config_add_of_a_work_item`, `test_config_add_of_a_category_rule` |
-| T0.28 | tests/test_reports_output.py | `test_report_timesheet_of_a_retracted_day`, `test_report_day_of_a_retracted_day` |
-| T0.29 | tests/test_adapter_claude_code.py | none in a code block |
-| T0.30 | tests/test_platform_detached.py | `test_a_detached_copy_runs_without_its_caller`, `test_a_start_the_system_refuses_fails_with_the_error` |
-| T0.31 | tests/test_cli.py, tests/test_language.py, tests/test_reports_output.py | none in a code block |
-| T0.32 | tests/test_ingestion_detach.py | `test_the_copy_waits_for_the_lock_of_a_scheduled_ingestion` |
-| T0.33 | tests/test_plugin.py | `test_the_hook_runs_ingest_detach_in_exec_form`, `test_the_marketplace_pins_the_plugin_to_a_commit` |
+| T0.1 | `tests/test_events.py` | `test_event_uid_that_is_not_text_is_broken`, `test_instant_that_the_calendar_does_not_hold_is_broken`, `test_an_entry_without_duration_is_broken`, `test_a_purged_session_without_tool_or_session_id_is_broken` |
+| T0.2 | `tests/test_events.py`, `tests/test_adapter_claude_code.py`, `tests/test_privacy.py` | `test_lowest_version_follows_the_fields`, `test_each_event_takes_its_lowest_schema_version` |
+| T0.3 | `tests/test_platform.py` | `test_ioreg_output_with_a_byte_outside_the_code_page_degrades` |
+| T0.4 | `tests/test_platform.py`, `tests/test_package.py`, `tests/test_cli.py` | `test_windows_entry_runs_the_gui_launcher_beside_the_command`, `test_main_writes_nothing_and_gives_its_exit_code`, `test_the_running_context_asks_nothing_without_a_standard_input`, `test_gui_script_runs_main` |
+| T0.5 | `tests/test_repository.py` | `test_every_worktree_takes_the_root_of_the_common_head` |
+| T0.6 | `tests/test_language.py` | `test_two_italian_texts_use_the_glossary_terms` |
+| T0.7 | `tests/test_configuration.py`, `tests/test_cli.py` | `test_a_category_outside_the_eight_is_unreadable`, `test_a_relative_folder_in_a_rule_is_unreadable`, `test_a_to_before_its_from_is_unreadable`, `test_config_add_refuses_a_relative_folder_and_a_reversed_range` |
+| T0.8 | `tests/test_configuration.py`, `tests/test_days.py`, `tests/test_cli.py` | `test_append_refuses_a_start_the_list_holds`, `test_config_add_twice_with_one_start_stops`, `test_config_show_reads_the_person_file_once`, `test_each_entry_that_config_add_writes_reads_back` |
+| T0.9 | `tests/test_adapter_claude_code.py`, `tests/test_ingestion.py`, `tests/test_cli.py`, `tests/test_language.py` | `test_two_folders_that_hold_one_session_count_for_the_first` |
+| T0.10 | `tests/test_adapter_claude_code.py` | `test_invalid_records_are_merged_by_line_and_capped_by_file` |
+| T0.11 | `tests/test_adapter_claude_code.py` | `test_desktop_limit_is_the_shortest_value_above_zero`, `test_tool_result_with_an_interruption_text_gives_no_interruption` |
+| T0.12 | `tests/test_adapter_claude_code.py`, `tests/test_metrics.py`, `tests/test_scenarios.py` | `test_a_record_without_invocation_takes_the_last_one_shown` |
+| T0.13 | `tests/test_index.py` | `test_the_queries_of_a_period_read_the_indexes` |
+| T0.14 | `tests/test_index.py` | `test_confirmations_of_many_days_reads_in_chunks` |
+| T0.15 | `tests/test_ingestion.py` | `test_held_back_events_enter_at_the_first_ingestion_after_the_settle_time` |
+| T0.16 | `tests/test_selection.py`, `tests/test_index.py` | `test_newer_schema_warns_for_the_period_alone`, `test_a_left_out_line_keeps_its_columns` |
+| T0.18 | `tests/test_attribution.py` | `test_an_additional_entry_that_loses_to_another_entry_warns` |
+| T0.19 | `tests/test_declared.py` | `test_the_comparison_sums_the_values_that_the_report_shows` |
+| T0.20 | `tests/test_reports.py` | `test_the_measures_take_the_seconds_that_the_timesheet_shows` |
+| T0.21 | `tests/test_declared.py`, `tests/test_reports.py`, `tests/test_reports_output.py` | `test_the_documents_hold_the_totals_of_the_day` |
+| T0.22 | `tests/test_reports.py`, `tests/test_reports_output.py` | `test_a_declared_day_holds_the_declared_value_of_each_holder` |
+| T0.23 | `tests/test_reports.py`, `tests/test_frozen_files.py` | none in a code block |
+| T0.24 | `tests/test_reports.py` | `test_shows_use_the_separator_of_the_language` |
+| T0.25 | `tests/test_platform.py`, `tests/test_setup.py`, `tests/test_cli.py` | `test_carries_percent_after_an_even_run_of_backslashes` |
+| T0.26 | `tests/test_cli.py`, `tests/test_setup.py`, `tests/test_language.py` | `test_schedule_create_stops_when_no_absolute_path_exists` |
+| T0.27 | `tests/test_reports_output.py` | `test_config_add_of_a_project`, `test_config_add_of_a_work_item`, `test_config_add_of_a_category_rule` |
+| T0.28 | `tests/test_reports_output.py` | `test_report_timesheet_of_a_retracted_day`, `test_report_day_of_a_retracted_day` |
+| T0.29 | `tests/test_adapter_claude_code.py` | none in a code block |
+| T0.30 | `tests/test_platform_detached.py` | `test_a_detached_copy_runs_without_its_caller`, `test_a_start_the_system_refuses_fails_with_the_error` |
+| T0.31 | `tests/test_cli.py`, `tests/test_language.py`, `tests/test_reports_output.py` | none in a code block |
+| T0.32 | `tests/test_ingestion_detach.py` | `test_the_copy_waits_for_the_lock_of_a_scheduled_ingestion` |
+| T0.33 | `tests/test_plugin.py` | `test_the_hook_runs_ingest_detach_in_exec_form`, `test_the_marketplace_pins_the_plugin_to_a_commit` |
 | T0.34 | — | none in a code block |
-| T1.1 | tests/test_configuration.py, tests/test_language.py, tests/test_cli.py | `test_a_key_inside_an_entry_is_left_out_and_the_rule_applies`, `test_an_entry_the_version_does_not_know_is_left_out_whole`, `test_a_single_value_is_left_out_at_its_key_line`, `test_a_key_of_the_report_table_is_left_out_at_its_key_line`, `test_a_table_the_version_does_not_know_is_left_out_whole`, `test_the_same_unknown_key_in_two_entries_warns_twice`, `test_a_top_level_first_day_of_week_is_left_out`, `test_a_wrong_form_in_a_known_key_is_still_unreadable`, `test_later_phase_entries_give_no_warning`, `test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code` |
-| T1.2 | tests/test_configuration.py, tests/test_cli.py, tests/test_reports.py, tests/test_language.py | `test_first_day_of_week_reads_a_number_or_the_name_of_a_day`, `test_a_first_day_of_week_outside_the_week_is_unreadable_at_its_key_line`, `test_the_default_is_monday`, `test_the_option_overrides_the_person_configuration`, `test_a_first_day_of_week_that_is_no_day_is_a_wrong_value`, `test_changed_compares_only_the_members_both_records_hold` |
-| T1.3 | tests/test_days.py, tests/test_configuration.py, tests/test_cli.py | `test_a_week_starts_on_the_first_day_of_the_week`, `test_a_month_gives_its_days`, `test_the_iso_week_shows_for_one_whole_monday_week_only`, `test_a_month_value_is_a_year_and_a_month_of_the_calendar` |
-| T1.4 | tests/test_configuration.py, tests/test_events.py | `test_price_rows_read_with_their_tables`, `test_a_row_written_as_config_add_writes_it_reads_the_same`, `test_a_price_row_without_a_table_is_unreadable`, `test_a_price_row_with_a_value_of_a_wrong_form_is_unreadable`, `test_provider_rows_read`, `test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict` |
-| T1.5 | tests/test_metrics.py, tests/test_attribution.py, tests/test_scenarios.py | `test_token_usage_sums_each_category_by_model`, `test_token_parts_are_not_categories`, `test_summed_token_usage_adds_the_tables`, `test_token_usage_by_bucket_adds_up_to_the_person` |
-| T1.6 | tests/test_index.py, tests/test_selection.py | `test_events_of_kinds_at_any_instant`, `test_events_between_holds_its_start_and_leaves_its_end_out`, `test_intervals_between_takes_its_kinds`, `test_the_history_of_a_work_item_comes_from_the_whole_store`, `test_the_confirmations_and_the_declared_usage_of_the_work_item_join` |
-| T1.7 | tests/test_declared.py, tests/test_scenarios.py | `test_calendar_time_counts_the_days_from_the_first_to_the_last`, `test_work_days_come_from_the_events_of_work_alone`, `test_manual_entries_count_by_the_days_of_their_interval`, `test_calendar_time_across_a_change_of_time_zone` |
-| T1.7a | tests/test_declared.py, tests/test_cli.py | `test_day_figures_without_the_idle_gaps`, `test_the_figures_of_a_period_without_the_idle_gaps_equal_the_others` |
-| T1.8 | tests/test_cost.py, tests/test_language.py | `test_the_provider_of_a_model_comes_from_its_exact_identifier`, `test_a_model_served_by_two_providers_in_two_periods`, `test_the_shipped_row_applies_again_outside_the_row_of_the_person`, `test_each_model_identifier_in_use_with_no_provider_is_named_once`, `test_two_provider_rows_of_one_model_from_one_day_stop` |
-| T1.9 | tests/test_cost.py, tests/test_language.py | `test_the_list_price_cost_of_an_output`, `test_a_price_factor_of_empty_text_counts_as_absent`, `test_a_value_of_a_price_factor_without_a_multiplier_has_no_price`, `test_a_token_category_with_a_count_of_zero_needs_no_price`, `test_a_category_with_a_count_above_zero_and_no_price_is_unknown`, `test_the_input_length_picks_the_row_with_the_highest_threshold`, `test_a_row_with_a_threshold_prices_alone`, `test_the_row_of_the_person_wins_while_valid_in_the_currency_of_the_shipped_row`, `test_a_row_of_the_person_in_another_currency_replaces_the_shipped_row`, `test_each_model_with_something_unpriced_is_named_once_with_what_has_no_price`, `test_an_output_before_the_first_shipped_day_has_no_price`, `test_an_output_without_a_provider_has_an_unknown_cost_and_no_model_without_price` |
-| T1.10 | tests/test_cost.py, tests/test_cli.py | `test_a_figure_sums_its_known_costs_and_is_unknown_when_they_total_zero`, `test_costs_in_different_currencies_never_combine`, `test_the_figures_of_the_buckets_add_up_to_the_person`, `test_the_rows_come_in_code_point_order_and_the_row_without_a_currency_last`, `test_an_output_without_a_row_is_a_row_with_no_currency_and_an_unknown_cost`, `test_the_two_cost_warnings_give_the_exit_code_3` |
-| T1.11 | tests/test_cost.py, tests/test_privacy.py | `test_a_shipped_row_is_valid_from_its_day`, `test_the_shipped_rows_form_dated_lists_without_a_conflict`, `test_the_shipped_rows_give_the_multiplier_one_to_each_neutral_value`, `test_no_expected_file_names_a_shipped_model` |
-| T1.12 | tests/test_cli.py, tests/test_reports_output.py, tests/test_language.py | `test_report_period_takes_one_of_its_three_forms`, `test_the_note_of_report_period_needs_its_freeze`, `test_period_of_reads_the_three_forms`, `test_a_first_day_after_the_last_is_a_wrong_value_naming_to` |
-| T1.13 | tests/test_reports.py, tests/test_reports_output.py, tests/test_cli.py | `test_the_parts_add_up_to_the_person_over_a_period`, `test_the_reports_of_two_periods_add_up_to_their_union`, `test_agent_time_is_divided_among_the_buckets_of_each_day`, `test_the_week_shows_for_one_whole_monday_week_only`, `test_calendar_time_is_for_work_items_only`, `test_the_person_holds_the_share_of_unknown_invocation_of_the_period`, `test_a_reversed_period_of_report_period_names_to` |
-| T1.14 | tests/test_reports.py, tests/test_reports_output.py, tests/test_cli.py | `test_the_list_price_cost_adds_up_like_the_tokens`, `test_an_output_that_no_row_prices_is_a_row_with_no_currency`, `test_only_report_period_computes_cost`, `test_a_dated_fact_conflict_of_a_price_row_stops_the_report`, `test_a_model_without_price_gives_the_exit_code_3_through_the_command` |
-| T1.15 | tests/test_reports.py, tests/test_reports_output.py, tests/test_language.py | `test_a_cost_shows_two_decimals_rounded_half_up`, `test_the_text_of_a_period_is_one_table_for_each_family`, `test_three_columns_derive_the_third_from_the_two_of_json`, `test_a_cost_left_unknown_shows_unknown_never_zero`, `test_the_person_row_of_the_list_price_cost_holds_one_total_for_each_currency`, `test_the_italian_text_uses_the_terms_of_the_glossary` |
-| T1.16 | tests/test_reports.py, tests/test_frozen_files.py | `test_the_record_holds_the_rows_of_the_person`, `test_a_changed_price_row_is_a_row_of_changed`, `test_a_record_of_0_1_1_shows_no_change_for_the_members_it_does_not_hold`, `test_a_frozen_report_of_0_1_1_compares_with_a_report_of_now` |
-| T1.17 | tests/test_frozen_files.py, tests/test_reports.py, tests/test_cli.py, tests/test_reports_output.py | `test_the_document_of_report_period_is_read_by_a_version_that_does_not_know_it`, `test_a_frozen_report_period_without_a_key_it_always_writes_is_refused`, `test_report_period_freeze_keeps_its_document`, `test_frozen_list_shows_the_period_of_a_frozen_report_period`, `test_frozen_show_recomputes_the_period_on_its_from_and_to`, `test_a_report_of_another_command_does_not_compare_with_a_frozen_period`, `test_a_period_compares_only_with_the_latest_frozen_period_of_the_same_days` |
-| T1.18 | tests/test_reports.py, tests/test_cli.py, tests/test_reports_output.py | `test_the_differences_of_a_period_hold_no_day`, `test_a_row_of_list_price_cost_is_located_by_model_and_currency`, `test_a_work_item_of_a_period_is_located_by_its_project_and_its_identifier`, `test_a_figure_that_one_period_document_alone_holds_is_a_difference`, `test_report_period_shows_the_differences_against_its_frozen_period`, `test_a_period_that_no_frozen_period_holds_shows_no_differences` |
-| T1.19 | tests/test_scenarios.py | `test_the_multiplier_of_a_value_multiplies_every_token_price`, `test_the_output_above_the_threshold_takes_the_row_with_the_threshold`, `test_an_output_at_the_threshold_takes_the_row_without_one` |
-| T2.1 | tests/test_events.py | `test_the_new_kinds_take_the_lowest_version_3`, `test_version_3_reads_the_new_fields`, `test_unknown_kind_or_value_of_version_3_is_broken`, `test_new_fields_in_another_shape_are_broken`, `test_reader_ignores_a_field_held_without_its_companion`, `test_companion_rule_leaves_the_phase_1_kinds_alone` |
-| T2.2 | tests/test_configuration.py, tests/test_cli.py | `test_label_keys_are_the_allow_list_in_the_order_of_the_file`, `test_label_key_of_another_form_is_unreadable`, `test_config_add_label_key_with_an_equals_sign_exits_2` |
-| T2.3 | tests/test_cli.py | `test_label_splits_at_its_first_equals`, `test_annotate_takes_labels_checked_against_the_allow_list`, `test_entry_add_takes_labels_and_stays_at_version_1`, `test_annotate_without_a_label_keeps_no_labels_field` |
-| T2.4 | tests/test_cli.py, tests/test_events.py, tests/test_language.py | `test_cost_currency_and_token_usage_read_in_their_forms`, `test_usage_add_writes_declared_usage_with_an_interval`, `test_usage_add_with_a_day_and_without_an_interval`, `test_usage_add_for_the_unattributed_bucket`, `test_usage_add_refuses_what_the_spec_refuses` |
-| T2.5 | tests/test_cli.py, tests/test_reports.py | `test_entries_lists_declared_usage_and_retract_takes_it` |
-| T2.6 | tests/test_selection.py | `test_declared_usage_with_and_without_an_interval` |
-| T2.7 | tests/test_declared.py, tests/test_selection.py | `test_declared_usage_with_an_interval_divides_over_its_local_days`, `test_equal_remainders_go_to_the_earlier_day`, `test_declared_usage_without_an_interval_is_one_part_on_the_day_of_its_timestamp`, `test_a_day_with_a_change_of_daylight_saving_takes_its_real_length`, `test_declared_usage_is_an_event_of_work` |
-| T2.8 | tests/test_declared.py, tests/test_attribution.py, tests/test_reports.py | `test_declared_values_hold_the_parts_of_the_period`, `test_declared_usage_takes_one_attribution`, `test_period_document_holds_the_declared_values`, `test_a_project_that_only_declared_usage_names_has_a_row`, `test_declared_values_change_no_activity_class` |
-| T2.9 | tests/test_cost.py | `test_declared_tokens_are_priced_by_the_row_without_a_threshold`, `test_a_category_without_a_price_leaves_the_cost_unknown`, `test_a_model_without_a_provider_is_named`, `test_a_part_without_tokens_or_without_a_model_has_no_list_price_cost` |
-| T2.10 | tests/test_configuration.py, tests/test_reports.py | `test_cost_sources_read_by_their_type`, `test_cost_source_that_the_reader_cannot_accept_is_unreadable`, `test_a_metered_source_with_the_keys_of_a_subscription_warns_and_pays_as_metered`, `test_an_imported_source_reads_with_the_keys_that_are_known`, `test_a_renewal_day_reads_before_or_after_from` |
-| T2.11 | tests/test_cli.py | `test_config_add_cost_source_by_type`, `test_config_add_cost_source_refuses_what_the_spec_refuses`, `test_config_add_cost_source_with_a_name_the_file_holds_stops` |
-| T2.12 | tests/test_cost.py, tests/test_language.py | `test_each_output_is_paid_by_the_one_cost_source`, `test_two_cost_sources_that_match_are_a_configuration_error`, `test_an_imported_source_pays_with_an_unknown_actual_cost`, `test_the_actual_cost_of_a_metered_source_is_the_list_price_of_what_it_pays`, `test_a_declared_part_with_a_model_and_no_cost_is_matched_by_its_day`, `test_two_cost_sources_of_one_name_stop_with_dated_fact_conflict`, `test_no_cost_source_at_all_names_the_outputs_once` |
-| T2.13 | tests/test_cost.py | `test_monthly_periods_return_to_the_renewal_day`, `test_yearly_periods_and_a_short_february`, `test_the_period_that_holds_from_can_start_before_it`, `test_without_a_renewal_day_the_periods_start_from_from` |
-| T2.14 | tests/test_index.py, tests/test_selection.py | `test_agent_outputs_between_reads_the_cost_fields_only`, `test_billing_usage_covers_the_periods_outside_the_report` |
-| T2.15 | tests/test_cost.py | `test_the_fee_divides_in_proportion_to_list_price_cost`, `test_units_go_by_largest_remainder_and_the_earlier_instant_first`, `test_a_price_with_many_decimals_keeps_the_proportion_exact`, `test_the_allocated_costs_add_up_to_the_fee`, `test_a_part_of_declared_usage_counts_from_the_start_of_its_part`, `test_an_open_period_gives_provisional_costs` |
-| T2.16 | tests/test_cost.py, tests/test_language.py | `test_usage_without_a_price_has_an_unknown_allocated_cost`, `test_no_usage_of_known_cost_leaves_every_allocation_unknown`, `test_a_known_total_of_zero_with_unpriced_usage_gives_zero_and_unknown`, `test_more_than_one_currency_in_a_period_is_a_mixed_currency`, `test_a_period_without_usage_gives_its_fee_to_the_unattributed_bucket_by_day`, `test_the_days_of_the_fee_are_those_inside_the_interval_of_the_source`, `test_only_usage_of_known_cost_zero_gives_the_fee_to_the_unattributed_bucket`, `test_an_open_period_makes_the_unattributed_fee_provisional` |
-| T2.17 | tests/test_cost.py, tests/test_reports.py, tests/test_reports_output.py, tests/test_language.py | `test_actual_cost_figures_by_bucket_cost_source_and_currency`, `test_the_buckets_add_up_to_the_person_for_each_row`, `test_totals_never_cross_currencies`, `test_an_open_period_marks_its_figures_provisional_and_warns`, `test_an_unknown_cost_is_none_never_zero`, `test_the_unattributed_fee_of_a_period_without_usage_is_a_row_of_the_unattributed_bucket` |
-| T2.18 | tests/test_attribution.py | `test_the_labels_of_annotations_apply_in_timestamp_order_key_by_key`, `test_a_manual_entry_gives_its_labels_to_the_human_time_it_attributes`, `test_an_annotation_labels_agent_events_and_a_manual_entry_does_not`, `test_a_timesheet_entry_carries_no_label`, `test_a_manual_entry_without_labels_keeps_the_texts_of_the_annotations` |
-| T2.19 | tests/test_attribution.py, tests/test_reports.py, tests/test_cli.py, tests/test_reports_output.py | `test_the_groups_add_up_to_the_figures_without_the_key`, `test_an_overlapping_entry_moves_its_human_time_into_its_group`, `test_an_additional_entry_without_labels_adds_to_the_group_of_no_text`, `test_blocked_time_goes_to_the_group_of_its_decision_request` |
-| T2.20 | tests/test_scenarios.py | `test_the_fee_of_a_period_that_starts_before_from`, `test_a_billing_period_without_usage`, `test_a_fee_without_usage_inside_the_interval_of_the_source` |
-| T3.1 | tests/test_configuration.py, tests/test_cli.py | `test_config_add_price_writes_quoted_keys_and_reads_back`, `test_config_add_price_refuses_what_the_spec_refuses`, `test_config_add_price_with_the_key_and_start_of_a_row_stops` |
-| T3.2 | tests/test_cli.py | `test_config_add_model_provider_reads_back`, `test_config_add_model_provider_needs_its_three_keys`, `test_config_add_model_provider_takes_no_price_option` |
-| T4.1 | tests/test_configuration.py | `test_work_item_types_are_the_allow_list_in_the_order_of_the_file`, `test_a_work_item_type_without_a_name_is_unreadable`, `test_a_key_the_entry_does_not_take_is_left_out`, `test_the_first_version_of_each_entry` |
-| T4.2 | tests/test_store.py, tests/test_cli.py, tests/test_language.py | `test_newest_writer_versions_read_the_last_event_of_each_machine`, `test_the_machines_that_cannot_read_an_entry`, `test_an_entry_of_0_1_0_warns_for_no_machine` |
-| T4.3 | tests/test_cli.py | `test_config_add_work_item_type_reads_back_and_warns`, `test_config_add_work_item_type_needs_a_name` |
-| T4.4 | tests/test_cli.py, tests/test_language.py | `test_estimate_add_writes_an_estimate`, `test_estimate_add_refuses_what_the_spec_refuses`, `test_estimate_add_warns_nothing_for_an_older_machine` |
-| T4.5 | tests/test_selection.py, tests/test_declared.py, tests/test_cli.py, tests/test_language.py | `test_the_estimate_that_counts_is_the_latest_before_the_work`, `test_a_work_item_whose_estimates_all_come_after_the_work_warns`, `test_an_event_of_work_without_an_instant_counts_from_its_start` |
-| T5.1 | tests/test_setup.py | `test_setup_shows_the_plugin_commands`, `test_setup_without_an_absolute_command_shows_no_path`, `test_marketplace_command_pins_no_ref`, `test_plugin_names_are_those_of_the_repository_files` |
-| T5.2 | tests/test_codes.py | `test_each_code_of_phase_2_is_in_the_table`, `test_each_code_comes_from_its_fixture_store` |
-| T5.3 | tests/test_reports_output.py, tests/test_privacy.py | `test_each_output_of_phase_2_has_its_four_files` |
-| T5.4 | tests/test_benchmark.py | `test_the_month_of_the_store_divides_the_fee` |
+| T1.1 | `tests/test_configuration.py`, `tests/test_language.py`, `tests/test_cli.py` | `test_a_key_inside_an_entry_is_left_out_and_the_rule_applies`, `test_an_entry_the_version_does_not_know_is_left_out_whole`, `test_a_single_value_is_left_out_at_its_key_line`, `test_a_key_of_the_report_table_is_left_out_at_its_key_line`, `test_a_table_the_version_does_not_know_is_left_out_whole`, `test_the_same_unknown_key_in_two_entries_warns_twice`, `test_a_top_level_first_day_of_week_is_left_out`, `test_a_wrong_form_in_a_known_key_is_still_unreadable`, `test_later_phase_entries_give_no_warning`, `test_every_entry_reader_leaves_out_a_key_the_format_does_not_name`, `test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code` |
+| T1.2 | `tests/test_configuration.py`, `tests/test_cli.py`, `tests/test_reports.py`, `tests/test_language.py` | `test_first_day_of_week_reads_a_number_or_the_name_of_a_day`, `test_a_first_day_of_week_outside_the_week_is_unreadable_at_its_key_line`, `test_the_default_is_monday`, `test_the_option_overrides_the_person_configuration`, `test_a_first_day_of_week_that_is_no_day_is_a_wrong_value`, `test_changed_compares_only_the_members_both_records_hold` |
+| T1.3 | `tests/test_days.py`, `tests/test_configuration.py`, `tests/test_cli.py` | `test_a_week_starts_on_the_first_day_of_the_week`, `test_a_month_gives_its_days`, `test_the_iso_week_shows_for_one_whole_monday_week_only`, `test_a_month_value_is_a_year_and_a_month_of_the_calendar` |
+| T1.4 | `tests/test_configuration.py`, `tests/test_events.py` | `test_price_rows_read_with_their_tables`, `test_a_row_written_as_config_add_writes_it_reads_the_same`, `test_a_price_row_without_a_table_is_unreadable`, `test_a_price_row_with_a_value_of_a_wrong_form_is_unreadable`, `test_provider_rows_read`, `test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict` |
+| T1.5 | `tests/test_metrics.py`, `tests/test_attribution.py`, `tests/test_scenarios.py` | `test_token_usage_sums_each_category_by_model`, `test_token_parts_are_not_categories`, `test_summed_token_usage_adds_the_tables`, `test_token_usage_by_bucket_adds_up_to_the_person` |
+| T1.6 | `tests/test_index.py`, `tests/test_selection.py` | `test_events_of_kinds_at_any_instant`, `test_events_between_holds_its_start_and_leaves_its_end_out`, `test_intervals_between_takes_its_kinds`, `test_the_history_of_a_work_item_comes_from_the_whole_store`, `test_the_confirmations_and_the_declared_usage_of_the_work_item_join`, `test_an_event_of_an_interval_takes_the_identity_in_effect_before_it` |
+| T1.7 | `tests/test_declared.py`, `tests/test_scenarios.py` | `test_calendar_time_counts_the_days_from_the_first_to_the_last`, `test_work_days_come_from_the_events_of_work_alone`, `test_manual_entries_count_by_the_days_of_their_interval`, `test_a_later_confirmation_without_the_work_item_gives_the_work_item_no_day`, `test_calendar_time_across_a_change_of_time_zone` |
+| T1.7a | `tests/test_declared.py`, `tests/test_cli.py` | `test_day_figures_without_the_idle_gaps`, `test_the_figures_of_a_period_without_the_idle_gaps_equal_the_others` |
+| T1.8 | `tests/test_cost.py`, `tests/test_language.py` | `test_the_provider_of_a_model_comes_from_its_exact_identifier`, `test_a_model_served_by_two_providers_in_two_periods`, `test_the_shipped_row_applies_again_outside_the_row_of_the_person`, `test_each_model_identifier_in_use_with_no_provider_is_named_once`, `test_two_provider_rows_of_one_model_from_one_day_stop` |
+| T1.9 | `tests/test_cost.py`, `tests/test_language.py` | `test_the_list_price_cost_of_an_output`, `test_a_price_factor_of_empty_text_counts_as_absent`, `test_a_value_of_a_price_factor_without_a_multiplier_has_no_price`, `test_a_token_category_with_a_count_of_zero_needs_no_price`, `test_a_category_with_a_count_above_zero_and_no_price_is_unknown`, `test_the_input_length_picks_the_row_with_the_highest_threshold`, `test_a_row_with_a_threshold_prices_alone`, `test_the_row_of_the_person_wins_while_valid_in_the_currency_of_the_shipped_row`, `test_a_row_of_the_person_in_another_currency_replaces_the_shipped_row`, `test_each_model_with_something_unpriced_is_named_once_with_what_has_no_price`, `test_an_output_before_the_first_shipped_day_has_no_price`, `test_an_output_without_a_provider_has_an_unknown_cost_and_no_model_without_price` |
+| T1.10 | `tests/test_cost.py`, `tests/test_cli.py` | `test_a_figure_sums_its_known_costs_and_is_unknown_when_they_total_zero`, `test_costs_in_different_currencies_never_combine`, `test_the_figures_of_the_buckets_add_up_to_the_person`, `test_the_rows_come_in_code_point_order_and_the_row_without_a_currency_last`, `test_an_output_without_a_row_is_a_row_with_no_currency_and_an_unknown_cost`, `test_the_two_cost_warnings_give_the_exit_code_3` |
+| T1.11 | `tests/test_cost.py`, `tests/test_privacy.py` | `test_a_shipped_row_is_valid_from_its_day`, `test_the_shipped_rows_form_dated_lists_without_a_conflict`, `test_the_shipped_rows_give_the_multiplier_one_to_each_neutral_value`, `test_no_expected_file_names_a_shipped_model` |
+| T1.12 | `tests/test_cli.py`, `tests/test_reports_output.py`, `tests/test_language.py` | `test_report_period_takes_one_of_its_three_forms`, `test_the_note_of_report_period_needs_its_freeze`, `test_period_of_reads_the_three_forms`, `test_a_first_day_after_the_last_is_a_wrong_value_naming_to` |
+| T1.13 | `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_cli.py` | `test_the_parts_add_up_to_the_person_over_a_period`, `test_the_reports_of_two_periods_add_up_to_their_union`, `test_agent_time_is_divided_among_the_buckets_of_each_day`, `test_the_week_shows_for_one_whole_monday_week_only`, `test_calendar_time_is_for_work_items_only`, `test_the_person_holds_the_share_of_unknown_invocation_of_the_period`, `test_a_reversed_period_of_report_period_names_to` |
+| T1.14 | `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_cli.py` | `test_the_list_price_cost_adds_up_like_the_tokens`, `test_an_output_that_no_row_prices_is_a_row_with_no_currency`, `test_only_report_period_computes_cost`, `test_a_dated_fact_conflict_of_a_price_row_stops_the_report`, `test_a_model_without_price_gives_the_exit_code_3_through_the_command` |
+| T1.15 | `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_language.py` | `test_a_cost_shows_two_decimals_rounded_half_up`, `test_the_text_of_a_period_is_one_table_for_each_family`, `test_three_columns_derive_the_third_from_the_two_of_json`, `test_a_cost_left_unknown_shows_unknown_never_zero`, `test_the_person_row_of_the_list_price_cost_holds_one_total_for_each_currency`, `test_the_italian_text_uses_the_terms_of_the_glossary` |
+| T1.16 | `tests/test_reports.py`, `tests/test_frozen_files.py` | `test_the_record_holds_the_rows_of_the_person`, `test_a_changed_price_row_is_a_row_of_changed`, `test_a_record_of_0_1_1_shows_no_change_for_the_members_it_does_not_hold`, `test_a_frozen_report_of_0_1_1_compares_with_a_report_of_now` |
+| T1.17 | `tests/test_frozen_files.py`, `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py` | `test_the_document_of_report_period_is_read_by_a_version_that_does_not_know_it`, `test_a_frozen_report_period_without_a_key_it_always_writes_is_refused`, `test_report_period_freeze_keeps_its_document`, `test_frozen_list_shows_the_period_of_a_frozen_report_period`, `test_frozen_show_recomputes_the_period_on_its_from_and_to`, `test_a_report_of_another_command_does_not_compare_with_a_frozen_period`, `test_a_period_compares_only_with_the_latest_frozen_period_of_the_same_days` |
+| T1.18 | `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py` | `test_the_differences_of_a_period_hold_no_day`, `test_a_row_of_list_price_cost_is_located_by_model_and_currency`, `test_a_work_item_of_a_period_is_located_by_its_project_and_its_identifier`, `test_a_figure_that_one_period_document_alone_holds_is_a_difference`, `test_report_period_shows_the_differences_against_its_frozen_period`, `test_a_period_that_no_frozen_period_holds_shows_no_differences` |
+| T1.19 | `tests/test_scenarios.py` | `test_the_multiplier_of_a_value_multiplies_every_token_price`, `test_the_output_above_the_threshold_takes_the_row_with_the_threshold`, `test_an_output_at_the_threshold_takes_the_row_without_one` |
+| T2.1 | `tests/test_events.py` | `test_the_new_kinds_take_the_lowest_version_3`, `test_version_3_reads_the_new_fields`, `test_unknown_kind_or_value_of_version_3_is_broken`, `test_new_fields_in_another_shape_are_broken`, `test_reader_ignores_a_field_held_without_its_companion`, `test_companion_rule_leaves_the_phase_1_kinds_alone` |
+| T2.2 | `tests/test_configuration.py`, `tests/test_cli.py` | `test_label_keys_are_the_allow_list_in_the_order_of_the_file`, `test_label_key_of_another_form_is_unreadable`, `test_config_add_label_key_with_an_equals_sign_exits_2` |
+| T2.3 | `tests/test_cli.py` | `test_label_splits_at_its_first_equals`, `test_annotate_takes_labels_checked_against_the_allow_list`, `test_entry_add_takes_labels_and_stays_at_version_1`, `test_annotate_without_a_label_keeps_no_labels_field` |
+| T2.4 | `tests/test_cli.py`, `tests/test_events.py`, `tests/test_language.py` | `test_cost_currency_and_token_usage_read_in_their_forms`, `test_usage_add_writes_declared_usage_with_an_interval`, `test_usage_add_with_a_day_and_without_an_interval`, `test_usage_add_without_an_interval_and_without_a_day`, `test_usage_add_for_the_unattributed_bucket`, `test_usage_add_refuses_what_the_spec_refuses` |
+| T2.5 | `tests/test_cli.py`, `tests/test_reports.py` | `test_entries_lists_declared_usage_and_retract_takes_it` |
+| T2.6 | `tests/test_selection.py` | `test_declared_usage_with_and_without_an_interval` |
+| T2.7 | `tests/test_declared.py`, `tests/test_selection.py` | `test_declared_usage_with_an_interval_divides_over_its_local_days`, `test_equal_remainders_go_to_the_earlier_day`, `test_declared_usage_without_an_interval_is_one_part_on_the_day_of_its_timestamp`, `test_a_day_with_a_change_of_daylight_saving_takes_its_real_length`, `test_declared_usage_is_an_event_of_work` |
+| T2.8 | `tests/test_declared.py`, `tests/test_attribution.py`, `tests/test_reports.py` | `test_declared_values_hold_the_parts_of_the_period`, `test_declared_usage_takes_one_attribution`, `test_period_document_holds_the_declared_values`, `test_a_project_that_only_declared_usage_names_has_a_row`, `test_the_declared_agent_time_of_two_one_day_documents_adds_up_in_the_document`, `test_declared_values_change_no_activity_class` |
+| T2.9 | `tests/test_cost.py` | `test_declared_tokens_are_priced_by_the_row_without_a_threshold`, `test_a_category_without_a_price_leaves_the_cost_unknown`, `test_a_model_without_a_provider_is_named`, `test_a_part_without_a_model_has_no_list_price_cost_and_one_without_tokens_costs_zero` |
+| T2.10 | `tests/test_configuration.py`, `tests/test_reports.py` | `test_cost_sources_read_by_their_type`, `test_cost_source_that_the_reader_cannot_accept_is_unreadable`, `test_a_metered_source_with_the_keys_of_a_subscription_warns_and_pays_as_metered`, `test_an_imported_source_reads_with_the_keys_that_are_known`, `test_a_renewal_day_reads_before_or_after_from` |
+| T2.11 | `tests/test_cli.py` | `test_config_add_cost_source_by_type`, `test_config_add_cost_source_refuses_what_the_spec_refuses`, `test_config_add_cost_source_with_a_name_the_file_holds_stops` |
+| T2.12 | `tests/test_cost.py`, `tests/test_language.py` | `test_each_output_is_paid_by_the_one_cost_source`, `test_two_cost_sources_that_match_are_a_configuration_error`, `test_an_imported_source_pays_with_an_unknown_actual_cost`, `test_the_actual_cost_of_a_metered_source_is_the_list_price_of_what_it_pays`, `test_a_declared_part_with_a_model_and_no_cost_is_matched_by_its_day`, `test_two_cost_sources_of_one_name_stop_with_dated_fact_conflict`, `test_no_cost_source_at_all_names_the_outputs_once` |
+| T2.13 | `tests/test_cost.py` | `test_monthly_periods_return_to_the_renewal_day`, `test_yearly_periods_and_a_short_february`, `test_the_period_that_holds_from_can_start_before_it`, `test_without_a_renewal_day_the_periods_start_from_from`, `test_no_period_lies_before_the_one_that_holds_from`, `test_no_period_lies_after_the_one_that_holds_to` |
+| T2.14 | `tests/test_index.py`, `tests/test_selection.py` | `test_agent_outputs_between_reads_the_cost_fields_only`, `test_billing_usage_covers_the_periods_outside_the_report`, `test_an_output_of_a_session_that_crosses_the_first_day_of_the_report_is_left_out` |
+| T2.15 | `tests/test_cost.py` | `test_the_fee_divides_in_proportion_to_list_price_cost`, `test_units_go_by_largest_remainder_and_the_earlier_instant_first`, `test_a_price_with_many_decimals_keeps_the_proportion_exact`, `test_the_allocated_costs_add_up_to_the_fee`, `test_a_part_of_declared_usage_counts_from_the_start_of_its_part`, `test_an_open_period_gives_provisional_costs` |
+| T2.16 | `tests/test_cost.py`, `tests/test_language.py` | `test_usage_without_a_price_has_an_unknown_allocated_cost`, `test_no_usage_of_known_cost_leaves_every_allocation_unknown`, `test_a_known_total_of_zero_with_unpriced_usage_gives_zero_and_unknown`, `test_more_than_one_currency_in_a_period_is_a_mixed_currency`, `test_a_period_without_usage_gives_its_fee_to_the_unattributed_bucket_by_day`, `test_the_days_of_the_fee_are_those_inside_the_interval_of_the_source`, `test_only_usage_of_known_cost_zero_gives_the_fee_to_the_unattributed_bucket`, `test_an_open_period_makes_the_unattributed_fee_provisional` |
+| T2.17 | `tests/test_cost.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_language.py` | `test_actual_cost_figures_by_bucket_cost_source_and_currency`, `test_the_buckets_add_up_to_the_person_for_each_row`, `test_totals_never_cross_currencies`, `test_an_open_period_marks_its_figures_provisional_and_warns`, `test_an_unknown_cost_is_none_never_zero`, `test_the_unattributed_fee_of_a_period_without_usage_is_a_row_of_the_unattributed_bucket` |
+| T2.18 | `tests/test_attribution.py` | `test_the_labels_of_annotations_apply_in_timestamp_order_key_by_key`, `test_a_manual_entry_gives_its_labels_to_the_human_time_it_attributes`, `test_an_annotation_labels_agent_events_and_a_manual_entry_does_not`, `test_a_timesheet_entry_carries_no_label`, `test_a_manual_entry_without_labels_keeps_the_texts_of_the_annotations` |
+| T2.19 | `tests/test_attribution.py`, `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py` | `test_the_groups_add_up_to_the_figures_without_the_key`, `test_an_overlapping_entry_moves_its_human_time_into_its_group`, `test_an_additional_entry_without_labels_adds_to_the_group_of_no_text`, `test_blocked_time_goes_to_the_group_of_its_decision_request` |
+| T2.20 | `tests/test_scenarios.py` | `test_the_fee_of_a_period_that_starts_before_from`, `test_a_billing_period_without_usage`, `test_a_fee_without_usage_inside_the_interval_of_the_source` |
+| T3.1 | `tests/test_configuration.py`, `tests/test_cli.py` | `test_config_add_price_writes_quoted_keys_and_reads_back`, `test_config_add_price_refuses_what_the_spec_refuses`, `test_config_add_price_with_the_key_and_start_of_a_row_stops` |
+| T3.2 | `tests/test_cli.py` | `test_config_add_model_provider_reads_back`, `test_config_add_model_provider_needs_its_three_keys`, `test_config_add_model_provider_takes_no_price_option` |
+| T4.1 | `tests/test_configuration.py` | `test_work_item_types_are_the_allow_list_in_the_order_of_the_file`, `test_a_work_item_type_without_a_name_is_unreadable`, `test_a_key_the_entry_does_not_take_is_left_out`, `test_the_first_version_of_each_entry` |
+| T4.2 | `tests/test_store.py`, `tests/test_cli.py`, `tests/test_language.py` | `test_newest_writer_versions_read_the_last_event_of_each_machine`, `test_the_machines_that_cannot_read_an_entry`, `test_an_entry_of_0_1_0_warns_for_no_machine` |
+| T4.3 | `tests/test_cli.py` | `test_config_add_work_item_type_reads_back_and_warns`, `test_config_add_work_item_type_needs_a_name` |
+| T4.4 | `tests/test_cli.py`, `tests/test_language.py` | `test_estimate_add_writes_an_estimate`, `test_estimate_add_refuses_what_the_spec_refuses`, `test_estimate_add_warns_nothing_for_an_older_machine` |
+| T4.5 | `tests/test_selection.py`, `tests/test_declared.py`, `tests/test_cli.py`, `tests/test_language.py` | `test_the_estimate_that_counts_is_the_latest_before_the_work`, `test_a_work_item_whose_estimates_all_come_after_the_work_warns`, `test_an_event_of_work_without_an_instant_counts_from_its_start` |
+| T5.1 | `tests/test_setup.py`, `tests/test_language.py` | `test_setup_shows_the_plugin_commands`, `test_setup_without_an_absolute_command_shows_no_path`, `test_marketplace_command_pins_no_ref`, `test_plugin_names_are_those_of_the_repository_files` |
+| T5.2 | `tests/test_codes.py` | `test_each_code_of_phase_2_is_in_the_table`, `test_each_code_comes_from_its_fixture_store` |
+| T5.3 | `tests/test_reports_output.py`, `tests/test_privacy.py` | `test_each_output_of_phase_2_has_its_four_files` |
+| T5.4 | `tests/test_benchmark.py` | `test_the_month_of_the_store_divides_the_fee` |
 | T5.5 | — | none in a code block |
-| T6.1 | tests/test_cost.py | none in a code block |
+| T6.1 | `tests/test_cost.py` | none in a code block |
 | T6.2 | — | none in a code block |
 | T6.3 | — | none in a code block |
-| T6.4 | — | none in a code block |
+| T6.4 | `tests/test_plugin.py` | none in a code block |
+
+## Tests by criterion
+
+The map of `## Execution` by its tests: for each row of the map, each task with the test functions of its
+code blocks (see Tests by task).
+
+| Criterion | Task | Tests |
+|---|---|---|
+| C1 The benchmark | T0.13 | `test_the_queries_of_a_period_read_the_indexes` |
+| C1 The benchmark | T1.6 | `test_events_of_kinds_at_any_instant`, `test_events_between_holds_its_start_and_leaves_its_end_out`, `test_intervals_between_takes_its_kinds`, `test_the_history_of_a_work_item_comes_from_the_whole_store`, `test_the_confirmations_and_the_declared_usage_of_the_work_item_join`, `test_an_event_of_an_interval_takes_the_identity_in_effect_before_it` |
+| C1 The benchmark | T1.7a | `test_day_figures_without_the_idle_gaps`, `test_the_figures_of_a_period_without_the_idle_gaps_equal_the_others` |
+| C1 The benchmark | T2.14 | `test_agent_outputs_between_reads_the_cost_fields_only`, `test_billing_usage_covers_the_periods_outside_the_report`, `test_an_output_of_a_session_that_crosses_the_first_day_of_the_report_is_left_out` |
+| C1 The benchmark | T5.4 | `test_the_month_of_the_store_divides_the_fee` |
+| C1 The benchmark | T6.1 | none in a code block |
+| C2 Sums of a period | T1.3 | `test_a_week_starts_on_the_first_day_of_the_week`, `test_a_month_gives_its_days`, `test_the_iso_week_shows_for_one_whole_monday_week_only`, `test_a_month_value_is_a_year_and_a_month_of_the_calendar` |
+| C2 Sums of a period | T1.5 | `test_token_usage_sums_each_category_by_model`, `test_token_parts_are_not_categories`, `test_summed_token_usage_adds_the_tables`, `test_token_usage_by_bucket_adds_up_to_the_person` |
+| C2 Sums of a period | T1.10 | `test_a_figure_sums_its_known_costs_and_is_unknown_when_they_total_zero`, `test_costs_in_different_currencies_never_combine`, `test_the_figures_of_the_buckets_add_up_to_the_person`, `test_the_rows_come_in_code_point_order_and_the_row_without_a_currency_last`, `test_an_output_without_a_row_is_a_row_with_no_currency_and_an_unknown_cost`, `test_the_two_cost_warnings_give_the_exit_code_3` |
+| C2 Sums of a period | T1.12 | `test_report_period_takes_one_of_its_three_forms`, `test_the_note_of_report_period_needs_its_freeze`, `test_period_of_reads_the_three_forms`, `test_a_first_day_after_the_last_is_a_wrong_value_naming_to` |
+| C2 Sums of a period | T1.13 | `test_the_parts_add_up_to_the_person_over_a_period`, `test_the_reports_of_two_periods_add_up_to_their_union`, `test_agent_time_is_divided_among_the_buckets_of_each_day`, `test_the_week_shows_for_one_whole_monday_week_only`, `test_calendar_time_is_for_work_items_only`, `test_the_person_holds_the_share_of_unknown_invocation_of_the_period`, `test_a_reversed_period_of_report_period_names_to` |
+| C2 Sums of a period | T1.14 | `test_the_list_price_cost_adds_up_like_the_tokens`, `test_an_output_that_no_row_prices_is_a_row_with_no_currency`, `test_only_report_period_computes_cost`, `test_a_dated_fact_conflict_of_a_price_row_stops_the_report`, `test_a_model_without_price_gives_the_exit_code_3_through_the_command` |
+| C2 Sums of a period | T1.15 | `test_a_cost_shows_two_decimals_rounded_half_up`, `test_the_text_of_a_period_is_one_table_for_each_family`, `test_three_columns_derive_the_third_from_the_two_of_json`, `test_a_cost_left_unknown_shows_unknown_never_zero`, `test_the_person_row_of_the_list_price_cost_holds_one_total_for_each_currency`, `test_the_italian_text_uses_the_terms_of_the_glossary` |
+| C2 Sums of a period | T2.8 | `test_declared_values_hold_the_parts_of_the_period`, `test_declared_usage_takes_one_attribution`, `test_period_document_holds_the_declared_values`, `test_a_project_that_only_declared_usage_names_has_a_row`, `test_the_declared_agent_time_of_two_one_day_documents_adds_up_in_the_document`, `test_declared_values_change_no_activity_class` |
+| C2 Sums of a period | T2.17 | `test_actual_cost_figures_by_bucket_cost_source_and_currency`, `test_the_buckets_add_up_to_the_person_for_each_row`, `test_totals_never_cross_currencies`, `test_an_open_period_marks_its_figures_provisional_and_warns`, `test_an_unknown_cost_is_none_never_zero`, `test_the_unattributed_fee_of_a_period_without_usage_is_a_row_of_the_unattributed_bucket` |
+| C2 Sums of a period | T5.3 | `test_each_output_of_phase_2_has_its_four_files` |
+| C3 Divisions add up | T2.6 | `test_declared_usage_with_and_without_an_interval` |
+| C3 Divisions add up | T2.7 | `test_declared_usage_with_an_interval_divides_over_its_local_days`, `test_equal_remainders_go_to_the_earlier_day`, `test_declared_usage_without_an_interval_is_one_part_on_the_day_of_its_timestamp`, `test_a_day_with_a_change_of_daylight_saving_takes_its_real_length`, `test_declared_usage_is_an_event_of_work` |
+| C3 Divisions add up | T2.14 | `test_agent_outputs_between_reads_the_cost_fields_only`, `test_billing_usage_covers_the_periods_outside_the_report`, `test_an_output_of_a_session_that_crosses_the_first_day_of_the_report_is_left_out` |
+| C3 Divisions add up | T2.15 | `test_the_fee_divides_in_proportion_to_list_price_cost`, `test_units_go_by_largest_remainder_and_the_earlier_instant_first`, `test_a_price_with_many_decimals_keeps_the_proportion_exact`, `test_the_allocated_costs_add_up_to_the_fee`, `test_a_part_of_declared_usage_counts_from_the_start_of_its_part`, `test_an_open_period_gives_provisional_costs` |
+| C3 Divisions add up | T2.16 | `test_usage_without_a_price_has_an_unknown_allocated_cost`, `test_no_usage_of_known_cost_leaves_every_allocation_unknown`, `test_a_known_total_of_zero_with_unpriced_usage_gives_zero_and_unknown`, `test_more_than_one_currency_in_a_period_is_a_mixed_currency`, `test_a_period_without_usage_gives_its_fee_to_the_unattributed_bucket_by_day`, `test_the_days_of_the_fee_are_those_inside_the_interval_of_the_source`, `test_only_usage_of_known_cost_zero_gives_the_fee_to_the_unattributed_bucket`, `test_an_open_period_makes_the_unattributed_fee_provisional` |
+| C3 Divisions add up | T2.20 | `test_the_fee_of_a_period_that_starts_before_from`, `test_a_billing_period_without_usage`, `test_a_fee_without_usage_inside_the_interval_of_the_source` |
+| C4 Groups of a label key | T2.3 | `test_label_splits_at_its_first_equals`, `test_annotate_takes_labels_checked_against_the_allow_list`, `test_entry_add_takes_labels_and_stays_at_version_1`, `test_annotate_without_a_label_keeps_no_labels_field` |
+| C4 Groups of a label key | T2.18 | `test_the_labels_of_annotations_apply_in_timestamp_order_key_by_key`, `test_a_manual_entry_gives_its_labels_to_the_human_time_it_attributes`, `test_an_annotation_labels_agent_events_and_a_manual_entry_does_not`, `test_a_timesheet_entry_carries_no_label`, `test_a_manual_entry_without_labels_keeps_the_texts_of_the_annotations` |
+| C4 Groups of a label key | T2.19 | `test_the_groups_add_up_to_the_figures_without_the_key`, `test_an_overlapping_entry_moves_its_human_time_into_its_group`, `test_an_additional_entry_without_labels_adds_to_the_group_of_no_text`, `test_blocked_time_goes_to_the_group_of_its_decision_request` |
+| C4 Groups of a label key | T5.3 | `test_each_output_of_phase_2_has_its_four_files` |
+| C5 Scenarios by hand | T1.6 | `test_events_of_kinds_at_any_instant`, `test_events_between_holds_its_start_and_leaves_its_end_out`, `test_intervals_between_takes_its_kinds`, `test_the_history_of_a_work_item_comes_from_the_whole_store`, `test_the_confirmations_and_the_declared_usage_of_the_work_item_join`, `test_an_event_of_an_interval_takes_the_identity_in_effect_before_it` |
+| C5 Scenarios by hand | T1.7 | `test_calendar_time_counts_the_days_from_the_first_to_the_last`, `test_work_days_come_from_the_events_of_work_alone`, `test_manual_entries_count_by_the_days_of_their_interval`, `test_a_later_confirmation_without_the_work_item_gives_the_work_item_no_day`, `test_calendar_time_across_a_change_of_time_zone` |
+| C5 Scenarios by hand | T1.9 | `test_the_list_price_cost_of_an_output`, `test_a_price_factor_of_empty_text_counts_as_absent`, `test_a_value_of_a_price_factor_without_a_multiplier_has_no_price`, `test_a_token_category_with_a_count_of_zero_needs_no_price`, `test_a_category_with_a_count_above_zero_and_no_price_is_unknown`, `test_the_input_length_picks_the_row_with_the_highest_threshold`, `test_a_row_with_a_threshold_prices_alone`, `test_the_row_of_the_person_wins_while_valid_in_the_currency_of_the_shipped_row`, `test_a_row_of_the_person_in_another_currency_replaces_the_shipped_row`, `test_each_model_with_something_unpriced_is_named_once_with_what_has_no_price`, `test_an_output_before_the_first_shipped_day_has_no_price`, `test_an_output_without_a_provider_has_an_unknown_cost_and_no_model_without_price` |
+| C5 Scenarios by hand | T1.11 | `test_a_shipped_row_is_valid_from_its_day`, `test_the_shipped_rows_form_dated_lists_without_a_conflict`, `test_the_shipped_rows_give_the_multiplier_one_to_each_neutral_value`, `test_no_expected_file_names_a_shipped_model` |
+| C5 Scenarios by hand | T1.13 | `test_the_parts_add_up_to_the_person_over_a_period`, `test_the_reports_of_two_periods_add_up_to_their_union`, `test_agent_time_is_divided_among_the_buckets_of_each_day`, `test_the_week_shows_for_one_whole_monday_week_only`, `test_calendar_time_is_for_work_items_only`, `test_the_person_holds_the_share_of_unknown_invocation_of_the_period`, `test_a_reversed_period_of_report_period_names_to` |
+| C5 Scenarios by hand | T1.19 | `test_the_multiplier_of_a_value_multiplies_every_token_price`, `test_the_output_above_the_threshold_takes_the_row_with_the_threshold`, `test_an_output_at_the_threshold_takes_the_row_without_one` |
+| C5 Scenarios by hand | T2.4 | `test_cost_currency_and_token_usage_read_in_their_forms`, `test_usage_add_writes_declared_usage_with_an_interval`, `test_usage_add_with_a_day_and_without_an_interval`, `test_usage_add_without_an_interval_and_without_a_day`, `test_usage_add_for_the_unattributed_bucket`, `test_usage_add_refuses_what_the_spec_refuses` |
+| C5 Scenarios by hand | T2.6 | `test_declared_usage_with_and_without_an_interval` |
+| C5 Scenarios by hand | T2.7 | `test_declared_usage_with_an_interval_divides_over_its_local_days`, `test_equal_remainders_go_to_the_earlier_day`, `test_declared_usage_without_an_interval_is_one_part_on_the_day_of_its_timestamp`, `test_a_day_with_a_change_of_daylight_saving_takes_its_real_length`, `test_declared_usage_is_an_event_of_work` |
+| C5 Scenarios by hand | T2.8 | `test_declared_values_hold_the_parts_of_the_period`, `test_declared_usage_takes_one_attribution`, `test_period_document_holds_the_declared_values`, `test_a_project_that_only_declared_usage_names_has_a_row`, `test_the_declared_agent_time_of_two_one_day_documents_adds_up_in_the_document`, `test_declared_values_change_no_activity_class` |
+| C5 Scenarios by hand | T2.9 | `test_declared_tokens_are_priced_by_the_row_without_a_threshold`, `test_a_category_without_a_price_leaves_the_cost_unknown`, `test_a_model_without_a_provider_is_named`, `test_a_part_without_a_model_has_no_list_price_cost_and_one_without_tokens_costs_zero` |
+| C5 Scenarios by hand | T2.12 | `test_each_output_is_paid_by_the_one_cost_source`, `test_two_cost_sources_that_match_are_a_configuration_error`, `test_an_imported_source_pays_with_an_unknown_actual_cost`, `test_the_actual_cost_of_a_metered_source_is_the_list_price_of_what_it_pays`, `test_a_declared_part_with_a_model_and_no_cost_is_matched_by_its_day`, `test_two_cost_sources_of_one_name_stop_with_dated_fact_conflict`, `test_no_cost_source_at_all_names_the_outputs_once` |
+| C5 Scenarios by hand | T2.13 | `test_monthly_periods_return_to_the_renewal_day`, `test_yearly_periods_and_a_short_february`, `test_the_period_that_holds_from_can_start_before_it`, `test_without_a_renewal_day_the_periods_start_from_from`, `test_no_period_lies_before_the_one_that_holds_from`, `test_no_period_lies_after_the_one_that_holds_to` |
+| C5 Scenarios by hand | T2.15 | `test_the_fee_divides_in_proportion_to_list_price_cost`, `test_units_go_by_largest_remainder_and_the_earlier_instant_first`, `test_a_price_with_many_decimals_keeps_the_proportion_exact`, `test_the_allocated_costs_add_up_to_the_fee`, `test_a_part_of_declared_usage_counts_from_the_start_of_its_part`, `test_an_open_period_gives_provisional_costs` |
+| C5 Scenarios by hand | T2.16 | `test_usage_without_a_price_has_an_unknown_allocated_cost`, `test_no_usage_of_known_cost_leaves_every_allocation_unknown`, `test_a_known_total_of_zero_with_unpriced_usage_gives_zero_and_unknown`, `test_more_than_one_currency_in_a_period_is_a_mixed_currency`, `test_a_period_without_usage_gives_its_fee_to_the_unattributed_bucket_by_day`, `test_the_days_of_the_fee_are_those_inside_the_interval_of_the_source`, `test_only_usage_of_known_cost_zero_gives_the_fee_to_the_unattributed_bucket`, `test_an_open_period_makes_the_unattributed_fee_provisional` |
+| C5 Scenarios by hand | T2.20 | `test_the_fee_of_a_period_that_starts_before_from`, `test_a_billing_period_without_usage`, `test_a_fee_without_usage_inside_the_interval_of_the_source` |
+| C5 Scenarios by hand | T6.1 | none in a code block |
+| C6 Codes from fixture stores | T1.1 | `test_a_key_inside_an_entry_is_left_out_and_the_rule_applies`, `test_an_entry_the_version_does_not_know_is_left_out_whole`, `test_a_single_value_is_left_out_at_its_key_line`, `test_a_key_of_the_report_table_is_left_out_at_its_key_line`, `test_a_table_the_version_does_not_know_is_left_out_whole`, `test_the_same_unknown_key_in_two_entries_warns_twice`, `test_a_top_level_first_day_of_week_is_left_out`, `test_a_wrong_form_in_a_known_key_is_still_unreadable`, `test_later_phase_entries_give_no_warning`, `test_every_entry_reader_leaves_out_a_key_the_format_does_not_name`, `test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code` |
+| C6 Codes from fixture stores | T1.4 | `test_price_rows_read_with_their_tables`, `test_a_row_written_as_config_add_writes_it_reads_the_same`, `test_a_price_row_without_a_table_is_unreadable`, `test_a_price_row_with_a_value_of_a_wrong_form_is_unreadable`, `test_provider_rows_read`, `test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict` |
+| C6 Codes from fixture stores | T1.8 | `test_the_provider_of_a_model_comes_from_its_exact_identifier`, `test_a_model_served_by_two_providers_in_two_periods`, `test_the_shipped_row_applies_again_outside_the_row_of_the_person`, `test_each_model_identifier_in_use_with_no_provider_is_named_once`, `test_two_provider_rows_of_one_model_from_one_day_stop` |
+| C6 Codes from fixture stores | T1.10 | `test_a_figure_sums_its_known_costs_and_is_unknown_when_they_total_zero`, `test_costs_in_different_currencies_never_combine`, `test_the_figures_of_the_buckets_add_up_to_the_person`, `test_the_rows_come_in_code_point_order_and_the_row_without_a_currency_last`, `test_an_output_without_a_row_is_a_row_with_no_currency_and_an_unknown_cost`, `test_the_two_cost_warnings_give_the_exit_code_3` |
+| C6 Codes from fixture stores | T2.1 | `test_the_new_kinds_take_the_lowest_version_3`, `test_version_3_reads_the_new_fields`, `test_unknown_kind_or_value_of_version_3_is_broken`, `test_new_fields_in_another_shape_are_broken`, `test_reader_ignores_a_field_held_without_its_companion`, `test_companion_rule_leaves_the_phase_1_kinds_alone` |
+| C6 Codes from fixture stores | T2.12 | `test_each_output_is_paid_by_the_one_cost_source`, `test_two_cost_sources_that_match_are_a_configuration_error`, `test_an_imported_source_pays_with_an_unknown_actual_cost`, `test_the_actual_cost_of_a_metered_source_is_the_list_price_of_what_it_pays`, `test_a_declared_part_with_a_model_and_no_cost_is_matched_by_its_day`, `test_two_cost_sources_of_one_name_stop_with_dated_fact_conflict`, `test_no_cost_source_at_all_names_the_outputs_once` |
+| C6 Codes from fixture stores | T2.16 | `test_usage_without_a_price_has_an_unknown_allocated_cost`, `test_no_usage_of_known_cost_leaves_every_allocation_unknown`, `test_a_known_total_of_zero_with_unpriced_usage_gives_zero_and_unknown`, `test_more_than_one_currency_in_a_period_is_a_mixed_currency`, `test_a_period_without_usage_gives_its_fee_to_the_unattributed_bucket_by_day`, `test_the_days_of_the_fee_are_those_inside_the_interval_of_the_source`, `test_only_usage_of_known_cost_zero_gives_the_fee_to_the_unattributed_bucket`, `test_an_open_period_makes_the_unattributed_fee_provisional` |
+| C6 Codes from fixture stores | T2.17 | `test_actual_cost_figures_by_bucket_cost_source_and_currency`, `test_the_buckets_add_up_to_the_person_for_each_row`, `test_totals_never_cross_currencies`, `test_an_open_period_marks_its_figures_provisional_and_warns`, `test_an_unknown_cost_is_none_never_zero`, `test_the_unattributed_fee_of_a_period_without_usage_is_a_row_of_the_unattributed_bucket` |
+| C6 Codes from fixture stores | T4.2 | `test_newest_writer_versions_read_the_last_event_of_each_machine`, `test_the_machines_that_cannot_read_an_entry`, `test_an_entry_of_0_1_0_warns_for_no_machine` |
+| C6 Codes from fixture stores | T4.5 | `test_the_estimate_that_counts_is_the_latest_before_the_work`, `test_a_work_item_whose_estimates_all_come_after_the_work_warns`, `test_an_event_of_work_without_an_instant_counts_from_its_start` |
+| C6 Codes from fixture stores | T5.2 | `test_each_code_of_phase_2_is_in_the_table`, `test_each_code_comes_from_its_fixture_store` |
+| C7 Plugin and hook | T0.30 | `test_a_detached_copy_runs_without_its_caller`, `test_a_start_the_system_refuses_fails_with_the_error` |
+| C7 Plugin and hook | T0.31 | none in a code block |
+| C7 Plugin and hook | T0.32 | `test_the_copy_waits_for_the_lock_of_a_scheduled_ingestion` |
+| C7 Plugin and hook | T0.33 | `test_the_hook_runs_ingest_detach_in_exec_form`, `test_the_marketplace_pins_the_plugin_to_a_commit` |
+| C7 Plugin and hook | T0.34 | none in a code block |
+| C7 Plugin and hook | T5.1 | `test_setup_shows_the_plugin_commands`, `test_setup_without_an_absolute_command_shows_no_path`, `test_marketplace_command_pins_no_ref`, `test_plugin_names_are_those_of_the_repository_files` |
+| C7 Plugin and hook | T6.2 | none in a code block |
+| C7 Plugin and hook | T6.4 | none in a code block |
+| C8 Estimates | T4.4 | `test_estimate_add_writes_an_estimate`, `test_estimate_add_refuses_what_the_spec_refuses`, `test_estimate_add_warns_nothing_for_an_older_machine` |
+| C8 Estimates | T4.5 | `test_the_estimate_that_counts_is_the_latest_before_the_work`, `test_a_work_item_whose_estimates_all_come_after_the_work_warns`, `test_an_event_of_work_without_an_instant_counts_from_its_start` |
+| C9 `config add` reads back | T0.8 | `test_append_refuses_a_start_the_list_holds`, `test_config_add_twice_with_one_start_stops`, `test_config_show_reads_the_person_file_once`, `test_each_entry_that_config_add_writes_reads_back` |
+| C9 `config add` reads back | T1.2 | `test_first_day_of_week_reads_a_number_or_the_name_of_a_day`, `test_a_first_day_of_week_outside_the_week_is_unreadable_at_its_key_line`, `test_the_default_is_monday`, `test_the_option_overrides_the_person_configuration`, `test_a_first_day_of_week_that_is_no_day_is_a_wrong_value`, `test_changed_compares_only_the_members_both_records_hold` |
+| C9 `config add` reads back | T1.4 | `test_price_rows_read_with_their_tables`, `test_a_row_written_as_config_add_writes_it_reads_the_same`, `test_a_price_row_without_a_table_is_unreadable`, `test_a_price_row_with_a_value_of_a_wrong_form_is_unreadable`, `test_provider_rows_read`, `test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict` |
+| C9 `config add` reads back | T2.2 | `test_label_keys_are_the_allow_list_in_the_order_of_the_file`, `test_label_key_of_another_form_is_unreadable`, `test_config_add_label_key_with_an_equals_sign_exits_2` |
+| C9 `config add` reads back | T2.10 | `test_cost_sources_read_by_their_type`, `test_cost_source_that_the_reader_cannot_accept_is_unreadable`, `test_a_metered_source_with_the_keys_of_a_subscription_warns_and_pays_as_metered`, `test_an_imported_source_reads_with_the_keys_that_are_known`, `test_a_renewal_day_reads_before_or_after_from` |
+| C9 `config add` reads back | T2.11 | `test_config_add_cost_source_by_type`, `test_config_add_cost_source_refuses_what_the_spec_refuses`, `test_config_add_cost_source_with_a_name_the_file_holds_stops` |
+| C9 `config add` reads back | T3.1 | `test_config_add_price_writes_quoted_keys_and_reads_back`, `test_config_add_price_refuses_what_the_spec_refuses`, `test_config_add_price_with_the_key_and_start_of_a_row_stops` |
+| C9 `config add` reads back | T3.2 | `test_config_add_model_provider_reads_back`, `test_config_add_model_provider_needs_its_three_keys`, `test_config_add_model_provider_takes_no_price_option` |
+| C9 `config add` reads back | T4.1 | `test_work_item_types_are_the_allow_list_in_the_order_of_the_file`, `test_a_work_item_type_without_a_name_is_unreadable`, `test_a_key_the_entry_does_not_take_is_left_out`, `test_the_first_version_of_each_entry` |
+| C9 `config add` reads back | T4.3 | `test_config_add_work_item_type_reads_back_and_warns`, `test_config_add_work_item_type_needs_a_name` |
+| C9 `config add` reads back | T5.3 | `test_each_output_of_phase_2_has_its_four_files` |
+| C10 Contract of Phase 1 | T0.1 | `test_event_uid_that_is_not_text_is_broken`, `test_instant_that_the_calendar_does_not_hold_is_broken`, `test_an_entry_without_duration_is_broken`, `test_a_purged_session_without_tool_or_session_id_is_broken` |
+| C10 Contract of Phase 1 | T0.29 | none in a code block |
+| C10 Contract of Phase 1 | T0.17 | NO SUCH TASK |
+| C10 Contract of Phase 1 | T1.17 | `test_the_document_of_report_period_is_read_by_a_version_that_does_not_know_it`, `test_a_frozen_report_period_without_a_key_it_always_writes_is_refused`, `test_report_period_freeze_keeps_its_document`, `test_frozen_list_shows_the_period_of_a_frozen_report_period`, `test_frozen_show_recomputes_the_period_on_its_from_and_to`, `test_a_report_of_another_command_does_not_compare_with_a_frozen_period`, `test_a_period_compares_only_with_the_latest_frozen_period_of_the_same_days` |
+| P1-1, P1-4, P1-9 kept | T0.15 | `test_held_back_events_enter_at_the_first_ingestion_after_the_settle_time` |
+| P1-1, P1-4, P1-9 kept | T0.20 | `test_the_measures_take_the_seconds_that_the_timesheet_shows` |
+| P1-1, P1-4, P1-9 kept | T0.21 | `test_the_documents_hold_the_totals_of_the_day` |
+| P1-1, P1-4, P1-9 kept | T0.22 | `test_a_declared_day_holds_the_declared_value_of_each_holder` |
+| P1-1, P1-4, P1-9 kept | T0.24 | `test_shows_use_the_separator_of_the_language` |
+| P1-1, P1-4, P1-9 kept | T0.27 | `test_config_add_of_a_project`, `test_config_add_of_a_work_item`, `test_config_add_of_a_category_rule` |
+| P1-1, P1-4, P1-9 kept | T0.28 | `test_report_timesheet_of_a_retracted_day`, `test_report_day_of_a_retracted_day` |
+| P1-1, P1-4, P1-9 kept | T5.3 | `test_each_output_of_phase_2_has_its_four_files` |
+
+## Files by task
+
+The files of each task, made from its Files lines: the files it creates, changes, and deletes; the files
+of the tests and of the fixtures included.
+
+| Task | Create | Modify | Delete |
+|---|---|---|---|
+| T0.0 | — | `~/.claude/escalations.md` | — |
+| T0.1 | — | `src/ai_effort_ledger/events.py`, `tests/test_events.py` | — |
+| T0.2 | — | `src/ai_effort_ledger/events.py`, `src/ai_effort_ledger/adapters/claude_code/mapping.py`, `tests/test_events.py`, `tests/test_adapter_claude_code.py`, `tests/test_privacy.py`, `tests/fixtures/expected/en/entries_annotations.json`, `tests/fixtures/expected/en/entries_declared_day.json`, `tests/fixtures/expected/it/` | — |
+| T0.3 | — | `src/ai_effort_ledger/platform/identity.py`, `src/ai_effort_ledger/platform/zones.py`, `tests/test_platform.py` | — |
+| T0.4 | — | `pyproject.toml`, `src/ai_effort_ledger/platform/scheduler.py`, `src/ai_effort_ledger/platform/__init__.py`, `src/ai_effort_ledger/setup.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/cli/output.py`, `tests/test_platform.py`, `tests/test_package.py`, `tests/test_cli.py` | — |
+| T0.5 | — | `src/ai_effort_ledger/repository/objects.py`, `src/ai_effort_ledger/repository/discovery.py`, `src/ai_effort_ledger/repository/__init__.py`, `tests/test_repository.py` | — |
+| T0.6 | — | `src/ai_effort_ledger/language.py`, `tests/test_language.py`, `tests/fixtures/text/timesheet-it.txt`, `tests/fixtures/expected/it/` | — |
+| T0.7 | — | `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `tests/test_configuration.py`, `tests/test_cli.py` | — |
+| T0.8 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/days.py`, `src/ai_effort_ledger/cli/store_actions.py`, `tests/test_configuration.py`, `tests/test_days.py`, `tests/test_cli.py` | — |
+| T0.9 | — | `src/ai_effort_ledger/adapters/claude_code/reading.py`, `src/ai_effort_ledger/ingestion/run.py`, `src/ai_effort_ledger/language.py`, `src/ai_effort_ledger/cli/output.py`, `tests/test_adapter_claude_code.py`, `tests/test_ingestion.py`, `tests/test_cli.py`, `tests/test_language.py` | — |
+| T0.10 | — | `src/ai_effort_ledger/adapters/claude_code/reading.py`, `tests/test_adapter_claude_code.py` | — |
+| T0.11 | — | `src/ai_effort_ledger/adapters/claude_code/retention.py`, `tests/test_adapter_claude_code.py` | — |
+| T0.12 | — | `docs/spec/claude-code-adapter.md`, `docs/spec/event-schema.md`, `tests/test_scenarios.py` | — |
+| T0.13 | — | `src/ai_effort_ledger/index.py`, `tests/test_index.py` | — |
+| T0.14 | — | `src/ai_effort_ledger/index.py`, `tests/test_index.py` | — |
+| T0.15 | — | `src/ai_effort_ledger/ingestion/run.py`, `src/ai_effort_ledger/ingestion/state.py`, `tests/test_ingestion.py` | — |
+| T0.16 | — | `src/ai_effort_ledger/events.py`, `src/ai_effort_ledger/index.py`, `src/ai_effort_ledger/selection.py`, `src/ai_effort_ledger/ingestion/run.py`, `tests/test_selection.py`, `tests/test_index.py` | — |
+| T0.18 | — | `src/ai_effort_ledger/attribution/split.py`, `tests/test_attribution.py` | — |
+| T0.19 | — | `src/ai_effort_ledger/declared.py`, `tests/test_declared.py` | — |
+| T0.20 | — | `src/ai_effort_ledger/reports/documents.py`, `tests/test_reports.py` | — |
+| T0.21 | — | `src/ai_effort_ledger/declared.py`, `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/reports/frozen.py`, `tests/test_declared.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/fixtures/expected/{en,it}/` | — |
+| T0.22 | — | `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/reports/frozen.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `report-day_*.json`, `report-day_*.txt`, `tests/fixtures/expected/{en,it}/` | — |
+| T0.23 | — | `src/ai_effort_ledger/reports/frozen.py`, `tests/test_reports.py`, `tests/test_frozen_files.py` | — |
+| T0.24 | — | `src/ai_effort_ledger/reports/text.py`, `tests/test_reports.py`, `tests/fixtures/expected/it/` | — |
+| T0.25 | — | `src/ai_effort_ledger/platform/scheduler.py`, `src/ai_effort_ledger/platform/__init__.py`, `src/ai_effort_ledger/setup.py`, `src/ai_effort_ledger/cli/setup_actions.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_platform.py`, `tests/test_setup.py`, `tests/test_cli.py` | — |
+| T0.26 | — | `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/cli/setup_actions.py`, `src/ai_effort_ledger/platform/scheduler.py`, `src/ai_effort_ledger/platform/__init__.py`, `src/ai_effort_ledger/setup.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_setup.py`, `tests/test_language.py` | — |
+| T0.27 | `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/`, `config-add_project.txt`, `.json`, `config-add_work_item.txt`, `config-add_category_rule.txt` | `tests/test_reports_output.py` | — |
+| T0.28 | `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/`, `report-timesheet_retraction.txt`, `.json`, `report-day_retraction.txt` | `tests/test_reports_output.py` | — |
+| T0.29 | — | `src/ai_effort_ledger/setup.py`, `tests/test_adapter_claude_code.py` | — |
+| T0.30 | `src/ai_effort_ledger/platform/detached.py`, `tests/test_platform_detached.py` | `docs/spec/architecture.md`, `src/ai_effort_ledger/platform/__init__.py` | — |
+| T0.31 | — | `docs/spec/architecture.md`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_language.py`, `tests/test_reports_output.py`, `tests/fixtures/expected/{en,it}/` | — |
+| T0.32 | `tests/test_ingestion_detach.py` | — | — |
+| T0.33 | `plugin/.claude-plugin/plugin.json`, `plugin/hooks/hooks.json`, `.claude-plugin/marketplace.json`, `tests/test_plugin.py` | — | — |
+| T0.34 | `docs/research/plugin-test-install-<YYYY-MM>.md` | `.claude-plugin/marketplace.json`, `docs/spec/`, `CLAUDE.md` | — |
+| T1.1 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/language.py`, `src/ai_effort_ledger/cli/output.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/cli/setup_actions.py`, `tests/test_configuration.py`, `tests/test_language.py`, `tests/test_cli.py` | — |
+| T1.2 | — | `src/ai_effort_ledger/configuration/values.py`, `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/language.py`, `tests/test_configuration.py`, `tests/test_cli.py`, `tests/test_reports.py`, `tests/test_language.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.3 | — | `src/ai_effort_ledger/days.py`, `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/cli/arguments.py`, `tests/test_days.py`, `tests/test_configuration.py`, `tests/test_cli.py` | — |
+| T1.4 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/values.py`, `src/ai_effort_ledger/configuration/__init__.py`, `tests/test_configuration.py`, `tests/test_events.py`, `tests/support.py` | — |
+| T1.5 | `src/ai_effort_ledger/metrics/usage.py` | `src/ai_effort_ledger/metrics/__init__.py`, `src/ai_effort_ledger/attribution/split.py`, `tests/test_metrics.py`, `tests/test_attribution.py`, `tests/test_scenarios.py` | — |
+| T1.6 | — | `src/ai_effort_ledger/index.py`, `src/ai_effort_ledger/selection.py`, `tests/test_index.py`, `tests/test_selection.py` | — |
+| T1.7 | — | `src/ai_effort_ledger/declared.py`, `tests/test_declared.py`, `tests/test_scenarios.py` | — |
+| T1.7a | — | `src/ai_effort_ledger/metrics/human.py`, `src/ai_effort_ledger/metrics/agent.py`, `src/ai_effort_ledger/metrics/classes.py`, `src/ai_effort_ledger/attribution/annotations.py`, `src/ai_effort_ledger/attribution/split.py`, `src/ai_effort_ledger/declared.py`, `src/ai_effort_ledger/cli/figures.py`, `tests/benchmark.py`, `tests/test_declared.py`, `tests/test_cli.py` | — |
+| T1.8 | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cost/tables.py`, `tests/test_cost.py` | `src/ai_effort_ledger/language.py`, `docs/spec/metrics.md`, `tests/test_language.py` | — |
+| T1.9 | `src/ai_effort_ledger/cost/list_price.py` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_cost.py`, `tests/test_language.py` | — |
+| T1.10 | `src/ai_effort_ledger/cost/figures.py` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cli/output.py`, `tests/test_cost.py`, `tests/test_cli.py` | — |
+| T1.11 | `src/ai_effort_ledger/cost/shipped.py` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/cost/tables.py`, `src/ai_effort_ledger/cost/list_price.py`, `tests/test_cost.py`, `tests/test_privacy.py` | — |
+| T1.12 | — | `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_reports_output.py`, `tests/test_language.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.13 | — | `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/__init__.py`, `src/ai_effort_ledger/declared.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.14 | — | `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/reports/documents.py`, `tests/benchmark.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.15 | `tests/fixtures/text/period-en.txt`, `tests/fixtures/text/period-it.txt` | `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/language.py`, `tests/test_reports.py`, `tests/test_reports_output.py`, `tests/test_language.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.16 | — | `src/ai_effort_ledger/reports/record.py`, `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/cli/report_actions.py`, `tests/test_reports.py`, `tests/test_frozen_files.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.17 | — | `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/reports/__init__.py`, `src/ai_effort_ledger/cli/report_actions.py`, `tests/test_frozen_files.py`, `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py`, `tests/support.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.18 | — | `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py`, `tests/fixtures/expected/en/`, `tests/fixtures/expected/it/` | — |
+| T1.19 | — | `tests/test_scenarios.py` | — |
+| T2.1 | — | `src/ai_effort_ledger/events.py`, `tests/test_events.py` | — |
+| T2.2 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_configuration.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt` | — |
+| T2.3 | — | `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_annotate.txt`, `tests/fixtures/expected/en/help_entry-add.txt`, `tests/fixtures/expected/it/help_annotate.txt`, `tests/fixtures/expected/it/help_entry-add.txt` | — |
+| T2.4 | `tests/fixtures/expected/en/help_usage.txt`, `tests/fixtures/expected/en/help_usage-add.txt`, `tests/fixtures/expected/it/help_usage.txt`, `tests/fixtures/expected/it/help_usage-add.txt` | `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/events.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_events.py`, `tests/test_language.py` | — |
+| T2.5 | `tests/fixtures/text/entries-declared-usage-en.txt` | `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/reports/text.py`, `tests/test_cli.py`, `tests/test_reports.py` | — |
+| T2.6 | — | `src/ai_effort_ledger/selection.py`, `tests/test_selection.py` | — |
+| T2.7 | — | `src/ai_effort_ledger/declared.py`, `tests/test_declared.py`, `tests/support.py`, `tests/test_selection.py` | — |
+| T2.8 | — | `src/ai_effort_ledger/declared.py`, `src/ai_effort_ledger/attribution/split.py`, `src/ai_effort_ledger/attribution/__init__.py`, `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/cli/report_actions.py`, `tests/test_declared.py`, `tests/test_attribution.py`, `tests/test_reports.py` | — |
+| T2.9 | — | `src/ai_effort_ledger/cost/list_price.py`, `src/ai_effort_ledger/cost/__init__.py`, `tests/test_cost.py` | — |
+| T2.10 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/forms.py`, `src/ai_effort_ledger/configuration/__init__.py`, `src/ai_effort_ledger/reports/record.py`, `tests/test_configuration.py`, `tests/test_reports.py` | — |
+| T2.11 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt` | — |
+| T2.12 | `src/ai_effort_ledger/cost/sources.py` | `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_cost.py`, `tests/test_language.py` | — |
+| T2.13 | `src/ai_effort_ledger/cost/billing.py` | `src/ai_effort_ledger/cost/__init__.py`, `tests/test_cost.py` | — |
+| T2.14 | — | `src/ai_effort_ledger/index.py`, `src/ai_effort_ledger/selection.py`, `tests/test_index.py`, `tests/test_selection.py` | — |
+| T2.15 | — | `src/ai_effort_ledger/cost/billing.py`, `src/ai_effort_ledger/cost/__init__.py`, `tests/test_cost.py` | — |
+| T2.16 | — | `src/ai_effort_ledger/cost/billing.py`, `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_cost.py`, `tests/test_language.py` | — |
+| T2.17 | `tests/fixtures/expected/{en,it}/report-period_actual_cost.{txt,json}` | `src/ai_effort_ledger/cost/figures.py`, `src/ai_effort_ledger/cost/__init__.py`, `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/cli/report_actions.py`, `tests/test_reports_output.py`, `tests/test_language.py`, `tests/benchmark.py` | — |
+| T2.18 | — | `src/ai_effort_ledger/attribution/annotations.py`, `src/ai_effort_ledger/attribution/split.py`, `src/ai_effort_ledger/attribution/__init__.py`, `tests/test_attribution.py` | — |
+| T2.19 | `tests/fixtures/expected/{en,it}/report-period_by_label.{txt,json}` | `src/ai_effort_ledger/attribution/split.py`, `src/ai_effort_ledger/attribution/__init__.py`, `src/ai_effort_ledger/reports/documents.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/reports/frozen.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_attribution.py`, `tests/test_reports.py`, `tests/test_cli.py`, `tests/test_reports_output.py`, `tests/fixtures/expected/en/help_report-period.txt`, `tests/fixtures/expected/it/help_report-period.txt` | — |
+| T2.20 | — | `tests/test_scenarios.py` | — |
+| T3.1 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_configuration.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt` | — |
+| T3.2 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/store_actions.py`, `tests/test_cli.py` | — |
+| T4.1 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `tests/test_configuration.py` | — |
+| T4.2 | — | `src/ai_effort_ledger/store/segments.py`, `src/ai_effort_ledger/store/__init__.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_store.py`, `tests/test_cli.py`, `tests/test_language.py` | — |
+| T4.3 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/store_actions.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt` | — |
+| T4.4 | `tests/fixtures/expected/{en,it}/help_estimate.txt`, `tests/fixtures/expected/{en,it}/help_estimate-add.txt` | `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_language.py` | — |
+| T4.5 | — | `src/ai_effort_ledger/selection.py`, `src/ai_effort_ledger/declared.py`, `src/ai_effort_ledger/cli/report_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_selection.py`, `tests/test_declared.py`, `tests/test_cli.py`, `tests/test_language.py` | — |
+| T5.1 | — | `src/ai_effort_ledger/setup.py`, `src/ai_effort_ledger/cli/setup_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_setup.py`, `tests/test_language.py`, `tests/fixtures/expected/en/setup_first.txt`, `tests/fixtures/expected/it/setup_first.txt`, `tests/fixtures/expected/en/setup_second.txt`, `tests/fixtures/expected/it/setup_second.txt` | — |
+| T5.2 | `tests/test_codes.py` | `tests/support.py` | — |
+| T5.3 | `tests/fixtures/expected/en/`, `it/`, `help_<command>.txt` | `tests/test_reports_output.py`, `tests/test_privacy.py`, `tests/support.py` | — |
+| T5.4 | `tests/test_benchmark.py` | `tests/benchmark.py` | — |
+| T5.5 | — | `README.md` | — |
+| T6.1 | `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/research/shipped-rows-v0.1.2-<yyyy>-<mm>.md` | `src/ai_effort_ledger/cost/shipped.py`, `tests/test_cost.py` | — |
+| T6.2 | — | `pyproject.toml`, `plugin/.claude-plugin/plugin.json`, `README.md`, `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md` | — |
+| T6.3 | — | `pyproject.toml`, `plugin/.claude-plugin/plugin.json` | — |
+| T6.4 | — | `.claude-plugin/marketplace.json`, `tests/test_plugin.py` | — |
