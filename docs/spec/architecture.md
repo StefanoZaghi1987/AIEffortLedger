@@ -98,13 +98,14 @@ interval by the local day of its `timestamp`; and retractions, purges, and annot
 the warning on estimates (Phase 4), and the only one that also selects: the estimates, at any instant; at any instant,
 for the calendar time (Phase 2) of each work item with an active day in the period and for the check that its estimates
 come before the work (Phase 4), the events of the sessions that a session annotation names with that work item, the
-events in the intervals of an interval annotation with that work item, and the manual entries, the declared usage, and
-the timesheet confirmations whose entries hold that work item, so that the first and the last event of work come from
-the whole history of the work item in the store; and, for the actual cost of a subscription (Phase 2), the agent outputs
-and the declared usage of every billing period that meets the period ([metrics.md](metrics.md) › Calendar time, › Cost).
-No other report reads the whole history of a work item or the outputs of a billing period. It leaves out the events that
-a purge blocks, that a retraction cancels, and that broken lines hold, and then computes in the order of the modules:
-`selection`, `metrics`, `attribution`, `declared`, `cost` for `report period` only, and `reports`.
+events in the intervals of an interval annotation with that work item, the events of the sessions whose events a
+work-item rule gives that work item, and the manual entries, the declared usage, and the timesheet confirmations whose
+entries hold that work item, so that the first and the last event of work come from the whole history of the work item
+in the store; and, for the actual cost of a subscription (Phase 2), the agent outputs and the declared usage of every
+billing period that meets the period ([metrics.md](metrics.md) › Calendar time, › Cost). No other report reads the whole
+history of a work item or the outputs of a billing period. It leaves out the events that a purge blocks, that a
+retraction cancels, and that broken lines hold, and then computes in the order of the modules: `selection`, `metrics`,
+`attribution`, `declared`, `cost` for `report period` only, and `reports`.
 
 ## Files of a machine
 
