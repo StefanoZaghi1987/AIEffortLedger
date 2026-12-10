@@ -287,3 +287,6 @@ branch. The steps, in this order:
 
 - Publication of the package on the package index (see Runtime): to decide when a person asks to install the package
   from the index; until then a release is a tag of the repository.
+- Whether the ledger builds the local index again when a version with another schema version wrote it, or decodes
+  again only the lines that it left out (see Local index): an index written before an upgrade must give the same
+  figures as an empty one. The plan of Phase 2 takes the first. To rule with the plan of Phase 2.

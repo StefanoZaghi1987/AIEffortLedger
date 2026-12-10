@@ -430,3 +430,11 @@ by its mode at each idle gap. So the reader sees how much the figure depends on 
   provider. To specify with a real sample.
 - What an estimate must hold to enter a reference class: its values, and whether its work-item type, its size class, and
   its AI mode are required. To specify with the estimation method of Phase 4.
+- How the fee of a billing period with no usage, or only usage of known list-price cost 0, divides over the local days
+  of the billing period: Cost divides it "as declared usage divides", by an equal share for each local day or in
+  proportion to the length of each day. The two readings differ on a local day of 23 or 25 hours, and the worked
+  example fits both. To rule with the plan of Phase 2.
+- Whether a model in use with no provider in the provider table gives both warnings, `model_without_provider` and
+  `model_without_price`, or the first only: Cost warns `model_without_price` "for every model in use with no valid
+  price", and [command-line.md](command-line.md) › JSON documents defines the warning by a missing price of a row.
+  To rule with the plan of Phase 2.

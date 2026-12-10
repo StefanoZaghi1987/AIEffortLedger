@@ -206,7 +206,9 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   option `ledger_command`, and its default when the person gives none, into the `command` of the hook
   (`docs/research/claude-code-plugin-2026-11.md`). When the `git-subdir` source fails, the entry is a relative path, and
   the `version` of `plugin.json` changes only at a release, because Claude Code updates a plugin with a version only
-  when the version changes; when the default is not substituted, the option is required (Phase 3). The test install also
+  when the version changes; when the default is not substituted, the option is required (Phase 3). Until the first
+  release that ships the plugin, no release commit can be the pin, because release step 6 moves the pin after the tag
+  ([architecture.md](architecture.md) › Release): what the entry names until then is open. The test install also
   checks two limits: that Claude Code runs an async `SessionEnd` hook at the end of an interactive session, and that on
   Windows the copy that `ingest --detach` starts outlives Claude Code when a job object holds its processes. To confirm
   with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
