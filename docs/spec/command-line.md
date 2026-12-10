@@ -549,4 +549,8 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
   reads the first, by the order of the launch folder names, and skips the later one with `ambiguous_session_folder`,
   whose text names the folder of native logs twice; when the files of one copy alone changed, that copy is read and no
   warning comes. To rule: the launch folder that wins, and how the warning names the two; the evidence is whether the
-  native logs of an agent tool hold such a pair.
+  native logs of an agent tool hold such a pair. A third case is in neither part of the row of
+  `ambiguous_session_folder` (Warnings): two `.claude/projects/` folders below one recorded folder of Claude Desktop,
+  each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
+  configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
+  are compared, or one, whose copies give `ambiguous_session_folder`.
