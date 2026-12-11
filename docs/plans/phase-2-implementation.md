@@ -243,7 +243,7 @@ task by task.
 
 | Module | Files created | Files changed | Tasks |
 |---|---|---|---|
-| `events` | — | `src/ai_effort_ledger/events.py` | T0.1, T0.2, T0.16, T2.1, T2.4, T2.4a |
+| `events` | — | `src/ai_effort_ledger/events.py` | T0.1, T0.2, T0.16, T2.1, T2.4, T2.4a, T4.2 |
 | `platform` | `src/ai_effort_ledger/platform/detached.py` | `src/ai_effort_ledger/platform/identity.py`, `src/ai_effort_ledger/platform/zones.py`, `src/ai_effort_ledger/platform/scheduler.py`, `src/ai_effort_ledger/platform/__init__.py` | T0.3, T0.4, T0.25, T0.26, T0.30 |
 | `repository` | — | `src/ai_effort_ledger/repository/objects.py`, `src/ai_effort_ledger/repository/discovery.py`, `src/ai_effort_ledger/repository/__init__.py` | T0.5 |
 | `language` | — | `src/ai_effort_ledger/language.py` | T0.0a, T0.6, T0.9, T0.25, T0.26, T0.31, T1.1, T1.2, T1.4b, T1.8, T1.9, T1.12, T1.15, T1.18, T2.2, T2.3, T2.4, T2.4a, T2.5, T2.7a, T2.11, T2.12, T2.16, T2.17, T2.19, T3.1, T4.2, T4.4, T4.5, T5.1 |
@@ -319,11 +319,12 @@ Tests (`tests/`):
   next version only when the owner asks; and Step 4 of T6.4, which asks the owner, in one panel with the exact list,
   whether to delete the branches that the squash merged.
 - A check on the computer of the owner has two runners (T0.0b, T0.34, T6.2). The implementer builds the world in
-  temporary homes (D8), runs every step that needs neither the network nor a session of Claude Code, reads the
-  stores, and puts the world back. The owner runs, at the gate, what a subagent cannot run: a command of the network
-  (a push, the two `claude plugin` commands, an install) and a session of Claude Code, each from a file of commands
-  that the implementer prepares, every command able to run as it is written; the owner gives each yes or no of the
-  list.
+  temporary homes (D8), runs every step that needs none of the three below, reads the stores, and puts the world
+  back. The owner runs, at the gate, what a subagent cannot run: a command of the network (a push, the two
+  `claude plugin` commands, an install); a session of Claude Code; and a command that changes the store or the
+  scheduled entry of the machine of the owner (the check of release step 3: `architecture.md` › Release). Each
+  comes from a file of commands that the implementer prepares, every command able to run as it is written; the
+  owner gives each yes or no of the list.
 - A task that adds no interface of the package has no Interfaces block, or an Interfaces block that names only the
   test classes or helpers it produces; its steps differ from the five-step shape on purpose: the tests (T0.27, T0.28,
   T5.2, T5.3), the scenarios (T1.19, T2.20), the process tasks (T0.0, T0.0b, T0.34, T5.5, T6.1–T6.4).
@@ -8741,18 +8742,22 @@ machine with no event, a development version); `command-line.md` › Configurati
 (`config add work-item-rule`), D21, D31; marks —.
 
 **Files:**
-- Modify: `src/ai_effort_ledger/store/segments.py`, `src/ai_effort_ledger/store/__init__.py`,
-  `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_store.py`,
-  `tests/test_cli.py`, `tests/test_language.py`, `docs/spec/configuration.md` (the sentence of D21 in › Format)
+- Modify: `src/ai_effort_ledger/events.py`, `src/ai_effort_ledger/store/segments.py`,
+  `src/ai_effort_ledger/store/__init__.py`, `src/ai_effort_ledger/cli/store_actions.py`,
+  `src/ai_effort_ledger/language.py`, `tests/test_store.py`, `tests/test_cli.py`, `tests/test_language.py`,
+  `docs/spec/configuration.md` (the sentence of D21 in › Format)
 
 **Interfaces:**
-- Produces: `newest_writer_versions(store_folder: Path) -> dict[str, str]` in `store/segments.py`, in `__all__`: for
-  each machine of the store that holds a line that is not broken, the `writer_version` of its newest event — the last
-  line of its newest segment that is not broken: a broken line does not count and a line of a newer schema version
-  counts, because it holds its fields (`events.py:306`: `newer` is true, and a known kind decodes); the segments of a
-  machine in the order of their names (D21: the order of the appends; no index);
-  `_unreadable_by(entry: str, store_folder: Path) -> list[dict]` in `cli/store_actions.py`; the code
-  `machine_cannot_read_entry` (`machine`, `machine_label`, `version`, `entry`) in `language`.
+- Produces: `Decoded.writer_version: str | None = None` (last field of `Decoded` in `events.py`, default `None`,
+  D13): set by `decode_line` for every line that is not broken (`"event"` and `"left_out"`), after checking
+  `ENCODINGS["writer_version"]` (a line whose `writer_version` fails the check is `"broken"`, even when its kind or a
+  fixed value is unknown); `newest_writer_versions(store_folder: Path) -> dict[str, str]` in `store/segments.py`, in
+  `__all__`: for each machine of the store that holds a line that is not broken, the `writer_version` of the last line
+  of its newest segment that is not broken, read from `Decoded.writer_version` (never from `Decoded.event`, which is
+  `None` for a `"left_out"` line): a broken line does not count, and a line of a newer schema version counts whether
+  it decodes as `"event"` or is `"left_out"`; the segments of a machine in the order of their names (D21: the order of
+  the appends; no index); `_unreadable_by(entry: str, store_folder: Path) -> list[dict]` in `cli/store_actions.py`;
+  the code `machine_cannot_read_entry` (`machine`, `machine_label`, `version`, `entry`) in `language`.
 - Uses: `segment_names`, `read_lines` (`store/segments.py`); `decode_line`, `version_key` (`events`); `machine_labels`
   (`store/files.py`); `first_version` (T4.1); `config_add` (`cli/store_actions.py`).
 
@@ -8763,10 +8768,13 @@ def test_newest_writer_versions_read_the_last_event_of_each_machine(self):   # t
     # machine A: segment 2026-10 with an event of 0.1.2, segment 2026-11 with events of 0.1.0 then
     # 0.1.1 and a last line that is broken; machine B: one event of 0.1.2.dev0; machine C: a folder
     # with no segment; machine D: a line of 0.1.1, then a line of the schema version
-    # events.SCHEMA_VERSION + 1, by 0.1.3 and of a kind that this ledger knows: the newer line is
-    # the last one that is not broken, so the machine is named with its true version
+    # events.SCHEMA_VERSION + 1, by 0.1.3 and of a kind that this ledger knows; machine E: a line
+    # of 0.1.1, then a line of events.SCHEMA_VERSION + 1, by 0.1.3 and of a kind that this ledger
+    # does not know (`left_out`): both newer lines are the last one that is not broken, so each
+    # machine is named with its true version
     self.assertEqual(store.newest_writer_versions(store_folder),
-                     {MACHINE_A: "0.1.1", MACHINE_B: "0.1.2.dev0", MACHINE_D: "0.1.3"})
+                     {MACHINE_A: "0.1.1", MACHINE_B: "0.1.2.dev0",
+                      MACHINE_D: "0.1.3", MACHINE_E: "0.1.3"})
 
 def test_the_machines_that_cannot_read_an_entry(self) -> None:          # tests/test_cli.py
     with support.TemporaryFolder() as base:
@@ -8807,10 +8815,14 @@ def test_config_add_work_item_rule_warns_a_machine_of_0_1_1(self) -> None:   # t
 ```
 
 - [ ] **Step 2: Run and see it fail.**
-- [ ] **Step 3: Warn after the append** (`configuration.md` › Format). `newest_writer_versions` lists the segments of
-  each machine, takes the newest by name, and reads its lines from the end until one is not broken (a machine whose
-  newest segment holds none reads the one before it): a line of a newer schema version counts, since it holds its
-  fields, `writer_version` among them (`events.py:306`); a machine with no such line is absent, so it gives no warning.
+- [ ] **Step 3: Warn after the append** (`configuration.md` › Format). `Decoded` in `events.py` gains
+  `writer_version: str | None = None` as its last field (D13); `decode_line` checks `ENCODINGS["writer_version"]`
+  before returning `"left_out"` (returning `"broken"` when it fails) and sets `writer_version` on every line that is
+  not broken (`"event"` and `"left_out"`). `newest_writer_versions` lists the segments of each machine, takes the
+  newest by name, and reads its lines from the end until one is not broken (a machine whose newest segment holds none
+  reads the one before it), reading `Decoded.writer_version` from the line itself and never from `Decoded.event`
+  (which is `None` for a `"left_out"` line): a line of a newer schema version counts whether it decodes as `"event"`
+  or is `"left_out"`; a machine with no such line is absent, so it gives no warning.
   `_unreadable_by` changes nothing: the true version of such a machine (0.1.3 in the store test) is above the first
   version of every entry, so it gives no warning. `_unreadable_by` compares each version with `first_version(entry)`
   through `version_key`, so a development version comes before the release of its number (`0.1.2.dev0` is named for
@@ -8914,7 +8926,7 @@ documents (`event_uid`, `declared list`); ADR 0032 (the kind `estimate` under `d
 (`estimate`), › Fields (`human_time`, `agent_time`, `list_price_cost` and `currency`, `work_item_type`, `size_class`,
 `ai_mode`, `project` and `work_item`); `metrics.md` › Estimates; ADR 0029.
 **Covers:** behaviours A2b-06, A2b-15, A2b-47, A2c-26 (and A2b-16, A2b-17 for the estimate); debt —; criteria C8;
-depends on T4.3, T2.1, T2.5, T0.13a, T0.0a, D16, D17, D28 (the grammar); marks —.
+depends on T4.3, T3.1, T2.1, T2.5, T1.1, T0.13a, T0.0a, D16, D17, D28 (the grammar); marks —.
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/arguments.py`,
@@ -9046,8 +9058,9 @@ start of its day.
   `tests/test_selection.py`, `tests/test_declared.py`, `tests/test_cli.py`, `tests/test_language.py`
 
 **Interfaces:**
-- Produces: `History.estimates: list[Event]` (last, `[]` by default, D13): the estimates of the store at any instant,
-  the cancelled ones left out, which `select_history` reads (T1.6 gives `History`; this task adds its last field);
+- Produces: `History.estimates: list[Event]` (last, `[]` by default, D13): the estimates of the work item at any
+  instant, filtered in Python on their `work_item`, as the manual entries, the cancelled ones left out, which
+  `select_history` reads (T1.6 gives `History`; this task adds its last field);
   `Selection` gains nothing; `first_work_instants(history: History, buckets: Mapping[EventKey, Bucket], parts:
   Sequence[DeclaredPart], local: LocalDays, headless_prompts: bool) -> dict[Bucket, datetime]` in `declared.py`: the
   instant of the first event of work of each work item; `estimate_that_counts(estimates: Sequence[Event], first:
@@ -9211,8 +9224,9 @@ def test_report_day_does_not_read_a_newer_estimate_far_from_its_day(self) -> Non
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Check the estimates** (`metrics.md` › Estimates). `select_history` reads the kind `estimate` through
-  `events_of_kinds(("estimate",))`, at any instant, leaves out the cancelled keys, and asks `newer_in` with
-  `sessions=None` and that kind: a newer estimate at any instant gives `History.newer` and warns (T0.16). `History`
+  `events_of_kinds(("estimate",))`, keeping the estimates of the work item at any instant, filtered in Python on
+  their `work_item`, as the manual entries, leaves out the cancelled keys, and asks `newer_in` with `sessions=None`
+  and that kind: a newer estimate at any instant gives `History.newer` and warns (T0.16). `History`
   gains `estimates`, its last field, and `Selection` gains nothing (`architecture.md` › Data flow): `report period` is
   the only report that gives `newer_schema_version` for a newer estimate at any instant; a report through `select` gives
   it only for a newer line whose instant is in its period or its margin (T0.16). `first_work_instants` takes the
@@ -9666,12 +9680,14 @@ structure; `command-line.md` › Setup, › Commands (`ingest` with `--detach`);
   `tests/test_package.py`.
 - [ ] **Step 2: Prepare the commands of the owner and run the check of the two systems on one store folder.** A check
   on the computer of the owner has two runners (`## Execution`): the implementer builds the world in temporary homes,
-  runs every step that needs neither the network nor a session of Claude Code, reads the stores, and puts the world
-  back; the owner runs, at the gate, what a subagent cannot run — the commands of release step 3, which change the
-  store and the scheduled entry of the machine of the owner (`architecture.md` › Release, step 3), a command of the
-  network (the install of Claude Code in the distribution) and the two sessions of Claude Code —, each from a file of
-  commands that the implementer prepares, every command able to run as it is written; the owner gives each yes or no
-  of the list. The implementer prepares one file of commands for the owner, to run on the laptop: the file holds
+  runs every step that needs none of the three that the owner runs, reads the stores, and puts the world back; the
+  owner runs, at the gate, the commands of release step 3 (they change the store and the scheduled entry of the
+  machine of the owner: `architecture.md` › Release, step 3), the install of Claude Code in the distribution (a
+  command of the network) and the two sessions of Claude Code, each from a file of commands that the implementer
+  prepares, every command able to run as it is written, and gives each yes or no of the list. The check of release
+  step 3 runs on the machine of the owner as the specification defines it, apart from the temporary home of Step 3:
+  it is the one check of the plan that changes the store and the scheduled entry of the person, for minutes, and
+  puts them back. The implementer prepares one file of commands for the owner, to run on the laptop: the file holds
   every command that the owner runs at the gate — the commands of release step 3; the install of Claude Code in
   the distribution when the put-back of T0.34 Step 4 removed it; and the two sessions of Step 3 —, and the owner
   runs them at Step 3. The commands of release step 3 are: install the version; on a temporary store over the
@@ -10156,7 +10172,7 @@ that the steps of the task name: they are not listed here.
 | T3.1 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/language.py`, `tests/test_configuration.py`, `tests/test_cli.py`, `tests/fixtures/expected/en/help_config-add.txt`, `tests/fixtures/expected/it/help_config-add.txt` | — |
 | T3.2 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/store_actions.py`, `tests/test_cli.py` | — |
 | T4.1 | — | `src/ai_effort_ledger/configuration/person.py`, `src/ai_effort_ledger/configuration/__init__.py`, `tests/test_configuration.py` | — |
-| T4.2 | — | `src/ai_effort_ledger/store/segments.py`, `src/ai_effort_ledger/store/__init__.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_store.py`, `tests/test_cli.py`, `tests/test_language.py`, `docs/spec/configuration.md` | — |
+| T4.2 | — | `src/ai_effort_ledger/events.py`, `src/ai_effort_ledger/store/segments.py`, `src/ai_effort_ledger/store/__init__.py`, `src/ai_effort_ledger/cli/store_actions.py`, `src/ai_effort_ledger/language.py`, `tests/test_store.py`, `tests/test_cli.py`, `tests/test_language.py`, `docs/spec/configuration.md` | — |
 | T4.3 | — | `src/ai_effort_ledger/configuration/writes.py`, `src/ai_effort_ledger/cli/store_actions.py`, `tests/test_cli.py` | — |
 | T4.4 | `tests/fixtures/expected/{en,it}/help_declared-add-estimate.txt`, `tests/fixtures/text/entries-estimate-en.txt` | `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/cli/arguments.py`, `src/ai_effort_ledger/cli/__init__.py`, `src/ai_effort_ledger/reports/text.py`, `src/ai_effort_ledger/language.py`, `tests/test_cli.py`, `tests/test_language.py`, `tests/test_reports_output.py`, `tests/test_reports.py`, `tests/fixtures/expected/{en,it}/help_declared-add.txt` | — |
 | T4.5 | — | `src/ai_effort_ledger/selection.py`, `src/ai_effort_ledger/declared.py`, `src/ai_effort_ledger/cli/figures.py`, `src/ai_effort_ledger/language.py`, `tests/test_selection.py`, `tests/test_declared.py`, `tests/test_cli.py`, `tests/test_language.py` | — |
