@@ -195,7 +195,8 @@ does).
   No fixture holds text copied from a native log (CLAUDE.md › Privacy).
 - **Store tests**: store folders that act as two machines and a file-sync service with a delay: half-written last
   lines, broken lines, purges with and without a corrected version, timesheet confirmations of the same day from two
-  machines.
+  machines; and (Phase 2) a store that acts as two machines on one folder, with no file-sync service, as a Linux
+  environment and its host use one store folder, where each machine reads whole what the other wrote.
 - **Order tests**: the same native logs in any order of files, and the same segments in any order, give the same store
   and the same reports; two stores are the same when they hold the same event keys, and each key with the same fields
   except `ingested_at`. The report of a day gives the same figures for that day as a report of a longer period that

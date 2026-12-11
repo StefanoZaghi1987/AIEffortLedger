@@ -153,7 +153,8 @@ holds, give the commands of Phase 1 the names of ADR 0032, and test the install 
    the session without a scheduled ingestion, and the hook returns before the ingestion ends, which a test on a fixture
    store also checks; an event that is not complete yet, such as the last response, enters the store at the first
    ingestion after the settle time. A check by hand on a machine, before the release that ends Phase 2, holds the three
-   clauses; its result goes in a dated note of `docs/research/`.
+   clauses, and on a Linux environment of the machine, such as WSL, holds that the copy of `ingest --detach` outlives
+   the session that started it; its result goes in a dated note of `docs/research/`.
 8. In a `report period`, an estimate that is not retracted and is recorded before the first event of work of its work
    item gives no warning; a work item with an active day in the period that holds at least one estimate that is not
    retracted, every one of them recorded after that event, gives `estimate_after_work_started`; a work item with no
