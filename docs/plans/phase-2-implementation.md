@@ -6381,7 +6381,7 @@ def test_report_day_divides_the_human_time_less_the_durations_between_the_classe
   `manual_entries` the result of `index.manual_entries_of(_day_names(first, last), purges=purges)`, the cancelled
   keys left out, and sorts the list by `timestamp`, equal instants by event key; `intervals_between` keeps the
   entries with an interval, since an entry without one holds no `start`.
-- [ ]  **Step 4: Count the durations** (`metrics.md` › Human time, › Activity classes, › Attribution). In `metrics`,
+- [ ] **Step 4: Count the durations** (`metrics.md` › Human time, › Activity classes, › Attribution). In `metrics`,
   `compute_metrics` gives each manual entry that holds `day` a `ManualDuration` (its `day` as a date, its `duration`
   times 1000) and the others to `manual_parts`, so no duration meets `_entry_span`, the overlaps, or the classes. In
   `attribution`, `attribute` anchors each duration at the start of its local day, the first instant of
@@ -6393,17 +6393,17 @@ def test_report_day_divides_the_human_time_less_the_durations_between_the_classe
   one day has the same anchor, so two durations of one holder held as spans would count as the longer one. `_figures_of`
   gives `durations` as the sum of that list and `with_manual` as `total(held["manual"])` plus that sum;
   `project_figures` merges the lists of its buckets, so it sums them too; `person_figures` sums the durations whose
-  anchor lies in the window and gives `with_manual` as the total of the manual spans plus that sum, and `durations`;
-  `human_time`, the split rule, and the activity classes take no part. A window of a local day holds the start of that
-  day, and the window of a period the start of each of its days, so `figures`, `project_figures`, `person_figures`, and
-  the groups of T2.19 count a duration in the window of its day and in no other; a holder that only a duration gives has
-  every class at 0. In `declared`, `day_figures` takes the durations through `with_manual`: the lines, the total of a
-  measured day, and the proposal; `_idle_gaps` adds the whole seconds of `person.durations` at each idle gap
-  (`metrics.md` › Uncertainty). On a declared day the durations stay in the evidence, as the other manual entries do.
-  `_idle_gaps` also combines each manual entry with an interval by its mode at each idle gap (ruling P2-30 of
-  2026-11-30: a code fix, no change to the page): it takes `attribution.manual_entries` and calls
-  `with_manual_at_idle_gaps`, where, for each idle gap, the measured human time is that of `human_intervals` at that
-  idle gap over the events near the window (`_near`, as `human_time_at_idle_gaps` reads them), an entry in mode
+  anchor lies in the window and gives `with_manual` as `total(present)` (the union of the human and the manual spans)
+  plus that sum, and `durations`; `human_time`, the split rule, and the activity classes take no part. A window of a
+  local day holds the start of that day, and the window of a period the start of each of its days, so `figures`,
+  `project_figures`, `person_figures`, and the groups of T2.19 count a duration in the window of its day and in no
+  other; a holder that only a duration gives has every class at 0. In `declared`, `day_figures` takes the durations
+  through `with_manual`: the lines, the total of a measured day, and the proposal; `_idle_gaps` adds the whole seconds
+  of `person.durations` at each idle gap (`metrics.md` › Uncertainty). On a declared day the durations stay in the
+  evidence, as the other manual entries do. `_idle_gaps` also combines each manual entry with an interval by its mode at
+  each idle gap (ruling P2-30 of 2026-11-30: a code fix, no change to the page): it takes `attribution.manual_entries`
+  and calls `with_manual_at_idle_gaps`, where, for each idle gap, the measured human time is that of `human_intervals`
+  at that idle gap over the events near the window (`_near`, as `human_time_at_idle_gaps` reads them), an entry in mode
   `overlapping` joins it by union, and an entry in mode `additional` counts where it does not overlap it (`manual_parts`
   against that measured time); then it adds the durations. The row of the idle gap in use equals the human time of the
   day.
