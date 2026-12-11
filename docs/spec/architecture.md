@@ -51,7 +51,7 @@ is `1`; otherwise every command that writes stops with exit code 1. The tests se
 | `days` | local days from the time-zone history and the day start hours | `configuration` |
 | `ingestion` | the ingestion of all adapters into the store | `events`, `platform`, `repository`, `configuration`, `store`, `adapters`, `index` |
 | `selection` | the events of a report: its period with whole sessions, without the events that a purge blocks or that a retraction cancels | `events`, `configuration`, `store`, `index`, `days` |
-| `metrics` | turns, measured human time, manual entries and their union with measured human time, agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
+| `metrics` | turns, measured human time, manual entries, their union with measured human time, and the durations of the entries without an interval (Phase 2), agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
 | `attribution` | matching of identity rules, category rules, and work-item rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
 | `declared` | timesheet proposals, timesheet confirmations, declared days, declared usage and its division over local days (Phase 2), calendar time with active days (Phase 2), estimates and the check that they come before the work (Phase 4) | `events`, `days`, `metrics`, `attribution` |
 | `setup` | the setup steps and the scheduled ingestion | `platform`, `configuration`, `store`, `adapters`, `ingestion` |
@@ -167,7 +167,8 @@ lock — they read the lines that the segments hold, and ignore a last line with
 A machine writes each event as one complete line and flushes it. A purge writes the new segment to a new file and then
 replaces the old one in one operation of the file system; when another process holds the segment open, the purge tries
 again until the time limit of the lock. Two machines never write the same file; the person configuration is the only
-file that more than one machine can change, and ADR 0017 gives its conflicts to the person.
+file that more than one machine can change, and ADR 0017 gives its conflicts to the person. On one store folder with no
+file-sync service, the lock of one machine does not hold the other ([configuration.md](configuration.md) › Writes).
 
 ## Report record
 
@@ -188,16 +189,17 @@ does).
 - **Scenario tests**: the scenarios of the prototype ([validation-2026-11.md](../research/validation-2026-11.md)), with
   values computed by hand for the core in `tests/test_scenarios.py`, run on the core; every rule of
   [metrics.md](metrics.md) has at least one scenario from the phase that builds it, among them the two modes of manual
-  entries, a manual entry with a day and a duration (Phase 2), the timesheet proposal and the division of a given total,
+  entries, a manual entry without an interval (Phase 2), the timesheet proposal and the division of a given total,
   a change of the day start hour, a day with a change of daylight saving, a journey to another time zone, overlapping
   annotations, and work that crosses the start or the end of a report period.
 - **Adapter fixtures**: small native logs written by hand, with the record types and keys of
   [claude-code-adapter.md](claude-code-adapter.md) and invented text; one fixture for each row of its table of records.
   No fixture holds text copied from a native log (CLAUDE.md › Privacy).
-- **Store tests**: store folders that act as two machines and a file-sync service with a delay: half-written last
-  lines, broken lines, purges with and without a corrected version, timesheet confirmations of the same day from two
-  machines; and (Phase 2) a store that acts as two machines on one folder, with no file-sync service, as a Linux
-  environment and its host use one store folder, where each machine reads whole what the other wrote.
+- **Store tests**: store folders that act as two machines and a file-sync service with a delay: half-written last lines,
+  broken lines, purges with and without a corrected version, timesheet confirmations of the same day from two machines;
+  and (Phase 2) a store that acts as two machines on one store folder, with no file-sync service, as a Linux environment
+  and its host use, where each machine reads whole what the other wrote: the segments, a purge, an append to the person
+  configuration from each machine in turn, and a frozen report.
 - **Order tests**: the same native logs in any order of files, and the same segments in any order, give the same store
   and the same reports; two stores are the same when they hold the same event keys, and each key with the same fields
   except `ingested_at`. The report of a day gives the same figures for that day as a report of a longer period that

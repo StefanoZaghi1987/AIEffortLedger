@@ -132,8 +132,8 @@ of the events of a session.
 _Italian_: modalità di avvio
 
 **Machine**:
-The computer on which the work of a session happened; the ledger identifies it with a random identifier kept on the
-computer and shows its machine label.
+The computer, or a Linux environment on it, on which the work of a session happened; the ledger identifies it with a
+random identifier kept on the computer and shows its machine label.
 _Italian_: macchina
 
 **Machine identifier**:
@@ -338,8 +338,9 @@ behind it; 1 when no two agents work at the same instant.
 _Italian_: rapporto di parallelismo
 
 **Manual entry**:
-Human time of a local day that a person declares because no source recorded it: an interval, which is either additional
-to or overlapping with measured human time, or a duration of the day with no interval (Phase 2), which is additional.
+Human time that a person declares because no source recorded it: an interval, which is either additional to or
+overlapping with measured human time, or a duration of one local day with no interval (Phase 2), which adds to measured
+human time in full.
 _Italian_: registrazione manuale
 _Avoid_: estimated day, giorno stimato, fixed summary
 

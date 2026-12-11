@@ -63,9 +63,9 @@ signal. The mode of an entry with an interval decides how it combines with measu
 - `additional`: the entry counts only where it does not overlap measured human time or another manual entry, and the
   report warns about every overlap it removed, also when another manual entry takes the time.
 
-A manual entry without an interval (Phase 2) declares a duration of one local day, its `day`, with a project, an
-optional work item, and a note, and no start, end, or mode. It counts in full, in addition to measured human time and to
-the other manual entries: its duration enters the measured human time with manual entries of its project, of its work
+A manual entry without an interval (Phase 2; ADR 0034) declares a duration of one local day, its `day`, with a project,
+an optional work item, and a note, and no start, end, or mode. It counts in full, in addition to measured human time and
+to the other manual entries: its duration enters the measured human time with manual entries of its project, of its work
 item, or of the unattributed time, and so the total human time of its day and the timesheet proposal. It has no
 instants, so the report warns about no overlap, and it takes no part in activity classes or in the split rule, as a
 timesheet entry does.
@@ -172,7 +172,7 @@ the instant of its tool result, so its blocked time includes the run time of the
 ## Activity classes
 
 Each instant of a person's day falls in exactly one activity class. The classes come from three unions: measured human
-time with manual entries, agent time, and blocked time.
+time with the intervals of manual entries, agent time, and blocked time.
 
 | Class | Human time | Agent time | Blocked time |
 |---|---|---|---|

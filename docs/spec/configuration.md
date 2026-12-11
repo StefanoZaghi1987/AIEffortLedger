@@ -206,7 +206,9 @@ again; when the read fails, it restores the earlier content and reports the erro
 whole, so the comments and the layout of the person stay. The person changes single values, and corrects or removes
 entries, with a text editor; the next report reads the file as it is (ADR 0002). When two machines change the file
 before a file-sync service copies it, the service keeps a conflict copy; the ledger reads only `configuration.toml`, and
-the person merges the copy by hand (ADR 0017). The command line takes the lock of the machine and the store
+the person merges the copy by hand (ADR 0017). On one store folder with no file-sync service, as a Linux environment and
+its host use, no service keeps a conflict copy and the lock of one machine does not hold the other, so the person
+changes the file from one machine at a time. The command line takes the lock of the machine and the store
 ([architecture.md](architecture.md) › Concurrency) while it appends.
 
 When setup finds a store folder that has no person configuration, it creates the file with one `[[time_zone]]` entry

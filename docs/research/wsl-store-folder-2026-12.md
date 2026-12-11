@@ -45,7 +45,7 @@ specifications are the current truth of the product; this file is not updated.
 7. **A purge across the two systems.** The host writes the purge of a key of an event of the environment: both systems
    read the same figures at once. The next ingestion of the environment that appends an event removes the blocked copy
    from the segment of the environment, by a new file put in the place of the old one, through the mount.
-8. **The zone.** The environment gave the local time with the offset of the host, +01:00 on the days of the check.
+8. **The zone.** The environment gave the local time with the offset of the host on the days of the check.
 
 ## What the check read besides
 

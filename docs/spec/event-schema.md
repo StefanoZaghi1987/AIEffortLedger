@@ -117,16 +117,17 @@ version does not raise the version: `labels` (Phase 2) on an annotation or on a 
 version 1. Version 0.1.1 of the ledger wrote `2` on every event.
 
 A new schema version only adds fields, kinds, or values of a field; it never changes the meaning of an existing field,
-kind, or value (ADR 0023). A reader therefore reads an event of a newer schema version with the fields that it knows and
-ignores the other fields. It leaves out an event of a kind that it does not know, or with a value that it does not know
-in a field that it knows; such a line is not a broken line. In an event of a schema version that the ledger knows, an
-unknown kind or an unknown value in a field that it knows makes a broken line. The values that this rule checks are
-those of the fields with a fixed set of values — `kind`, `actor`, `invocation`, `subagent_mode`, `tool_category`,
-`input_origin`, `decision_type`, `manual_mode`, `size_basis`, `repo_basis`, `purge_reason`, `size_class`, and `ai_mode`
-(Phase 4); the keys of the open sets — token categories, token parts, request types, and price factors — pass through as
-they are. The report warns that events of a newer version of the ledger exist among the events that it reads, asks to
-update the ledger, and completes with the exit code for incomplete figures ([command-line.md](command-line.md) › Exit
-codes).
+kind, or value (ADR 0023). A new form of a kind adds fields to that kind and keeps the meaning of its older form, as the
+manual entry without an interval does (Phase 2; ADR 0034). A reader therefore reads an event of a newer schema version
+with the fields that it knows and ignores the other fields. It leaves out an event of a kind that it does not know, or
+with a value that it does not know in a field that it knows; such a line is not a broken line. In an event of a schema
+version that the ledger knows, an unknown kind or an unknown value in a field that it knows makes a broken line. The
+values that this rule checks are those of the fields with a fixed set of values — `kind`, `actor`, `invocation`,
+`subagent_mode`, `tool_category`, `input_origin`, `decision_type`, `manual_mode`, `size_basis`, `repo_basis`,
+`purge_reason`, `size_class`, and `ai_mode` (Phase 4); the keys of the open sets — token categories, token parts,
+request types, and price factors — pass through as they are. The report warns that events of a newer version of the
+ledger exist among the events that it reads, asks to update the ledger, and completes with the exit code for incomplete
+figures ([command-line.md](command-line.md) › Exit codes).
 
 | Value | Encoding |
 |---|---|
@@ -203,7 +204,9 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
 - A declared usage (Phase 2) holds at least one of `duration`, `tokens`, and `cost`; `tokens` goes only with `model`,
   and `cost` only with `currency`.
 - A manual entry without an interval (Phase 2) holds `day` and `duration`, and no `start`, `end`, or `manual_mode`; a
-  manual entry with an interval holds those three, and no `day` or `duration`.
+  manual entry with an interval holds those three, and no `day` or `duration`. A reader takes the form of a manual entry
+  from its fields, at any schema version; a manual entry that holds fields of both forms, or neither form whole, is a
+  broken line.
 - A reader ignores a field that an event holds without its companion field: in declared usage, `tokens` without
   `model`, `cost` without `currency` or `currency` without `cost`, and `start` without `end` or `end` without `start`;
   in an estimate, `list_price_cost` without `currency` or `currency` without `list_price_cost`. The rule holds only

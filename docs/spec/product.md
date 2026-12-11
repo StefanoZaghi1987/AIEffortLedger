@@ -38,7 +38,7 @@ the tools record. The person is the only reader of their store (ADR 0003).
 |---|---|
 | 0 | Glossary, specifications, ADRs, measurement prototype, validation, review |
 | 1 | Core: the daily timesheet of one person, from Claude Code and Claude Desktop (see Phase 1) |
-| 2 | Reports of a period, in this order: weekly, monthly, and custom period reports with calendar time, token usage, and list-price cost by model, from the price table and the provider table with the dated rows of the person over the shipped rows, and with the work items that work-item rules give, with the command `config add work-item-rule`; then declared usage, actual cost and subscription division, and labels, with the commands `config add cost-source` and `config add label-key`, which write their entries; then the commands `config add price` and `config add model-provider`, which write the rows of the person |
+| 2 | Reports of a period, in this order: weekly, monthly, and custom period reports with calendar time, token usage, and list-price cost by model, from the price table and the provider table with the dated rows of the person over the shipped rows, and with the work items that work-item rules give, with the command `config add work-item-rule`; then declared usage, the manual entry without an interval, actual cost and subscription division, and labels, with the commands `config add cost-source` and `config add label-key`, which write their entries; then the commands `config add price` and `config add model-provider`, which write the rows of the person |
 | 3 | Integration with Claude Code: a plugin with hooks and skills, among them a skill that reads the price pages of a provider and proposes the rows for `config add price`, which the person confirms; the ledger never fetches and never parses a provider page |
 | 4 | Estimation, in this order: the recording of an estimate before the work starts, with work-item types, size classes, and AI mode; then the estimate-versus-actuals dataset and the estimator, which gives an estimate from the reference class of a work item |
 
@@ -144,9 +144,9 @@ holds, give the commands of Phase 1 the names of ADR 0032, and test the install 
    agent time, and the actual cost computed by hand, among them price factors, a price row with a threshold, a row of
    the person that replaces a shipped row only between its dates, a billing period that starts before `from`, a billing
    period without usage, a change of time zone inside the period, declared usage with and without an interval, with and
-   without a model, for a project, for a work item, and for the unattributed bucket, a manual entry with a day and a
-   duration on a day with measured human time, and a work item that a work-item rule gives from the branch, with an
-   annotation that wins over it.
+   without a model, for a project, for a work item, and for the unattributed bucket, a manual entry without an interval
+   on a day with measured human time, and a work item that a work-item rule gives from the branch, with an annotation
+   that wins over it.
 6. Each code of the second table of [command-line.md](command-line.md) › JSON documents comes from at least one fixture
    store, in the list of the JSON document that holds it — `warnings`, or `configuration_errors` for a code that the
    table marks "(configuration error)" — and with the exit code of [command-line.md](command-line.md) › Exit codes.
@@ -154,8 +154,8 @@ holds, give the commands of Phase 1 the names of ADR 0032, and test the install 
    the session without a scheduled ingestion, and the hook returns before the ingestion ends, which a test on a fixture
    store also checks; an event that is not complete yet, such as the last response, enters the store at the first
    ingestion after the settle time. A check by hand on a machine, before the release that ends Phase 2, holds the three
-   clauses, and on a Linux environment of the machine, such as WSL, holds that the copy of `ingest --detach` outlives
-   the session that started it; its result goes in a dated note of `docs/research/`.
+   clauses, and in a Linux environment whose host is that machine, such as WSL, holds that the copy of `ingest --detach`
+   outlives the session that started it; its result goes in a dated note of `docs/research/`.
 8. In a `report period`, an estimate that is not retracted and is recorded before the first event of work of its work
    item gives no warning; a work item with an active day in the period that holds at least one estimate that is not
    retracted, every one of them recorded after that event, gives `estimate_after_work_started`; a work item with no

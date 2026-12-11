@@ -75,8 +75,10 @@ identifier, as lowercase hexadecimal text. The person gives each machine a machi
 its own file of store metadata and reports show; the label can change at any time.
 
 A Linux environment is a machine of the person: its install, its machine configuration, and its segments are its own.
-Its store can be the store folder of its host, reached through the folder where the environment mounts its disks, with
-no file-sync service ([wsl-store-folder-2026-12.md](../research/wsl-store-folder-2026-12.md)).
+Its store can be the store folder of its host, reached through the folder where the environment mounts the disks of its
+host, with no file-sync service ([wsl-store-folder-2026-12.md](../research/wsl-store-folder-2026-12.md)). A copy of an
+environment, such as a distribution exported and imported again, is a clone of a virtual machine (see above). The
+scheduled ingestion of an environment runs only while the environment runs.
 
 The store folder has this layout, and every file has one writer (ADR 0010):
 
