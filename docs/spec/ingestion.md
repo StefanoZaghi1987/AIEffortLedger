@@ -74,6 +74,10 @@ characters, and the salted hash is the SHA-256 hash of the UTF-8 bytes of the sa
 identifier, as lowercase hexadecimal text. The person gives each machine a machine label, which the machine writes in
 its own file of store metadata and reports show; the label can change at any time.
 
+A Linux environment is a machine of the person: its install, its machine configuration, and its segments are its own.
+Its store can be the store folder of its host, reached through the folder where the environment mounts its disks, with
+no file-sync service ([wsl-store-folder-2026-12.md](../research/wsl-store-folder-2026-12.md)).
+
 The store folder has this layout, and every file has one writer (ADR 0010):
 
 | Path | Content | Writer |

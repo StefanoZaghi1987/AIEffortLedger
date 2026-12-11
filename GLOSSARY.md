@@ -154,6 +154,12 @@ The identifier that the operating system gives to its installation; the ledger k
 when the machine-local data folder is on another installation.
 _Italian_: identificativo dell'installazione
 
+**Linux environment**:
+A Linux system that runs in a virtual machine on the computer of the person, such as WSL; it is a machine of the
+person, with its own install, its own machine configuration, and its own segments. The operating system of the computer
+is its host.
+_Italian_: ambiente Linux
+
 ## Signals and decisions
 
 **Human signal**:
