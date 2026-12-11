@@ -29,13 +29,15 @@ confirmed closes (R1-F10).
 `unittest`, `subprocess`), `tzdata` at run time, `flit_core` to build, `uv` for the local virtual environment, GitHub
 Actions. The plugin files are JSON and hold no code: the hook is one command in exec form.
 
-**Spec:** `docs/spec/` (all eight files), `GLOSSARY.md`, `docs/adr/0001`–`0033`, as they are on the commit the plan is
+**Spec:** `docs/spec/` (all eight files), `GLOSSARY.md`, `docs/adr/0001`–`0034`, as they are on the commit the plan is
 written against, `c4838b3`, which holds the rulings D2, D3, D15, D17, D18, D22, and D28–D31, and those of gate G0 as
-sentences; the commit that the owner approves with the plan replaces this hash, written then (R1-F12). The plan argues
+sentences, with the decisions O-2 and O-5 that entered the specification after it (`9fed009`, `3f9961d`, `e42950c`);
+the commit that the owner approves with the plan replaces this hash, written then (R1-F12). The plan argues
 from them; when the plan and a spec disagree, the spec wins and the divergence is flagged (CLAUDE.md › Documents).
 The panel files, the review files, and the skeleton that the plan cites (among them `owner-word-2026-12-09.md` and
 `cli-review-2026-12.md`), and the ids `A2x-nn` and `Q-nn` of their behaviours and debts, are records of the workspace,
-outside the repository.
+outside the repository. O-2 and O-5 are two decisions of the owner of 2026-12-10, now sentences of the specification
+(`ingestion.md` › Store; ADR 0034); P2-30 is a finding of 2026-11-30 whose code fix lands in T2.7a.
 
 ## Global Constraints
 
@@ -191,7 +193,7 @@ The point P5, the rule for a key given twice (R3-F09), left the panel before G0:
 | G4 | T0.34, T1.19, T2.20, T3.2, T4.5, T5.5 | Whether to push the branch after the milestone; on yes, the six jobs of the workflow pass before the next task |
 | G5 | T5.4 | A run of the benchmark on a laptop, for criterion 1 |
 | G6 | T6.1 | The research note of the shipped prices, from primary sources, and the rows that ship (D22); a run of the benchmark of the release on a laptop (Step 4 of T6.1): its seconds go in the dated note, and a missed target is the owner's decision — a fix on a branch, or a ruling that accepts the seconds |
-| G7 | T6.2 | The check of criterion 7 by hand on a machine, with the plugin from the working tree, and the commands of the check of release step 3 that the owner runs first (Step 2 of T6.2): the install of the version; `ingest` on a temporary store; `setup --schedule yes` with `--time`, then `schedule show`; then the machine back as it was, by `setup --store <the store folder of the person>` or `schedule remove` |
+| G7 | T6.2 | The check of criterion 7 by hand on a machine, with the plugin from the working tree, and the commands of the check of release step 3 that the owner runs first (Step 2 of T6.2): the install of the version; `ingest` on a temporary store; `setup --schedule yes` with `--time`, then `schedule show`; then the machine back as it was, by `setup --store <the store folder of the person>` or `schedule remove`; and the check of T0.0b Step 4 and of T0.34 Step 3 in a Linux environment, with the release (O-2) |
 | G8 | before T6.1; T6.3 | The squash into `master`, so that the commits of a release are on the default branch; then the tag `v0.1.2` and its push |
 
 ## Review Focus
@@ -270,9 +272,11 @@ What the table does not say of the files that no module builds:
 - `docs/spec/`: one sentence for each `DEFAULT` decision of the table that fixes a name or a rule (D4, D5, D10, D14,
   D21, D33, D36, D37), in the task that first applies it; the dated note of T0.34 proposes, with `[flag]`, the two
   edits that would close the open point of `ingestion.md` › To be confirmed, and the owner rules them at G2 (R1-F10);
-  only Step 6 of T0.34 edits `docs/spec/ingestion.md` and `docs/spec/architecture.md`, as the owner rules at G2. Each
-  divergence found during the phase is flagged in › To be confirmed of its page, never resolved by a task.
-- `docs/research/`: the dated note of the test install (T0.34); the note of the benchmark of the release, of the shipped
+  only Step 6 of T0.34 edits `docs/spec/ingestion.md` and `docs/spec/architecture.md`, as the owner rules at G2,
+  beside a flag (T0.0b Step 6). Each divergence found during the phase is flagged in › To be confirmed of its page,
+  never resolved by a task.
+- `docs/research/`: the dated note of the test install (T0.34); the note of the check of two systems on one store
+  folder, written only when a clause failed (T0.0b Step 6); the note of the benchmark of the release, of the shipped
   rows, and of the hand checks (T6.1, T6.2); the note of the panel of prices that G6 needs (T6.1). A note holds ratios
   only, except the run times and the processor of the benchmark.
 - `.github/workflows/tests.yml` does not change.
@@ -313,7 +317,7 @@ Tests (`tests/`):
   whether to delete the branches that the squash merged.
 - A task that adds no interface of the package has no Interfaces block, or an Interfaces block that names only the
   test classes or helpers it produces; its steps differ from the five-step shape on purpose: the tests (T0.27, T0.28,
-  T5.2, T5.3), the scenarios (T1.19, T2.20), the process tasks (T0.0, T0.34, T5.5, T6.1–T6.4).
+  T5.2, T5.3), the scenarios (T1.19, T2.20), the process tasks (T0.0, T0.0b, T0.34, T5.5, T6.1–T6.4).
 - Each task: write the failing tests, run them and see them fail, write the code, run the task's tests, then the full
   suite, then `python -I tests/style.py`, set the Backlog task to Done with the `backlog` command, then the checkpoint.
 - Checkpoint: one local commit on the branch of the execution, with the code, the tests, and the Backlog task file of
@@ -339,7 +343,7 @@ Tests (`tests/`):
 
 | Milestone | Content | Tasks | Gate |
 |---|---|---|---|
-| M0 | The names of ADR 0032 and the order of the help (T0.0a); the contract of Phase 1 completed where the specifications state more than the code holds; the `ingest --detach` that the plugin needs; the name that a report shows for a project (T0.13a); the plugin files; the test install | T0.0, T0.0a, T0.1–T0.34 with T0.13a (T0.0 has no commit; T0.17 is unused) | G0b before T0.0a; G2 at T0.34; G4 after T0.34 |
+| M0 | The names of ADR 0032 and the order of the help (T0.0a); the contract of Phase 1 completed where the specifications state more than the code holds; the `ingest --detach` that the plugin needs; the name that a report shows for a project (T0.13a); the check of two systems on one store folder (O-2, T0.0b); the plugin files; the test install | T0.0, T0.0a, T0.0b, T0.1–T0.34 with T0.13a (T0.0 has no commit; T0.17 is unused) | G0b before T0.0a; G2 at T0.34; G4 after T0.34 |
 | M1 | P2.1: the reader rule of ADR 0030, the first day of the week, weeks and months, the price and provider rows, the work-item rule (T1.4a, T1.4b), token usage, calendar time, the module `cost` with the list-price cost, `report period` with its text, record, and frozen reports | T1.1–T1.19, and the speed task T1.7a of D11 | G3 at T1.15; G4 after T1.19 |
 | M2 | P2.2: schema version 3, labels, `declared add usage`, declared usage, cost sources, actual cost and the division of a subscription, `--by-label` | T2.1–T2.20 | G4 after T2.20 |
 | M3 | P2.3: `config add price`, `config add model-provider` | T3.1–T3.2 | G4 after T3.2 |
@@ -600,8 +604,8 @@ owner).
 
 - [ ] **Step 1: Write the store test** (`tests/test_store_machines.py`, `StoreTests`; `architecture.md` › Tests ›
   Store tests: the segments, a purge, an append to the person configuration from each machine in turn, and a frozen
-  report). It is a regression test: the release 0.1.1 held these clauses on the computer (the note › What held, 3, 5,
-  and 7), so it passes before any code and keeps them in the suite. The module docstring gains its bullet.
+  report). It is a regression test: the release 0.1.1 held these clauses on the computer (the note › What held, 3, 4,
+  5, and 7), so it passes before any code and keeps them in the suite. The module docstring gains its bullet.
 
 ```python
     def test_two_machines_on_one_store_folder_read_whole_what_the_other_wrote(self) -> None:
@@ -669,9 +673,15 @@ owner).
   The figures by hand: the session of the tests gives 60 seconds of human time (the minimum attention before the
   prompt of 09:00) and 300 seconds of agent time (the turn from 09:00 to 09:05); the purge takes the answer, so the
   turn ends nowhere and the agent time is 0; the later prompt of 11:00 adds its 60 seconds: 120.
-- [ ] **Step 2: Run it and see it pass**: `python -I -m unittest discover -s tests -p "test_store_machines.py" -k
-  test_two_machines_on_one_store_folder`, then the full suite and `python -I tests/style.py`. A failure is a
-  divergence between the code and `ingestion.md` › Store: it is flagged as Step 6 says, never resolved here.
+- [ ] **Step 2: Run it and see it pass**:
+  `python -I -m unittest discover -s tests -p "test_store_machines.py" -k test_two_machines_on_one_store_folder`,
+  then the full suite and `python -I tests/style.py`. A failure is a divergence between the code and
+  `ingestion.md` › Store: it is flagged as Step 6 says, never resolved here.
+
+The implementer runs Steps 3 to 7 from its own shell on the computer of the owner, with a temporary home on each
+system (`USERPROFILE` and `LOCALAPPDATA` on the host; `HOME` and `XDG_*` in the environment); it asks the owner
+nothing, and T0.0b is no exception of `## Execution`.
+
 - [ ] **Step 3: Prepare two installs that touch nothing of the person** (the note › Method). On the computer of the
   owner: the wheel of the branch (`uv build` in the working tree) and a wheel of `tzdata`, copied with no network
   into a temporary folder; the Windows host and one WSL distribution whose Python is 3.11 or later (a distribution
@@ -683,8 +693,9 @@ owner).
   host: the host names it by its path, the environment through the folder where it mounts the drive of the host
   (`/mnt/<drive>/…`). Native logs: sessions of Claude Code written by hand with invented text and invented
   identifiers, in a temporary folder of each system; never the folders of native logs, the store, or the machine
-  configuration of the person. `setup --store <the one folder> --schedule no --native-logs
-  claude-code=<the temporary folder of the system>` runs on each system.
+  configuration of the person.
+  `setup --store <the one folder> --schedule no --native-logs claude-code=<the temporary folder of the system>`
+  runs on each system.
 - [ ] **Step 4: Repeat the clauses of the note › What held**, in its order, and stop at the first that fails:
   (1) `version` in the environment shows the version of the branch; (2) the two `setup` give two machine
   identifiers, the machine configuration of the environment stays in its machine-local folder, and the second
@@ -692,14 +703,14 @@ owner).
   `segments/<machine>/<YYYY-MM>.jsonl`, every name that the environment writes is valid on the host, and the lines
   of both end with LF; (4) `report day <day> --json` and `timesheet show <day> --json`, run on each system, are
   identical leaf by leaf, the size and the chained hash of each segment among them; (5) the other system reads the
-  same document after each command that writes: `config add project` from the environment, `declared add
-  manual-entry` from the environment, `declared retract` from the host, `report day --freeze` from the environment
-  (the name of the frozen file is valid on the host), and `machine label` from the environment; (6) forty invented
-  sessions by system, two `ingest` started by one command of the shell: both complete with no warning, and the two
-  segments are whole; (7) the host purges the key of an event of the environment: both systems read the same figures
-  at once, and the next ingestion of the environment that appends an event removes the blocked copy from its
-  segment; (8) the environment gives the local time with the offset of the host. The clause of `ingest --detach`
-  waits for T0.31: T0.34 Step 3 checks it in the environment.
+  same document after each command that writes: `config add project` from the environment,
+  `declared add manual-entry` from the environment, `declared retract` from the host, `report day --freeze` from
+  the environment (the name of the frozen file is valid on the host), and `machine label` from the environment;
+  (6) forty invented sessions by system, two `ingest` started by one command of the shell: both complete with no
+  warning, and the two segments are whole; (7) the host purges the key of an event of the environment: both
+  systems read the same figures at once, and the next ingestion of the environment that appends an event removes
+  the blocked copy from its segment; (8) the environment gives the local time with the offset of the host. The
+  clause of `ingest --detach` waits for T0.31: T0.34 Step 3 checks it in the environment.
 - [ ] **Step 5: Put the two systems back**: delete by hand the temporary homes, the virtual environments, the store
   folder, and the native logs of both systems; a distribution that the check started is stopped, one that ran before
   keeps running. No `setup` of the person runs.
@@ -1537,7 +1548,7 @@ class TestPeriodIndexes(unittest.TestCase):
                        tool="example_tool", session_id="session-1"),
                 _ledger_event("2026-11-30T11:00:00.000Z", "entry-uid",
                               start="2026-11-30T09:00:00.000Z",
-                              end="2026-11-30T09:00:30.000Z")], NOVEMBER)
+                              end="2026-11-30T09:30:00.000Z")], NOVEMBER)
             index = _RecordingIndex(store_folder / "index.sqlite")
             index.update(store_folder)
             purges = store.PurgeSet.from_events([])
@@ -2878,13 +2889,28 @@ in a Linux environment, the session that started it.
   `SessionEnd` hook ran at the end of the session; `last_detached.json` holds `detached: true`, then the document
   of the copy with new events; on Windows, the copy outlived Claude Code under its job object (D6).
   Then, in a Linux environment whose host is this machine (O-2; `product.md` › Phase 2, criterion 7): one WSL
-  distribution with Python 3.11 or later and the temporary home, the wheels, the store folder of the host, and the
-  invented native logs of T0.0b Step 3, with the wheel of this commit and a new invented session in its folder of
-  native logs; one command of the host, `wsl -d <distribution> -- <the command of the environment> ingest --detach`,
-  starts the copy and ends its session as it returns. Record, as yes or no: after that session ended, the
-  `last_detached.json` of the machine-local data folder of the environment holds `detached: true`, then the
-  document of the copy with the new events, so the copy outlived the session that started it. The environment is put
-  back as T0.0b Step 5 says.
+  distribution with Python 3.11 or later, Claude Code at the version of the host, and the temporary home, the wheels,
+  the store folder of the host, and the `setup` of T0.0b Step 3, with the wheel of this commit. Each command into the
+  distribution, from PowerShell (from Git Bash, with `MSYS_NO_PATHCONV=1`), has the form below, where `<wsl-home>` is
+  the temporary home of the distribution under `/tmp`: the process in the environment, and the copy that it starts,
+  inherit that home and write nothing into the real home of the distribution.
+
+  ```sh
+  wsl -d <distribution> -- env HOME=<wsl-home> XDG_STATE_HOME=<wsl-home>/state \
+      XDG_DATA_HOME=<wsl-home>/data XDG_CONFIG_HOME=<wsl-home>/config \
+      CLAUDE_CONFIG_DIR=<wsl-home>/claude \
+      AI_EFFORT_LEDGER_DEVELOPMENT=1 <command>
+  ```
+
+  In the distribution, the test install as on the host: `<wsl-home>/claude` is the temporary `CLAUDE_CONFIG_DIR`, whose
+  `projects` folder the `--native-logs` of that `setup` names (as Step 2 does on the host); the plugin installed by
+  the two `claude plugin` commands of this step (`marketplace add`, then `install` with
+  `--config ledger_command=<the absolute path of the command>`, the command of the virtual environment of the
+  distribution); one short interactive session of Claude Code with invented text, then its end. Record, as yes or
+  no: after that session ended, the `last_detached.json` of the machine-local data folder of the environment holds
+  `detached: true`, then the document of the copy with the new events, so the copy of `ingest --detach` outlived
+  the session of Claude Code that started it. A session is one in the sense of `GLOSSARY.md` › Session: a command
+  of the host that returns is no session. The environment is put back as T0.0b Step 5 says.
 - [ ] **Step 4: Put the machine back**: restore the machine configuration file by copy from the copy of Step 2, and
   run no `setup` (a `setup` of the development command would ingest into the store of the person); delete the
   temporary store and the temporary configuration folder by hand. Then write the dated note — the version of Claude
@@ -3298,15 +3324,15 @@ DECIMAL_TEXTS = (("0", True), ("12.50", True), ("20.123456789", True), (".5", Fa
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Read the two rows.** `person.py`: `_ENTRY_KEYS` gains `price` (`provider`, `model`, `currency`,
   `from`, `input_length_above`, `tokens`, `requests`, `price_factors`) and `model_provider` (`model`, `provider`,
-  `from`), and both leave `_LATER_PHASE`. `_price` reads `provider` and `model` as non-empty text, `currency` by
-  `is_currency`, `from` as a local date, `input_length_above` as a TOML integer or the basic string of a whole
-  number (None when absent), `tokens` and `requests` as inline tables from a text to decimal text, and
+  `from`), and both leave `_LATER_PHASE` and join `_NAMED_KEYS`. `_price` reads `provider` and `model` as non-empty
+  text, `currency` by `is_currency`, `from` as a local date, `input_length_above` as a TOML integer or the basic string
+  of a whole number (None when absent), `tokens` and `requests` as inline tables from a text to decimal text, and
   `price_factors` as an inline table of inline tables of decimal text; an entry with none of the three tables is
-  unreadable at its line (`configuration.md` › Format; D15, D16). The keys inside the three tables are names of
-  token categories, request types, price factors, and their values: never unknown (ADR 0030). `_provider` reads
-  `model`, `provider`, and `from`. `dated_fact_conflict` (T0.8) takes the two lists with their keys, the price
-  rows by `(provider, model, input_length_above, first)` and the provider rows by `(model, first)`; `cost` (T1.8)
-  stops with `DatedFactConflict` on the first pair of one key, before any figure (`command-line.md` › Exit codes).
+  unreadable at its line (`configuration.md` › Format; D15, D16). The keys inside the three tables are names of token
+  categories, request types, price factors, and their values: never unknown (ADR 0030). `_provider` reads `model`,
+  `provider`, and `from`. `dated_fact_conflict` (T0.8) takes the two lists with their keys, the price rows by
+  `(provider, model, input_length_above, first)` and the provider rows by `(model, first)`; `cost` (T1.8) stops with
+  `DatedFactConflict` on the first pair of one key, before any figure (`command-line.md` › Exit codes).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -5320,14 +5346,16 @@ def test_another_schema_version_builds_the_index_again(self):
   Run and see it fail. Then `src/ai_effort_ledger/index.py`: the table `meta` gains `schema_version`, written at each
   build (the row that `_ensure_schema` inserts and the row that `_wipe` writes); `_ensure_schema` gives True — the
   wipe and the build again that exist — when the column is missing or when its value differs from `SCHEMA_VERSION`.
-  "Differs", not "is lower": the index of a later ledger is then built again under an earlier ledger that knows the
-  column. A build again of the whole index, not a new reading of the rows `newer = 1` alone: this task changes the
-  reading of rows `newer = 0` too (`drop_unpaired_fields` on `declared_usage`), the build again covers the case from
-  version 1 to 2 and the change of row of T0.16, it uses a path that exists, and it costs one build by rise of version.
-  `INDEX_FORMAT` stays 1 (D10). Then the two edits of the specification: in `architecture.md` › Local index, "with
-  another index format" reads "with another index format or another schema version"; the open item of
-  `architecture.md` › To be confirmed on a ledger of another schema version goes. The task stops at this step until the
-  owner rules.
+  One mechanism: `_ensure_schema` reads the columns of `meta` by `PRAGMA table_info(meta)` and gives True when
+  `schema_version` is missing; its `CREATE TABLE IF NOT EXISTS meta` holds both columns; `_wipe` drops `meta` and
+  creates it with both columns before its `INSERT`. "Differs", not "is lower": the index of a later ledger is then
+  built again under an earlier ledger that knows the column. A build again of the whole index, not a new reading of
+  the rows `newer = 1` alone: this task changes the reading of rows `newer = 0` too (`drop_unpaired_fields` on
+  `declared_usage`), the build again covers the case from version 1 to 2 and the change of row of T0.16, it uses a
+  path that exists, and it costs one build by rise of version. `INDEX_FORMAT` stays 1 (D10). Then the two edits of the
+  specification: in `architecture.md` › Local index, "with another index format" reads "with another index format or
+  another schema version"; the open item of `architecture.md` › To be confirmed on a ledger of another schema version
+  goes. The task stops at this step until the owner rules.
 - [ ] **Step 5: Run and see it pass**, then the full suite and `python -I tests/style.py`. The tests of a newer version
   take `NEWER = SCHEMA_VERSION + 1` (`tests/test_events.py:12`; `tests/test_index.py:323,339` and
   `tests/test_selection.py:315,328` build theirs the same way), so they move with the constant and need no edit. The
@@ -5673,16 +5701,18 @@ manual entry without an interval declares a duration of one local day).
   line for a manual entry that holds fields of both forms, or neither form whole, at any schema version;
   `lowest_version("manual_entry", fields)` gives `3` when `fields` holds `day`, and `1` otherwise.
   (`cli/entry_actions.py`): `_entry_form(options: argparse.Namespace) -> str`, `"interval"` or `"duration"`, with the
-  stops of the form; `_duration_fields(local: days.LocalDays, options: argparse.Namespace, today: date) -> dict`, the
-  fields `day` and `duration`, checked. `declared add manual-entry` declares `--from`, `--to`, and `--mode` without
-  `required`, and `--day` (`read_day`) and `--duration` (`read_duration`); the help keys `help_option_entry_day` and
-  `help_option_entry_duration` (T2.4 gave `--duration` of declared usage the declared agent time).
+  stops of the form; `_duration_fields(local: days.LocalDays, options: argparse.Namespace, now: datetime) -> dict`, the
+  fields `day` and `duration`, checked (today is `local.local_day(now)`). `declared add manual-entry` declares
+  `--from`, `--to`, and `--mode` without `required`, and `--day` (`read_day`) and `--duration` (`read_duration`); the
+  help keys `help_option_entry_day` and `help_option_entry_duration` (T2.4 gave `--duration` of declared usage the
+  declared agent time).
 - Uses: `declared_add_manual_entry` (T0.0a), `_labels` (T2.3), `_project`, `_repository_identities` (T0.13a),
   `_work_item`, `_check_interval`, `_outcome`, `DayAfterToday` (`cli/entry_actions.py`); `MissingArgument`,
-  `ConflictingArguments`, `WrongValue`, `read_day`, `read_duration`, `check_values`, `declare`
-  (`cli/arguments.py`); `LocalDays.parse_day`, `local_day`, `day_parts`; `ledger_event`, `lowest_version` (T0.2,
-  T2.1); in the tests `sample_event`, `_broken_of` (`tests/test_events.py`), `_world_with_session`,
-  `build_context`, `run_action`, `stored_events`, `_stops`, `_missing`, `_conflicting`, `DAY` (`tests/test_cli.py`).
+  `ConflictingArguments`, `read_day`, `read_duration`, `check_values`, `declare` (`cli/arguments.py`); `WrongValue`
+  (`configuration/writes.py`, imported by `cli/arguments.py`); `LocalDays.parse_day`, `local_day`, `day_parts`;
+  `ledger_event`, `lowest_version` (T0.2, T2.1); in the tests `sample_event`, `_broken_of` (`tests/test_events.py`),
+  `_world_with_session`, `build_context`, `run_action`, `stored_events`, `_stops`, `_missing`, `_conflicting`, `DAY`
+  (`tests/test_cli.py`).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -5823,8 +5853,7 @@ on T2.4a, T2.4, T1.15, T0.14, T0.0a; marks — (O-5: a manual entry without an i
 
 **Files:**
 - Modify: `src/ai_effort_ledger/cli/entry_actions.py`, `src/ai_effort_ledger/reports/text.py`, `tests/test_cli.py`,
-  `tests/test_reports.py`
-- Modify: `src/ai_effort_ledger/index.py`, `tests/test_index.py`
+  `tests/test_reports.py`, `src/ai_effort_ledger/index.py`, `tests/test_index.py`
 - Create: `tests/fixtures/text/entries-declared-usage-en.txt` (hand-written, invented text)
 - No change in `src/ai_effort_ledger/declared.py`: a retraction cancels a declared usage by event key, as it does a
   manual entry (`selection.cancelled`).
@@ -5915,10 +5944,9 @@ def test_manual_entries_of_reads_the_entries_without_an_interval_by_their_day(se
         store.append_events(store_folder, MACHINE, [duration, interval, confirmation], NOVEMBER)
         index.update(store_folder)
         purges = store.PurgeSet.from_events([])
-        # a day given twice reads once; the entry with an interval and the confirmation are not
-        # among them
+        # the entry with an interval and the confirmation are not among them
         self.assertEqual([one["event_uid"] for one in index.manual_entries_of(
-            ["2026-11-28", "2026-11-28"], purges=purges)], ["entry-uid-1"])
+            ["2026-11-28"], purges=purges)], ["entry-uid-1"])
         self.assertEqual(index.manual_entries_of(["2026-11-29"], purges=purges), [])
         index.close()
 ```
@@ -6054,7 +6082,7 @@ def test_declared_usage_with_an_interval_divides_over_its_local_days(self):
                    duration=57600, model="model-a", tokens={"input": 17},
                    # in Rome: 1 hour on 29 November and 15 hours on 30 November
                    cost="1.50", currency="EUR")
-    parts = declared.declared_usage_parts([usage], rome_days())
+    parts = declared.declared_usage_parts([usage], support.rome_days())
     self.assertEqual([(part.day.isoformat(), part.duration, part.tokens, part.cost_units)
                       for part in parts],
                      [("2026-11-29", 3600, {"input": 1}, 93750),
@@ -6073,14 +6101,14 @@ def test_equal_remainders_go_to_the_earlier_day(self):
                    # two whole days
                    start="2026-11-29T23:00:00.000Z", end="2026-12-01T23:00:00.000Z",
                    tokens={"output": 5}, cost="0.000003", currency="EUR")
-    parts = declared.declared_usage_parts([usage], rome_days())
+    parts = declared.declared_usage_parts([usage], support.rome_days())
     self.assertEqual([(part.day.isoformat(), part.tokens["output"], part.cost_units)
                       for part in parts],
                      [("2026-11-30", 3, 2), ("2026-12-01", 2, 1)])
 
 def test_declared_usage_without_an_interval_is_one_part_on_the_day_of_its_timestamp(self):
     usage = _usage("2026-11-29T23:30:00.000Z", "usage-uid-3", duration=600)   # 30 November in Rome
-    parts = declared.declared_usage_parts([usage], rome_days())
+    parts = declared.declared_usage_parts([usage], support.rome_days())
     self.assertEqual(len(parts), 1)
     self.assertEqual((parts[0].day.isoformat(), parts[0].duration, parts[0].cost_units,
                       parts[0].tokens),
@@ -6148,15 +6176,16 @@ entry without an interval; P2-30: the manual entries with an interval at each id
 
 **Interfaces:**
 - Produces: `class ManualDuration(NamedTuple)`: `day: date`, `duration: int` (milliseconds, D12), `entry: Event`
-  (`metrics/classes.py`, exported by `metrics`); `Metrics.durations: list[ManualDuration]` (last, `[]` by default, D13):
-  the manual entries without an interval, in the order of the stream; `compute_metrics` gives `manual_parts` the entries
-  that hold `start` alone. `BucketFigures.durations: int` (last, `0` by default, D13; `attribution/split.py`): the
-  milliseconds of the manual entries without an interval of the holder in the window, which `with_manual` holds and
-  `human_time` and the activity classes do not. `Selection.manual_entries` also holds the manual entries without an
-  interval whose `day` is a day of the period. The note key `durations_in_no_activity_class` in `language` (en, it), in
-  `NOTE_KEYS`. `Metrics.manual_entries: list[Event]` (last, `[]` by default, D13): the manual entries with an interval
-  that `compute_metrics` received, in the order of the stream, also those that the measured time covers whole;
-  `Attribution.manual_entries` (a property: those of its metrics);
+  (`metrics/classes.py`, exported by `metrics`); `Metrics.durations: list[ManualDuration]` (`[]` by default, D13;
+  the two new fields of `Metrics` are last, `durations` then `manual_entries`): the manual entries without an
+  interval, in the order of the stream; `compute_metrics` gives `manual_parts` the entries that hold `start` alone.
+  `BucketFigures.durations: int` (last, `0` by default, D13; `attribution/split.py`): the sum of the milliseconds of
+  the manual entries without an interval of the holder in the window, which `with_manual` holds and `human_time` and
+  the activity classes do not. `Selection.manual_entries` also holds the manual entries without an interval whose
+  `day` is a day of the period. The note key `durations_in_no_activity_class` in `language` (en, it), in
+  `NOTE_KEYS`. `Metrics.manual_entries: list[Event]` (last, after `durations`, `[]` by default, D13): the manual
+  entries with an interval that `compute_metrics` received, in the order of the stream, also those that the measured
+  time covers whole; `Attribution.manual_entries` (a property: those of its metrics);
   `with_manual_at_idle_gaps(stream: Stream, manual_entries: Sequence[Event],`
   `parameters: MetricsParameters, window: Sequence[Span]) -> dict[int, int]` (`metrics/classes.py`, exported by
   `metrics`): for each idle gap of `IDLE_GAPS_OF_UNCERTAINTY` and the idle gap in use, the milliseconds inside the
@@ -6190,25 +6219,27 @@ def test_a_manual_entry_without_an_interval_adds_its_duration_to_its_day(self):
     signal = _signal(_at("10:00"), "uid-signal", repo_hint=_ALPHA)
     entries = [_duration_entry("uid-alpha", 5400, project=_ALPHA),
                _duration_entry("uid-story", 1800, project=_BETA, work_item="story"),
+               _duration_entry("uid-story-2", 600, project=_BETA, work_item="story"),
                _duration_entry("uid-other-day", 600, day=date(2026, 6, 14), project=_ALPHA)]
     figures, report = _figures_of([signal], manual_entries=entries)
     timesheet = figures.timesheet
     # alpha: 60 s measured (the minimum attention before 10:00) + 5400 s = 5460 s; the work item
-    # of beta holds its 1800 s alone; the entry of 14 June counts on its own day only
+    # of beta holds its two durations alone, 1800 s + 600 s = 2400 s: a sum, never a union of
+    # two spans of one anchor; the entry of 14 June counts on its own day only
     self.assertEqual(timesheet.lines, [TimesheetLine((_ALPHA, None), 60, 5460, None),
-                                       TimesheetLine((_BETA, "story"), 0, 1800, None)])
-    self.assertEqual((timesheet.total, timesheet.measured_total), (7260, 60))
-    # the proposal at 15 min: 5460 s -> 7 units = 6300 s; 1800 s -> 2 units = 1800 s
+                                       TimesheetLine((_BETA, "story"), 0, 2400, None)])
+    self.assertEqual((timesheet.total, timesheet.measured_total), (7860, 60))
+    # the proposal at 15 min: 5460 s -> 7 units = 6300 s; 2400 s -> 3 units = 2700 s
     self.assertEqual(proposal({line.bucket: line.with_manual for line in timesheet.lines}, 900),
-                     {(_ALPHA, None): 6300, (_BETA, "story"): 1800})
+                     {(_ALPHA, None): 6300, (_BETA, "story"): 2700})
     # no instants: the split rule, the classes, and the overlap warnings leave the durations out
     person = figures.person
     self.assertEqual((person.human_time, person.with_manual, person.durations),
-                     (60_000, 7_260_000, 7_200_000))
+                     (60_000, 7_860_000, 7_800_000))
     self.assertEqual(person.activity_classes["person_only"]
-                     + person.activity_classes["supervised"], 60_000)   # 7 260 000 - 7 200 000
+                     + person.activity_classes["supervised"], 60_000)   # 7 860 000 - 7 800 000
     self.assertEqual((figures.projects[_BETA].human_time, figures.projects[_BETA].with_manual),
-                     (0, 1_800_000))
+                     (0, 2_400_000))
     self.assertEqual(figures.projects[_BETA].activity_classes,
                      {"person_only": 0, "supervised": 0, "unattended": 0, "blocked": 0})
     self.assertNotIn("manual_entry_overlap", [one["code"] for one in report.warnings])
@@ -6350,27 +6381,32 @@ def test_report_day_divides_the_human_time_less_the_durations_between_the_classe
   `manual_entries` the result of `index.manual_entries_of(_day_names(first, last), purges=purges)`, the cancelled
   keys left out, and sorts the list by `timestamp`, equal instants by event key; `intervals_between` keeps the
   entries with an interval, since an entry without one holds no `start`.
-- [ ] **Step 4: Count the durations** (`metrics.md` › Human time, › Activity classes, › Attribution). In `metrics`,
+- [ ]  **Step 4: Count the durations** (`metrics.md` › Human time, › Activity classes, › Attribution). In `metrics`,
   `compute_metrics` gives each manual entry that holds `day` a `ManualDuration` (its `day` as a date, its `duration`
-  times 1000) and the others to `manual_parts`, so no duration meets `_entry_span`, the overlaps, or the classes.
-  In `attribution`, `attribute` anchors each duration at the start of its local day, the first instant of
-  `days.day_parts(day)`, in milliseconds; `_buckets_inside` adds the milliseconds of each duration whose anchor lies
-  in the window to the dimension `durations` (in `_DIMENSIONS`) of the bucket that the entry declares
-  (`(entry.get("project"), entry.get("work_item"))`, the bucket of every manual entry); `_figures_of` and
-  `person_figures` give `with_manual` as the total of the manual spans plus the durations, and `durations`;
-  `human_time`, the split rule, and the activity classes take no part. A window of a local day holds the start of
-  that day, and the window of a period the start of each of its days, so `figures`, `project_figures`,
-  `person_figures`, and the groups of T2.19 count a duration in the window of its day and in no other; a holder
-  that only a duration gives has every class at 0. In `declared`, `day_figures` takes the durations through
-  `with_manual`: the lines, the total of a measured day, and the proposal; `_idle_gaps` adds the whole seconds of
-  `person.durations` at each idle gap (`metrics.md` › Uncertainty). On a declared day the durations stay in the
-  evidence, as the other manual entries do. `_idle_gaps` also combines each manual entry with an interval by its mode
-  at each idle gap (ruling P2-30 of 2026-11-30: a code fix, no change to the page): it takes
-  `attribution.manual_entries` and calls `with_manual_at_idle_gaps`, where, for each idle gap, the measured human time
-  is that of `human_intervals` at that idle gap over the events near the window (`_near`, as
-  `human_time_at_idle_gaps` reads them), an entry in mode `overlapping` joins it by union, and an entry in mode
-  `additional` counts where it does not overlap it (`manual_parts` against that measured time); then it adds the
-  durations. The row of the idle gap in use equals the human time of the day.
+  times 1000) and the others to `manual_parts`, so no duration meets `_entry_span`, the overlaps, or the classes. In
+  `attribution`, `attribute` anchors each duration at the start of its local day, the first instant of
+  `days.day_parts(day)`, in milliseconds; `_buckets_inside` adds the milliseconds of each duration whose anchor lies in
+  the window to the dimension `durations` (in `_DIMENSIONS`) of the bucket that the entry declares
+  (`(entry.get("project"), entry.get("work_item"))`, the bucket of every manual entry). The dimension holds each
+  duration as an `int` (the mapping of a bucket holds `durations` as a `list[int]` beside its lists of `Piece`, which
+  does not change, so `total` never receives a duration), never a span: `total` measures a union, and every duration of
+  one day has the same anchor, so two durations of one holder held as spans would count as the longer one. `_figures_of`
+  gives `durations` as the sum of that list and `with_manual` as `total(held["manual"])` plus that sum;
+  `project_figures` merges the lists of its buckets, so it sums them too; `person_figures` sums the durations whose
+  anchor lies in the window and gives `with_manual` as the total of the manual spans plus that sum, and `durations`;
+  `human_time`, the split rule, and the activity classes take no part. A window of a local day holds the start of that
+  day, and the window of a period the start of each of its days, so `figures`, `project_figures`, `person_figures`, and
+  the groups of T2.19 count a duration in the window of its day and in no other; a holder that only a duration gives has
+  every class at 0. In `declared`, `day_figures` takes the durations through `with_manual`: the lines, the total of a
+  measured day, and the proposal; `_idle_gaps` adds the whole seconds of `person.durations` at each idle gap
+  (`metrics.md` › Uncertainty). On a declared day the durations stay in the evidence, as the other manual entries do.
+  `_idle_gaps` also combines each manual entry with an interval by its mode at each idle gap (ruling P2-30 of
+  2026-11-30: a code fix, no change to the page): it takes `attribution.manual_entries` and calls
+  `with_manual_at_idle_gaps`, where, for each idle gap, the measured human time is that of `human_intervals` at that
+  idle gap over the events near the window (`_near`, as `human_time_at_idle_gaps` reads them), an entry in mode
+  `overlapping` joins it by union, and an entry in mode `additional` counts where it does not overlap it (`manual_parts`
+  against that measured time); then it adds the durations. The row of the idle gap in use equals the human time of the
+  day.
 - [ ] **Step 5: The report** (`command-line.md` › Reports). `_measures` divides `human_time` less
   `_seconds(held.durations)` between person only and supervised, and, for the person, the whole seconds of its
   classes less that same figure among unattended, blocked, and idle; the document gains no key. The text of
@@ -6418,7 +6454,7 @@ def test_declared_values_hold_the_parts_of_the_period(self):          # tests/te
     usage = _usage("2026-11-29T21:00:00.000Z", "usage-uid-1", work_item="feature-a",
                    start="2026-11-29T22:00:00.000Z", end="2026-11-30T14:00:00.000Z",
                    duration=57600, model="model-a", tokens={"input": 17})
-    parts = declared.declared_usage_parts([usage], rome_days())
+    parts = declared.declared_usage_parts([usage], support.rome_days())
     one_day = declared.declared_values(parts, date(2026, 11, 30), date(2026, 11, 30))
     self.assertEqual(one_day.agent_time, {("project-a", "feature-a"): 54000})
     self.assertEqual(one_day.tokens, {("project-a", "feature-a"): {"model-a": {"input": 16}}})
@@ -6580,7 +6616,7 @@ reader cannot accept), › To be confirmed (the keys of type `imported`); `comma
   `to`, and `tool`; `subscription` also `fee`, `currency`, `billing_period`, and `renewal_day`); `is_fee(text: str) ->
   bool` in `configuration/forms.py` (a decimal with at most six decimals).
 - Uses: `_entries`, `_text`, `_day`, `_optional_day`, `ConfigurationUnreadable`, `_leave_out_unnamed` (T1.1),
-  `is_currency`, `is_decimal`, `dated_fact_conflict` (T0.8); `report_record` (`reports/record.py`);
+  `is_currency`, `is_decimal` (T1.4), `dated_fact_conflict` (T0.8); `report_record` (`reports/record.py`);
   `_record_changes` (`reports/frozen.py`).
 
 - [ ] **Step 1: Write the failing tests**:
@@ -7005,7 +7041,7 @@ def test_billing_usage_covers_the_periods_outside_the_report(self):
     # and one without are read; a retracted one is not; a period before the earliest time-zone
     # entry stops with
     # NoLocalDay, as the report does
-    given = select_billing_usage(own, store_folder, rome_days(),
+    given = select_billing_usage(own, store_folder, support.rome_days(),
                                  [(date(2026, 11, 25), date(2026, 12, 24))],
                                  _select(store_folder, own))
     self.assertEqual([one["event_uid"] for one in given.outputs], ["output-uid-1", "output-uid-2"])
@@ -7038,7 +7074,7 @@ def test_a_newer_tool_call_in_the_window_of_the_billing_period_gives_no_warning(
         report = _select(store_folder)
         own = LocalIndex(store_folder / "index.sqlite")
         try:
-            given = select_billing_usage(own, store_folder, rome_days(),
+            given = select_billing_usage(own, store_folder, support.rome_days(),
                                          [(date(2026, 11, 25), date(2026, 12, 24))], report)
             # asked with any kind, the window of the billing period holds that line
             self.assertTrue(own.newer_between(support.utc("2026-11-24T23:00"),
@@ -7753,7 +7789,8 @@ O-5: `ManualEntryScenario`, a manual entry without an interval beside measured h
 **Interfaces:**
 - Produces: the classes `DeclaredUsageScenario`, `SubscriptionScenario`, `LabelScenario`, and `ManualEntryScenario`
   in `tests/test_scenarios.py`, each with its values computed by hand in a comment above the assertion, and their
-  helpers `_PROVIDERS`, `_subscription`, `_declared`, `_labelled_session`, and `_session_with_a_duration`.
+  helpers `_PROVIDERS`, `_subscription`, `_declared`, `_labelled_session`, `_session_with_a_duration`, and
+  `_day_window`.
 - Uses: `declared_usage_parts`, `declared_values` (T2.7, T2.8); `Usage`, `usage_of_parts`, `match_cost_sources`,
   `billing_periods`, `allocate_period`, `actual_cost_figures` (T2.12–T2.17); `ProviderTable` (T1.8);
   `CostSource` (T2.10); `grouped_figures` (T2.19); `BucketFigures.durations` (T2.7a); the helpers of the module
@@ -7958,8 +7995,8 @@ class ManualEntryScenario(unittest.TestCase):
         self.assertEqual(_minutes(person.activity_classes["person_only"]
                                   + person.activity_classes["supervised"]), 50.0)
         # the proposal at 15 min: 3000 s -> 3600 s, 2700 s -> 2700 s
-        seconds = {bucket: declared.whole_seconds(one.with_manual)
-                   for bucket, one in figures.items()}
+        by_manual = {bucket: one.with_manual for bucket, one in figures.items()}
+        seconds = declared.whole_seconds(by_manual, by_manual)
         self.assertEqual(declared.proposal(seconds, 900),
                          {("acme/alpha", None): 3600, ("acme/beta", None): 2700})
         # by `team`: "Invented A" 30 min (the annotation), no text 20 min (the interval),
@@ -7984,8 +8021,9 @@ The helper `_session_with_a_duration() -> tuple[split.Attribution, list[Span]]` 
 `project="acme/alpha"`, and one manual entry without an interval (ADR 0034) written by hand as the command writes
 it: `schema_version` 3, `timestamp` `2026-11-20T09:00:00.000Z`, `day` `2026-11-19`, `duration` 2700, `project`
 `"acme/beta"`, `labels={"team": "Invented B"}`, no `start`, `end`, or `manual_mode`. `support.scenario` takes the
-two entries; the attribution takes the person of `_person` with the label key `team`. `_day_window(day: date) ->
-list[Span]` gives the window of a local day in `Etc/UTC`, as the window of `_labelled_session`.
+two entries; the attribution takes the person of `_person` with the label key `team`.
+`_day_window(day: date) -> list[Span]` gives the window of a local day in `Etc/UTC`, as the window of
+`_labelled_session`.
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Nothing to build:** the scenarios run the code of T2.6–T2.19. A scenario that fails shows a fault of the
@@ -8032,7 +8070,7 @@ D30 (a key given twice; closes R3-F09); marks —.
   from the first (the key of an entry to the option that gives it: `tokens`→`token_price`, `requests`→`request_price`,
   `price_factors`→`multiplier`), which the remap of a wrong value in `config_add` reads.
 - Uses: `basic_string`, `_entry_text`, `_CHECKS`, `WrongValue` (`configuration/writes.py`); `is_currency`,
-  `is_decimal`, `PriceRow`, `dated_fact_conflict` (T0.8); `DatedFactConflict` (T0.8); `_values`, `_dated`,
+  `is_decimal`, `PriceRow` (T1.4); `dated_fact_conflict`, `DatedFactConflict` (T0.8); `_values`, `_dated`,
   `_OPTION_KEYS`, `_REQUIRED` (`cli/store_actions.py`); `--provider`, `--currency`, `--from` of `config add` (T2.11).
 
 - [ ] **Step 1: Write the failing tests**:
@@ -8097,12 +8135,11 @@ basic string.
   that the mapping gives for its dest is not in `ENTRY_KEYS[entry]` (so `--token-price` with the entry
   `model-provider` stops with `ConflictingArguments`, T3.2); its inverse, `_OPTION_OF_ENTRY_KEY`, is made from it,
   and the remap in `config_add` reads it: a wrong value of `tokens`, `requests`, or `price_factors` is turned back
-  into the option that gave it. The split follows
-  `command-line.md` › Form: the name of a token category or of
-  a request type is free text on the left, so `--token-price` and `--request-price` split at the last `=`; the value of
+  into the option that gave it. The split follows `command-line.md` › Form: the name of a token category or of a
+  request type is free text on the left, so `--token-price` and `--request-price` split at the last `=`; the value of
   a factor is free text on the right, so `--multiplier` splits at the first `=` and its decimal follows the last `:`.
-  Before the append, `dated_fact_conflict` on the rows of the file and the new one, keyed by `(provider, model,
-  input_length_above, first)`, stops a pair with `DatedFactConflict` (T0.8).
+  Before the append, `dated_fact_conflict` on the rows of the file and the new one, keyed by
+  `(provider, model, input_length_above, first)`, stops a pair with `DatedFactConflict` (T0.8).
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`. The two expected files
   `help_config-add.txt` gain the lines of the new options.
 - [ ] **Step 5: Checkpoint.**
@@ -8121,7 +8158,7 @@ depends on T3.1; marks [gate] G4.
 **Interfaces:**
 - Produces: `ENTRY_KEYS["model_provider"] = ("model", "provider", "from")`; `_CHECKS["model_provider"]` (`model` and
   `provider` a non-empty text, `from` a day); `_REQUIRED["model_provider"] = ("model", "provider", "from")`.
-- Uses: `ProviderRow`, `PersonConfiguration.providers`, `dated_fact_conflict` (T0.8); `DatedFactConflict` (T0.8);
+- Uses: `ProviderRow`, `PersonConfiguration.providers` (T1.4); `dated_fact_conflict`, `DatedFactConflict` (T0.8);
   `append_entry` (T3.1); the options `--model` (T3.1), `--provider`, and `--from` (T2.11) of `config add`.
 
 - [ ] **Step 1: Write the failing tests**:
@@ -8185,7 +8222,7 @@ marks —.
   of the file; after `cost_sources`, D13); `FIRST_VERSIONS: dict[str, str]` in `configuration/person.py`, in `__all__`:
   `{"work_item_type": "0.1.2", "work_item_rule": "0.1.2"}`; `first_version(entry: str) -> str` (the value of
   `FIRST_VERSIONS`, else `"0.1.0"`).
-- Uses: `_entries`, `_text`, `_ENTRY_KEYS`, `_NAMED_KEYS`, `ConfigurationUnreadable`, `_leave_out_unnamed` (T1.1).
+- Uses: `_entries`, `_text`, `_ENTRY_KEYS`, `ConfigurationUnreadable`, `_leave_out_unnamed` (T1.1).
 
 - [ ] **Step 1: Write the failing tests**:
 
@@ -8220,12 +8257,13 @@ def test_the_first_version_of_each_entry(self) -> None:
 ```
 
 - [ ] **Step 2: Run and see it fail.**
-- [ ] **Step 3: Read the entry** (`configuration.md` › Format). `work_item_type` leaves `_LATER_PHASE` and joins
-  `_ENTRY_KEYS` (`frozenset({"name"})`); `_work_item_type(entry, path, line) -> str` reads `name` with `_text`; a key
-  that the entry does not take goes by the rule of T1.1. `FIRST_VERSIONS` holds the two entries whose first version is
-  above 0.1.0, `work_item_type` and `work_item_rule` (T4.2 reads it), as the page says (ADR 0030, ADR 0033): versions
-  0.1.0 and 0.1.1 stop on each, which they do not know, and the warning of T4.2 reads this table. The spec names no
-  check of a duplicate type, so the allow-list holds it twice.
+- [ ] **Step 3: Read the entry** (`configuration.md` › Format). `work_item_type`, in `_NAMED_KEYS` since T1.1 and no
+  entry of `_LATER_PHASE` (T1.4a), joins `_ENTRY_KEYS` (`frozenset({"name"})`);
+  `_work_item_type(entry, path, line) -> str` reads `name` with `_text`; a key that the entry does not take goes by the
+  rule of T1.1. `FIRST_VERSIONS` holds the two entries whose first version is above 0.1.0, `work_item_type` and
+  `work_item_rule` (T4.2 reads it), as the page says (ADR 0030, ADR 0033): versions 0.1.0 and 0.1.1 stop on each, which
+  they do not know, and the warning of T4.2 reads this table. The spec names no check of a duplicate type, so the
+  allow-list holds it twice.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`.
 - [ ] **Step 5: Checkpoint.**
 
@@ -8297,15 +8335,16 @@ def test_config_add_work_item_rule_warns_a_machine_of_0_1_1(self) -> None:   # t
 
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: Warn after the append** (`configuration.md` › Format). `newest_writer_versions` lists the segments of
-  each machine, takes the newest by name, and reads its lines from the end until one decodes as an event (a machine
-  whose newest segment holds no event reads the one before it); a machine with no event is absent, so it gives no
-  warning. `_unreadable_by` compares each version with `first_version(entry)` through `version_key`, so a development
-  version comes before the release of its number (`0.1.2.dev0` is named for `[[work_item_type]]`); each machine below it
-  gives one warning with its label (`machine_labels`; `machine_label` absent when the store holds none) and the version,
-  in the order of the machine identifiers. `config_add` adds the warnings to its outcome after the append; they change
-  no exit code. The code joins `language` with its two texts; the text shows the label, or the identifier when there is
-  none. The test through `config add work-item-rule` is here, since T1.4a brings the command before this task; the test
-  through `config add work-item-type` comes with that command (T4.3). Last, the sentence of D21 in
+  each machine, takes the newest by name, and reads its lines from the end until one decodes as an event of a schema
+  version that the reader reads (a machine whose newest segment holds no event reads the one before it); a machine with
+  no event is absent, so it gives no warning. `_unreadable_by` compares each version with `first_version(entry)`
+  through `version_key`, so a development version comes before the release of its number (`0.1.2.dev0` is named for
+  `[[work_item_type]]`); each machine below it gives one warning with its label (`machine_labels`; `machine_label`
+  absent when the store holds none) and the version, in the order of the machine identifiers. `config_add` adds the
+  warnings to its outcome after the append; they change no exit code. The code joins `language` with its two texts;
+  the text shows the label, or the identifier when there is none. The test through `config add work-item-rule` is
+  here, since T1.4a brings the command before this task; the test through `config add work-item-type` comes with that
+  command (T4.3). Last, the sentence of D21 in
   `configuration.md` › Format, after the sentence that ends "by its events alone": "The newest event of a machine is
   the last line of its newest segment that decodes as an event of a schema version that the reader reads: a broken
   line and a line of a newer schema version do not count; it is read from the store without the local index; newest
@@ -8629,7 +8668,8 @@ def test_a_retracted_estimate_does_not_count(self) -> None:
   T2.7, which is the start of its day without an interval). `estimate_that_counts` gives the latest estimate whose
   `timestamp` comes strictly before that instant; `estimates_after_work` warns for each work item with an active day
   in the period that holds at least one estimate, when none counts; a work item with no event of work or no estimate
-  warns not. The pipeline of `report period` adds the warnings; the exit code stays 0. Only `report period` warns.
+  warns not. The pipeline of `report period` gives `active_buckets(...)` of the figures of its days to
+  `estimates_after_work` as `active`, and adds the warnings; the exit code stays 0. Only `report period` warns.
 - [ ] **Step 4: Run and see it pass**, then the full suite and `python -I tests/style.py`
   (`tests/test_language.py::test_codes_are_the_table_of_the_spec` takes the code).
 - [ ] **Step 5: Checkpoint.** Gate G4 (end of Milestone 4): the owner says whether to push the branch; the six jobs of
@@ -9032,7 +9072,8 @@ structure; `command-line.md` › Setup, › Commands (`ingest` with `--detach`);
 **Files:**
 - Modify: `pyproject.toml`, `plugin/.claude-plugin/plugin.json` (the `version`), `README.md` (› Install),
   `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/spec/architecture.md` (› Release, step 4: the sentence of
-  D36)
+  D36), and only when a clause of Step 2 fails, `docs/spec/ingestion.md` (› To be confirmed; T0.0b Step 6)
+- Create: only when a clause of Step 2 fails, `docs/research/wsl-store-folder-check-<YYYY-MM>.md` (T0.0b Step 6)
 
 - [ ] **Step 1: Set the release version** `0.1.2`, without the development mark, in `pyproject.toml`, in the `version`
   of `plugin/.claude-plugin/plugin.json`, and in each version of `README.md` › Install — the sentence and the two
@@ -9048,9 +9089,9 @@ structure; `command-line.md` › Setup, › Commands (`ingest` with `--detach`);
   in the command of the entry, and the ingestion at its time opens no window. The check of the two systems on one
   store folder runs again with the release (O-2): the world of T0.0b Step 3 with the wheel of the release version of
   Step 1 and no `AI_EFFORT_LEDGER_DEVELOPMENT`, the eight clauses of T0.0b Step 4, and in the environment the clause
-  of T0.34 Step 3 (the copy of `ingest --detach` outlives the session that started it); then the put-back of T0.0b
-  Step 5. A clause that fails is flagged as T0.0b Step 6 says and stops the release for the owner. The step is the
-  first stop of gate G7.
+  of T0.34 Step 3 (the copy of `ingest --detach` outlives the session of Claude Code that started it); then the put-back
+  of T0.0b Step 5. A clause that fails is flagged as T0.0b Step 6 says and stops the release for the owner. The step is
+  the first stop of gate G7.
 - [ ] **Step 3: Gate G7.** The owner runs the check of criterion 7 by hand, in the whole world of T0.34 Step 2, built
   again after the put-back of Step 2 (D8), with the release version of Step 1 in place of the version with the
   development mark: first a copy, aside, of the machine configuration file (`machine.toml` of the machine-local data
@@ -9060,19 +9101,18 @@ structure; `command-line.md` › Setup, › Commands (`ingest` with `--detach`);
   folder of the session whether or not it exists yet. The person configuration of the temporary store takes a short
   settle time: the single value `settle_time` (`configuration.md` › Format), such as `"1min"`, in place of the
   default `"4h"`. The line `settle_time = "1min"` stands at the top of the person configuration, before its first table.
-  The plugin comes from the working tree with no marketplace. Claude Code starts
-  from a shell whose `PATH` puts the folder of the scripts of the `.venv` first, and `ai-effort-ledger version` in
-  that shell shows `0.1.2`, the release version of Step 1, before the session, so the session calls the release
-  version and no other install. One session starts with `claude --plugin-dir <folder>`, where `<folder>` is the
-  folder `plugin/` of the working tree, and the plugin loads from that folder for that session
-  (`claude-code-plugin-2026-11.md` › 2). At the end of the session, the store holds the complete events of the
-  session with no scheduled ingestion, and the hook returns before the ingestion ends. After the settle time, a
-  plain `ingest`: the count of events of the session grows, because an event that was not complete yet, such as the
-  last response, enters at the first ingestion after the settle time (the third clause). Then the put-back of
-  T0.34 Step 4: the machine configuration file is restored by copy from the copy aside, no `setup` runs, and the
-  temporary store and the temporary configuration folder are deleted by hand. The check reads counts of events of
-  the session alone: the temporary store also holds the events of the folders that the machine configuration
-  already listed. No text of the session leaves the machine (`CLAUDE.md` › Privacy).
+  The plugin comes from the working tree with no marketplace. Claude Code starts from a shell whose `PATH` puts the
+  folder of the scripts of the `.venv` first, and `ai-effort-ledger version` in that shell shows `0.1.2`, the release
+  version of Step 1, before the session, so the session calls the release version and no other install. One session
+  starts with `claude --plugin-dir <folder>`, where `<folder>` is the folder `plugin/` of the working tree, and the
+  plugin loads from that folder for that session (`claude-code-plugin-2026-11.md` › 2). At the end of the session, the
+  store holds the complete events of the session with no scheduled ingestion, and the hook returns before the ingestion
+  ends. After the settle time, a plain `ingest`: the count of events of the session grows, because an event that was not
+  complete yet, such as the last response, enters at the first ingestion after the settle time (the third clause). Then
+  the put-back of T0.34 Step 4: the machine configuration file is restored by copy from the copy aside, no `setup` runs,
+  and the temporary store and the temporary configuration folder are deleted by hand. The check reads counts of events
+  of the session alone: the temporary store also holds the events of the folders that the machine configuration already
+  listed. No text of the session leaves the machine (`CLAUDE.md` › Privacy).
 - [ ] **Step 4: Record in the note of step 2** (the benchmark note) that the checks held, on which operating systems,
   that the check of the two systems on one store folder held with the release (Step 2), and that the count of events
   of the session grew at the plain `ingest` of Step 3, without their numbers. No commit
@@ -9494,6 +9534,6 @@ that the steps of the task name: they are not listed here.
 | T5.4 | `tests/test_benchmark.py` | `tests/benchmark.py` | — |
 | T5.5 | — | `README.md` | — |
 | T6.1 | `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/research/shipped-rows-v0.1.2-<yyyy>-<mm>.md` | `src/ai_effort_ledger/cost/shipped.py`, `tests/test_cost.py` | — |
-| T6.2 | — | `pyproject.toml`, `plugin/.claude-plugin/plugin.json`, `README.md`, `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/spec/architecture.md` | — |
+| T6.2 | `docs/research/wsl-store-folder-check-<YYYY-MM>.md` | `pyproject.toml`, `plugin/.claude-plugin/plugin.json`, `README.md`, `docs/research/benchmark-v0.1.2-<yyyy>-<mm>.md`, `docs/spec/architecture.md`, `docs/spec/ingestion.md` | — |
 | T6.3 | — | `pyproject.toml`, `plugin/.claude-plugin/plugin.json` | — |
 | T6.4 | — | `.claude-plugin/marketplace.json`, `tests/test_plugin.py` | — |
