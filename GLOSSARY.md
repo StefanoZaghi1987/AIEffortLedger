@@ -243,10 +243,10 @@ _Avoid_: lead time
 
 **Event of work**:
 An event attributed to a work item that records work, from any source: human signals, agent events, tool events,
-decisions, manual entries by the local days of their interval, timesheet entries by their day, and declared usage (Phase
-2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification is not work either,
-except a headless prompt that the report counts as a human signal. The first and the last event of work give the
-calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
+decisions, manual entries by the local days of their interval or by their day, timesheet entries by their day, and
+declared usage (Phase 2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification
+is not work either, except a headless prompt that the report counts as a human signal. The first and the last event of
+work give the calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
 _Italian_: evento di lavoro
 
 **Active day**:
@@ -338,8 +338,8 @@ behind it; 1 when no two agents work at the same instant.
 _Italian_: rapporto di parallelismo
 
 **Manual entry**:
-An interval of human time that a person declares because no source recorded it; it is either additional to or
-overlapping with measured human time.
+Human time of a local day that a person declares because no source recorded it: an interval, which is either additional
+to or overlapping with measured human time, or a duration of the day with no interval (Phase 2), which is additional.
 _Italian_: registrazione manuale
 _Avoid_: estimated day, giorno stimato, fixed summary
 
@@ -362,8 +362,8 @@ that is not retracted gives all the timesheet entries of that day.
 _Italian_: conferma del registro attività
 
 **Measured day**:
-A day with no timesheet confirmation that is not retracted: its human time is the union of measured human time and
-manual entries.
+A day with no timesheet confirmation that is not retracted: its human time is the union of measured human time and the
+intervals of manual entries, plus the durations of the manual entries without an interval.
 _Italian_: giorno misurato
 
 **Declared day**:

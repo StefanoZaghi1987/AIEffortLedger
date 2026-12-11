@@ -20,12 +20,12 @@ so agent time can be longer than the clock time in which it happens; activity cl
 
 Every quantity adds up over the parts that a report shows, because each thing that a quantity counts takes one
 attribution: each instant of measured human time goes to one human signal through the split rule, each instant of a
-manual entry takes its attribution where it applies, each part of a turn takes the attribution of the event that ends
-it, and each agent output and each part of declared usage (Phase 2) takes one. The blocked time does not always add up:
-a decision request keeps its whole interval, and the decision requests of two parts can cover the same instant, so the
-blocked time of the parts can add up to more than the blocked time of the person (see Blocked time). Calendar time
-(Phase 2), the parallel ratio, and the shares do not add up; the activity classes of the projects do not always add up
-(see Activity classes).
+manual entry takes its attribution where it applies, the duration of a manual entry without an interval (Phase 2) takes
+its own, each part of a turn takes the attribution of the event that ends it, and each agent output and each part of
+declared usage (Phase 2) takes one. The blocked time does not always add up: a decision request keeps its whole
+interval, and the decision requests of two parts can cover the same instant, so the blocked time of the parts can add up
+to more than the blocked time of the person (see Blocked time). Calendar time (Phase 2), the parallel ratio, and the
+shares do not add up; the activity classes of the projects do not always add up (see Activity classes).
 
 ## Human time
 
@@ -53,15 +53,22 @@ intervals, go to projects through the split rule. Reports show the share of huma
 
 ### Declared values
 
-A manual entry is an interval with a start, an end, a project, an optional work item, and a note; like every interval of
-a declared event, it includes its start instant and excludes its end instant. It is not a human signal. Its mode decides
-how it combines with measured human time:
+A manual entry with an interval has a start, an end, a project, an optional work item, and a note; like every interval
+of a declared event, the interval includes its start instant and excludes its end instant. A manual entry is not a human
+signal. The mode of an entry with an interval decides how it combines with measured human time:
 
 - `overlapping`: the entry merges with measured human time by union, and its attribution applies to the whole interval,
   less the part that another manual entry in mode `overlapping` takes (see Attribution); where it overlaps measured
   human time of another project or work item, the report warns about the change;
 - `additional`: the entry counts only where it does not overlap measured human time or another manual entry, and the
   report warns about every overlap it removed, also when another manual entry takes the time.
+
+A manual entry without an interval (Phase 2) declares a duration of one local day, its `day`, with a project, an
+optional work item, and a note, and no start, end, or mode. It counts in full, in addition to measured human time and to
+the other manual entries: its duration enters the measured human time with manual entries of its project, of its work
+item, or of the unattributed time, and so the total human time of its day and the timesheet proposal. It has no
+instants, so the report warns about no overlap, and it takes no part in activity classes or in the split rule, as a
+timesheet entry does.
 
 A timesheet entry declares the human time of one day for one project, with an optional work item, or for the
 unattributed time of the day, which has no work item, with a duration and a note, and no start or end (ADR 0011). The
@@ -120,11 +127,12 @@ Reports show the state of each day, measured or declared, and for each project, 
 three values in separate columns: the measured human time after the split rule, without manual entries; the measured
 human time with manual entries, which is the basis of the timesheet proposal; and the timesheet entry of a declared day.
 Total human time of a declared day is the sum of its timesheet entries; total human time of a measured day is the union
-of measured human time and manual entries. The report warns when the declared value of a project in a declared day, the
-sum of its timesheet entries, is lower than its measured human time, also when the project has no entry; the comparison
-is for each project, never for each work item and never for the unattributed time. The comparison, and the division of
-the proposal, use the values in whole seconds that the report shows ([command-line.md](command-line.md) › Output).
-Measured human time is a lower bound: no source sees thinking, discussion, or reading away from the tools.
+of measured human time and the intervals of manual entries, plus the durations of the manual entries without an
+interval. The report warns when the declared value of a project in a declared day, the sum of its timesheet entries, is
+lower than its measured human time, also when the project has no entry; the comparison is for each project, never for
+each work item and never for the unattributed time. The comparison, and the division of the proposal, use the values in
+whole seconds that the report shows ([command-line.md](command-line.md) › Output). Measured human time is a lower bound:
+no source sees thinking, discussion, or reading away from the tools.
 
 ## Agent time
 
@@ -174,19 +182,22 @@ time with manual entries, agent time, and blocked time.
 | Blocked | no | no | yes |
 | Idle | no | no | no |
 
-The Blocked class is therefore blocked time with no person present and no agent working. An instant in which the
-person is present and an agent is blocked is person only: the person is the one who must act.
+The Blocked class is therefore blocked time with no person present and no agent working. An instant in which the person
+is present and an agent is blocked is person only: the person is the one who must act. A manual entry without an
+interval (Phase 2) has no instants and takes no part in the classes: on a day that holds one, the classes person only
+and supervised add up to less than the human time with manual entries, by the durations of those entries.
 
 A project, a work item, or the unattributed time has its own activity classes: they use its measured human time with
-manual entries and the agent time and blocked time attributed to it, and they have no Idle class; as for the person,
-its classes person only and supervised add up to its human time with manual entries. While the person works on one
-project and an agent works on another, the first project is person only and the second is unattended. The classes of
-the projects therefore do not always add up to those of the person, and reports say so: the person counts each
-instant once, over every project, while a project or a work item counts an instant by its own human time, its own
-agent time, and its own blocked time. The agent time of one instant can belong to several projects, and an instant
-where the person is present on one project while an agent of another works is supervised for the person, person only
-for the first project, and unattended for the second. An instant of blocked time of one project where the person is
-present on another is blocked for the first project and person only for the second and for the person.
+manual entries and the agent time and blocked time attributed to it, and they have no Idle class; as for the person, its
+classes person only and supervised add up to its human time with manual entries, less the durations of its manual
+entries without an interval. While the person works on one project and an agent works on another, the first project is
+person only and the second is unattended. The classes of the projects therefore do not always add up to those of the
+person, and reports say so: the person counts each instant once, over every project, while a project or a work item
+counts an instant by its own human time, its own agent time, and its own blocked time. The agent time of one instant can
+belong to several projects, and an instant where the person is present on one project while an agent of another works is
+supervised for the person, person only for the first project, and unattended for the second. An instant of blocked time
+of one project where the person is present on another is blocked for the first project and person only for the second
+and for the person.
 
 ## Calendar time
 
@@ -195,11 +206,11 @@ local day of its last event of work, both included. Beside it, reports show the 
 days that hold at least one of its events of work — and its first and its last day. All three cover the whole history of
 the work item in the store, not only the period of the report, so a late event extends calendar time, and the active
 days show that it does. An event of work of a work item is an event attributed to it, from any source: human signals,
-agent events, tool events, decisions, manual entries by the local days of their interval, timesheet entries by their
-day, and declared usage by the local days of its interval or by the local day of its timestamp. Annotations, estimates,
-retractions, and purges record bookkeeping, not work, and do not count. A notification is not work either: the work that
-it starts counts from the events of the agent. A headless prompt is the exception: it is an event of work when the
-report counts it as a human signal (see Human time).
+agent events, tool events, decisions, manual entries by the local days of their interval or by their day, timesheet
+entries by their day, and declared usage by the local days of its interval or by the local day of its timestamp.
+Annotations, estimates, retractions, and purges record bookkeeping, not work, and do not count. A notification is not
+work either: the work that it starts counts from the events of the agent. A headless prompt is the exception: it is an
+event of work when the report counts it as a human signal (see Human time).
 
 ## Estimates
 
@@ -207,12 +218,12 @@ An estimate (Phase 4) is an event that the person records with `declared add est
 work item stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the
 first event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from
 the start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
-timesheet entry and declared usage without an interval from the start of their day. An estimate whose `timestamp` equals
-the instant of the first event of work does not count and counts as after it for the warning. When a work item holds at
-least one estimate that is not retracted and every one of them comes after its first event of work, `report period`
-(Phase 2) warns when the period holds an active day of the work item; a work item with no estimate that is not
-retracted, or with no event of work, warns not. The size class and the AI mode of an estimate are forecasts on the
-scales that the actuals of Phase 4 share.
+timesheet entry, a manual entry without an interval, and declared usage without an interval from the start of their day.
+An estimate whose `timestamp` equals the instant of the first event of work does not count and counts as after it for
+the warning. When a work item holds at least one estimate that is not retracted and every one of them comes after its
+first event of work, `report period` (Phase 2) warns when the period holds an active day of the work item; a work item
+with no estimate that is not retracted, or with no event of work, warns not. The size class and the AI mode of an
+estimate are forecasts on the scales that the actuals of Phase 4 share.
 
 ## Attribution
 
@@ -255,14 +266,15 @@ changes no figure of a report, and its only effect on a report is whether a repo
 labels of annotations apply as their projects do, in the order of their `timestamp`: for each label key, the latest
 annotation that gives that key sets its text, and an annotation that does not give a key leaves the text of that key as
 it was. A manual entry gives its labels to the human time that it attributes: in mode `overlapping` the whole interval,
-also the measured human time in it; in mode `additional` only the time that it adds. It gives no label to agent time. A
-timesheet entry carries no label: on a declared day, the human time of the timesheet entries stays in the group of no
-text, and a group with a text shows only the measured human time that carries its text, without and with manual entries;
-its total human time and its declared human time are 0. Declared usage gives its labels to its own values. In mode
-`overlapping`, a manual entry replaces, key by key, the labels that annotations give to that human time; a key that it
-does not give keeps its text. A report that groups by a label key divides human time by the split rule, agent time by
-the division of turns, blocked time by the text of its decision request, and cost output by output, as it does for
-projects; the events and values with no text for that key form a group of their own, so the groups add up to the totals.
+also the measured human time in it; in mode `additional` only the time that it adds; without an interval, its duration.
+It gives no label to agent time. A timesheet entry carries no label: on a declared day, the human time of the timesheet
+entries stays in the group of no text, and a group with a text shows only the measured human time that carries its text,
+without and with manual entries; its total human time and its declared human time are 0. Declared usage gives its labels
+to its own values. In mode `overlapping`, a manual entry replaces, key by key, the labels that annotations give to that
+human time; a key that it does not give keeps its text. A report that groups by a label key divides human time by the
+split rule, agent time by the division of turns, blocked time by the text of its decision request, and cost output by
+output, as it does for projects; the events and values with no text for that key form a group of their own, so the
+groups add up to the totals.
 
 The split rule gives each instant of measured human time to one human signal (ADR 0021). Each interval of human time
 belongs to the human signal that ends it: a signal gap to its later signal, a response interval and a minimum attention
@@ -406,10 +418,11 @@ differences against it, instead of replacing it; the rule of the frozen reports 
 › Frozen reports.
 
 ## Uncertainty
- Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet show <day>`
+Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet show <day>`
 ([command-line.md](command-line.md) › Reports) — also shows, for a measured day, the human time with manual entries at
-idle gaps of 5, 10, and 15 minutes and at the idle gap in use. Each manual entry combines with the measured human time
-by its mode at each idle gap. So the reader sees how much the figure depends on the parameter.
+idle gaps of 5, 10, and 15 minutes and at the idle gap in use. Each manual entry with an interval combines with the
+measured human time by its mode at each idle gap, and one without an interval (Phase 2) adds its duration at each. So
+the reader sees how much the figure depends on the parameter.
 
 ## To be confirmed
 

@@ -18,7 +18,7 @@ reasons for event identity and for new schema versions are in ADR 0023.
 | `tool_result` | system | The result of a tool call, returned to the agent that asked for it |
 | `decision_request` | agent | A permission request, a question to the person, or a plan approval |
 | `decision` | human or system | The answer to a decision request; `human` when the person answered, `system` when a configured rule answered; a native log gives no instant for the answer of a rule, so the adapter writes no event for it |
-| `manual_entry` | human | An interval of human time that a person declares because no source recorded it |
+| `manual_entry` | human | Human time that a person declares because no source recorded it: an interval, or a duration of one local day (Phase 2, schema version 3) |
 | `timesheet_confirmation` | human | The timesheet entries of one day that the person confirms together, each with the declared human time of a project or of the unattributed time, and an optional work item (ADR 0011, ADR 0014) |
 | `declared_usage` | human | Declared agent time, token usage, or cost of work that no source recorded (Phase 2, schema version 3) |
 | `estimate` | human | A forecast of the human time, agent time, or list-price cost of a work item, with an optional work-item type, size class, and AI mode; adds no time, and its `timestamp` shows whether it precedes the work (Phase 4, schema version 3; ADR 0029) |
@@ -33,7 +33,7 @@ derives them.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | yes | Version of this schema used to write the event, a whole number: the lowest schema version that holds its kind and its fields and whose ledgers count it — `1` for an event that version 1 holds and counts, `2` for an agent output with token parts, and `3` for declared usage (Phase 2) and for an estimate (Phase 4); version 0.1.1 of the ledger wrote `2` on every event (see Encoding) |
+| `schema_version` | yes | Version of this schema used to write the event, a whole number: the lowest schema version that holds its kind and its fields and whose ledgers count it — `1` for an event that version 1 holds and counts, `2` for an agent output with token parts, and `3` for declared usage and for a manual entry without an interval (Phase 2) and for an estimate (Phase 4); version 0.1.1 of the ledger wrote `2` on every event (see Encoding) |
 | `source` | yes | Stable identifier of the writer: the adapter, for example `claude-code-jsonl`, or `ledger` for events that a command writes; part of the key |
 | `source_format` | for events from native sources | Native format version that the adapter recognized, for example the version of the agent tool; not part of the key |
 | `native_id` | when the source gives one | Identifier of the event in the source, unique across sessions of that source; the copies of a record that a forked session makes are one event (see Keys and invariants) |
@@ -69,16 +69,16 @@ derives them.
 | `repo_hint` | when known | Repository identity observed or inferred at ingestion (ADR 0004, ADR 0009, ADR 0018) |
 | `repo_basis` | with `repo_hint` | `observed` when read from the folder of the event, `inferred` when read from its nearest existing parent folder because the folder no longer exists (ADR 0018) |
 | `branch` | when known | Git branch at the event |
-| `start`, `end` | for manual entries and interval annotations; optional for `declared_usage` | UTC limits of the interval, which includes its start instant and excludes its end instant |
-| `day` | for timesheet confirmations | Date of the local day of the person to which the confirmation applies ([metrics.md](metrics.md)) |
-| `duration` | optional for `declared_usage` | Declared agent time (Phase 2) |
+| `start`, `end` | for manual entries with an interval and for interval annotations; optional for `declared_usage` | UTC limits of the interval, which includes its start instant and excludes its end instant |
+| `day` | for timesheet confirmations and for manual entries without an interval | Date of the local day of the person to which the confirmation or the manual entry applies ([metrics.md](metrics.md)) |
+| `duration` | for manual entries without an interval; optional for `declared_usage` | Declared human time of a manual entry; declared agent time (Phase 2) |
 | `human_time`, `agent_time` | for estimates, at least one of them or `list_price_cost` | The human time and the agent time that an estimate forecasts (Phase 4) |
 | `cost`, `currency` | optional for `declared_usage`, only together | Actual cost that the person declares, and its currency (Phase 2); computed costs are never stored (ADR 0007) |
 | `list_price_cost`, `currency` | optional for estimates, only together | The list-price cost that an estimate forecasts, and its currency (Phase 4) |
 | `work_item_type` | optional for estimates | A work-item type of the allow-list of the person configuration (Phase 4) |
 | `size_class` | optional for estimates | The size class that the estimate forecasts: `XS`, `S`, `M`, `L`, or `XL` (Phase 4) |
 | `ai_mode` | optional for estimates | The AI mode that the estimate forecasts: `full`, `partial`, or `none` (Phase 4) |
-| `manual_mode` | for manual entries | `additional` or `overlapping` |
+| `manual_mode` | for manual entries with an interval | `additional` or `overlapping` |
 | `project`, `work_item` | `project` for declared usage, absent when it declares the unattributed bucket; both for estimates (Phase 4); for manual entries optional, absent for the unattributed time; otherwise optional | Attribution declared by the person: a project identifier and a work item identifier (ADR 0019); an annotation has at least one of them or `labels` |
 | `note` | optional for manual entries, annotations, declared usage (Phase 2), and estimates (Phase 4) | Short text written by the person for the person |
 | `entries` | for timesheet confirmations | The timesheet entries of the day, at most one for each project and work item, possibly none: each with `project` (absent for the unattributed time), `work_item` (optional, only with `project`), `duration`, and `note` (optional) |
@@ -107,12 +107,13 @@ space outside its strings, its members are sorted by name in the order of Unicod
 ASCII is written as UTF-8, never as a `\u` escape, so that one event always gives the same bytes. A writer writes only
 the fields of a schema version that the ledger writes. An absent field is not written, never written as `null`. A writer
 gives each event the lowest schema version that holds its kind and its fields and whose ledgers count it: `1` for an
-event that version 1 holds and counts, `2` for an agent output with token parts, and `3` for declared usage (Phase 2)
-and for an estimate (Phase 4). Versions 1 and 2 hold declared usage, and their ledgers use it in no figure. So an older
-ledger warns `newer_schema_version` once for a report when a line of a newer schema version has its `timestamp`, its
-interval, or its `day` in the period of the report, or is among the events that the report reads, at any instant or in
-its sessions: the ledger reads such an event in part, leaves it out, or does not use it. A field that changes no figure
-of an older version does not raise the version: `labels` (Phase 2) on an annotation or on a manual entry stays at
+event that version 1 holds and counts, `2` for an agent output with token parts, and `3` for declared usage and for a
+manual entry without an interval (Phase 2) and for an estimate (Phase 4). Versions 1 and 2 hold declared usage and a
+manual entry without an interval, and their ledgers use them in no figure. So an older ledger warns
+`newer_schema_version` once for a report when a line of a newer schema version has its `timestamp`, its interval, or its
+`day` in the period of the report, or is among the events that the report reads, at any instant or in its sessions: the
+ledger reads such an event in part, leaves it out, or does not use it. A field that changes no figure of an older
+version does not raise the version: `labels` (Phase 2) on an annotation or on a manual entry with an interval stays at
 version 1. Version 0.1.1 of the ledger wrote `2` on every event.
 
 A new schema version only adds fields, kinds, or values of a field; it never changes the meaning of an existing field,
@@ -201,6 +202,8 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   parts, and request counts, and, for each price factor, the value of the last line of the response that gives it.
 - A declared usage (Phase 2) holds at least one of `duration`, `tokens`, and `cost`; `tokens` goes only with `model`,
   and `cost` only with `currency`.
+- A manual entry without an interval (Phase 2) holds `day` and `duration`, and no `start`, `end`, or `manual_mode`; a
+  manual entry with an interval holds those three, and no `day` or `duration`.
 - A reader ignores a field that an event holds without its companion field: in declared usage, `tokens` without
   `model`, `cost` without `currency` or `currency` without `cost`, and `start` without `end` or `end` without `start`;
   in an estimate, `list_price_cost` without `currency` or `currency` without `list_price_cost`. The rule holds only

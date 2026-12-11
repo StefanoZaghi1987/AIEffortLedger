@@ -169,10 +169,10 @@ word of the command that the ledger has; in `setup` the same event is the warnin
 | `timesheet confirm <day>` with `--total <duration>`, `--set <value of a timesheet entry>` (repeatable), `--note <text>`, and the report parameters (see Form) | write a timesheet confirmation (see Timesheet) |
 | `timesheet retract <day>` | retract the latest timesheet confirmation of the day |
 | `declared add annotation [--tool <agent tool>] --session <id> \| --from <instant> --to <instant>` with at least one of `--project`, `--work-item`, and `--label <label>` (repeatable; Phase 2), and an optional `--note` | write an annotation; `--session` takes the identifier that `sessions` shows, and `--tool` names the agent tool when two of them hold the same identifier; a work item without `--project` belongs to the project that attribution gives to the event ([metrics.md](metrics.md) › Attribution) |
-| `declared add manual-entry --from <instant> --to <instant> [--project <project>] --mode overlapping\|additional` with `--work-item`, `--label <label>` (repeatable; Phase 2), `--note`; without `--project`, or with `--project -`, the entry declares the unattributed time; `--work-item` without `--project`, or with `--project -`, stops the command with a missing argument that names `--project` | write a manual entry |
+| `declared add manual-entry --from <instant> --to <instant> [--project <project>] --mode overlapping\|additional`, or `declared add manual-entry --day <day> --duration <duration> [--project <project>]` (Phase 2), with `--work-item`, `--label <label>` (repeatable; Phase 2), `--note`; without `--project`, or with `--project -`, the entry declares the unattributed time; `--work-item` without `--project`, or with `--project -`, stops the command with a missing argument that names `--project` | write a manual entry: the first form an entry with an interval, the second an entry without an interval that declares that duration of that local day ([metrics.md](metrics.md) › Declared values); `--day` without `--duration`, or `--duration` without `--day`, stops the command with a missing argument, `--day` or `--duration` with `--from`, `--to`, or `--mode` stops it with arguments that do not go together, and neither form stops it with a missing argument that names the arguments of the first form |
 | `declared add usage --project <project> --tool <agent tool>` with `--work-item`, `--from <instant> --to <instant>` or `--day <day>`, `--duration <duration>`, `--model <model identifier>`, `--tokens <token usage>` (repeatable; only with `--model`), `--cost <decimal> --currency <currency>`, `--label <label>` (repeatable), and `--note`, and at least one of `--duration`, `--tokens`, and `--cost` (Phase 2) | write declared usage; `--tokens` without `--model`, and `--cost` or `--currency` without the other, stop the command with a wrong value; `--day` gives the interval from the start of that local day to the start of the next one, and without an interval the usage belongs to the local day of its writing ([metrics.md](metrics.md) › Declared values); with `--project -`, the usage belongs to the unattributed bucket, and `--work-item` with `--project -` stops the command with a missing argument that names `--project` |
 | `declared add estimate --project <project> --work-item <work item>` with at least one of `--human-time <duration>`, `--agent-time <duration>`, and `--list-price-cost <decimal> --currency <currency>`, and `--work-item-type <work-item type>`, `--size-class <size class>`, `--ai-mode <AI mode>`, `--note` (Phase 4) | write an estimate, whose instant of recording is the instant at which the command writes it (ADR 0029); `--project -` stops the command with a missing argument that names `--project`, because an estimate needs a project and a work item |
-| `declared list <day>` | list the manual entries, annotations, declared usage (Phase 2), estimates (Phase 4), and retractions whose `timestamp` is in that local day, and the timesheet confirmations whose `day` is that day, with their `event_uid` |
+| `declared list <day>` | list the manual entries with an interval, annotations, declared usage (Phase 2), estimates (Phase 4), and retractions whose `timestamp` is in that local day, and the timesheet confirmations and the manual entries without an interval (Phase 2) whose `day` is that day, with their `event_uid` |
 | `declared retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), an estimate (Phase 4), or a retraction, by the `event_uid` that `declared list` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
 | `report timesheet --from <day> --to <day>` with `--freeze` and `--note` | the daily timesheet of a period (see Reports); with `--freeze`, also keep it as a frozen report (see Frozen reports) |
 | `report day <day>` with `--freeze` and `--note` | human time, agent time and its parallel ratio, blocked time, and activity classes of a day, for the person, each project, and each work item; with `--freeze`, also keep it as a frozen report |
@@ -189,9 +189,9 @@ word of the command that the ledger has; in `setup` the same event is the warnin
 | `version` | show the version of the ledger and of `tzdata` |
 | `--help`, `<command> --help` | show the commands, or the options of one command |
 
-`declared add usage` (Phase 2) and `declared add estimate` (Phase 4) warn nothing for a machine of the store whose
-ledger does not use their event: that machine does not stop, and its reports warn `newer_schema_version`
-([event-schema.md](event-schema.md) › Encoding).
+`declared add usage` and `declared add manual-entry --day` (Phase 2), and `declared add estimate` (Phase 4), warn
+nothing for a machine of the store whose ledger does not use their event: that machine does not stop, and its reports
+warn `newer_schema_version` ([event-schema.md](event-schema.md) › Encoding).
 
 `schedule show` and step 6 of `setup` ask the Task Scheduler on Windows for the entry, and on macOS and Linux read the
 files that `setup` or `schedule create` wrote: the plist of the launchd agent, and the timer and the service of the
@@ -338,12 +338,13 @@ text, the unattributed time last, and the work items in the order of the rows of
 lists them in the same order. The activity classes of the person, of each project, and of each work item come from that
 human time, so the classes of the projects do not always add up to those of the person, which the text of `report day`
 says ([metrics.md](metrics.md) › Activity classes). In the JSON document, the classes person only and supervised of the
-person, of each project, and of each work item add up to its `human_time`, and the five classes of the person add up to
+person, of each project, and of each work item add up to its `human_time`, less the durations of its manual entries
+without an interval (Phase 2; [metrics.md](metrics.md) › Activity classes), and the five classes of the person add up to
 the length of its day. When the milliseconds do not divide into whole seconds, the report divides the whole seconds of
-the human time between supervised and person only, and for the person the whole seconds that remain of the day among
-unattended, blocked, and idle, with the largest-remainder method ([metrics.md](metrics.md) › Declared values), between
-equal remainders to the class that comes first in the table of the activity classes; the unattended and the blocked of a
-project or work item are rounded each alone.
+that human time, less those durations, between supervised and person only, and for the person the whole seconds that
+remain of the day among unattended, blocked, and idle, with the largest-remainder method ([metrics.md](metrics.md) ›
+Declared values), between equal remainders to the class that comes first in the table of the activity classes; the
+unattended and the blocked of a project or work item are rounded each alone.
 
 Beside the agent time of the person, of each project, and of each work item, `report day` shows its parallel ratio
 ([metrics.md](metrics.md) › Agent time), and `timesheet show <day>` shows the parallel ratio of the day beside its

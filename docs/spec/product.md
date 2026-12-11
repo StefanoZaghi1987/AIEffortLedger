@@ -143,9 +143,10 @@ holds, give the commands of Phase 1 the names of ADR 0032, and test the install 
 5. Fixture scenarios give the calendar time, the active days, the list-price cost, the allocated cost, the declared
    agent time, and the actual cost computed by hand, among them price factors, a price row with a threshold, a row of
    the person that replaces a shipped row only between its dates, a billing period that starts before `from`, a billing
-   period without usage, a change of time zone inside the period, declared usage with and without an interval, with
-   and without a model, for a project, for a work item, and for the unattributed bucket, and a work item that a
-   work-item rule gives from the branch, with an annotation that wins over it.
+   period without usage, a change of time zone inside the period, declared usage with and without an interval, with and
+   without a model, for a project, for a work item, and for the unattributed bucket, a manual entry with a day and a
+   duration on a day with measured human time, and a work item that a work-item rule gives from the branch, with an
+   annotation that wins over it.
 6. Each code of the second table of [command-line.md](command-line.md) › JSON documents comes from at least one fixture
    store, in the list of the JSON document that holds it — `warnings`, or `configuration_errors` for a code that the
    table marks "(configuration error)" — and with the exit code of [command-line.md](command-line.md) › Exit codes.

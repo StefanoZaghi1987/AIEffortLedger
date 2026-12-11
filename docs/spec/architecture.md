@@ -91,21 +91,22 @@ An ingestion runs these steps:
 A report brings the local index up to date and selects: all the events of every session that has an event in its period,
 with a margin of the longer of the stale limit and the idle gap before its start and after its end, so that a decision
 request, a wait for a subagent, or the folder of an earlier event of the session counts the same in a report of one day
-and in a report of a longer period; the timesheet confirmations by their `day`; manual entries, interval annotations,
-and declared usage (Phase 2) with an interval when the interval intersects the period; declared usage without an
-interval by the local day of its `timestamp`; and retractions, purges, and annotations of a session at any instant.
-`report period` (Phase 2) is the only report that shows calendar time, token usage, list-price cost, actual cost, and
-the warning on estimates (Phase 4), and the only one that also selects: the estimates, at any instant; at any instant,
-for the calendar time (Phase 2) of each work item with an active day in the period and for the check that its estimates
-come before the work (Phase 4), the events of the sessions that a session annotation names with that work item, the
-events in the intervals of an interval annotation with that work item, the events of the sessions whose events a
-work-item rule gives that work item, and the manual entries, the declared usage, and the timesheet confirmations whose
-entries hold that work item, so that the first and the last event of work come from the whole history of the work item
-in the store; and, for the actual cost of a subscription (Phase 2), the agent outputs and the declared usage of every
-billing period that meets the period ([metrics.md](metrics.md) › Calendar time, › Cost). No other report reads the whole
-history of a work item or the outputs of a billing period. It leaves out the events that a purge blocks, that a
-retraction cancels, and that broken lines hold, and then computes in the order of the modules: `selection`, `metrics`,
-`attribution`, `declared`, `cost` for `report period` only, and `reports`.
+and in a report of a longer period; the timesheet confirmations, and the manual entries without an interval (Phase 2),
+by their `day`; manual entries with an interval, interval annotations, and declared usage (Phase 2) with an interval
+when the interval intersects the period; declared usage without an interval by the local day of its `timestamp`; and
+retractions, purges, and annotations of a session at any instant. `report period` (Phase 2) is the only report that
+shows calendar time, token usage, list-price cost, actual cost, and the warning on estimates (Phase 4), and the only one
+that also selects: the estimates, at any instant; at any instant, for the calendar time (Phase 2) of each work item with
+an active day in the period and for the check that its estimates come before the work (Phase 4), the events of the
+sessions that a session annotation names with that work item, the events in the intervals of an interval annotation with
+that work item, the events of the sessions whose events a work-item rule gives that work item, and the manual entries,
+the declared usage, and the timesheet confirmations whose entries hold that work item, so that the first and the last
+event of work come from the whole history of the work item in the store; and, for the actual cost of a subscription
+(Phase 2), the agent outputs and the declared usage of every billing period that meets the period
+([metrics.md](metrics.md) › Calendar time, › Cost). No other report reads the whole history of a work item or the
+outputs of a billing period. It leaves out the events that a purge blocks, that a retraction cancels, and that broken
+lines hold, and then computes in the order of the modules: `selection`, `metrics`, `attribution`, `declared`, `cost` for
+`report period` only, and `reports`.
 
 ## Files of a machine
 
@@ -187,9 +188,9 @@ does).
 - **Scenario tests**: the scenarios of the prototype ([validation-2026-11.md](../research/validation-2026-11.md)), with
   values computed by hand for the core in `tests/test_scenarios.py`, run on the core; every rule of
   [metrics.md](metrics.md) has at least one scenario from the phase that builds it, among them the two modes of manual
-  entries, the timesheet proposal and the division of a given total, a change of the day start hour, a day with a change
-  of daylight saving, a journey to another time zone, overlapping annotations, and work that crosses the start or the
-  end of a report period.
+  entries, a manual entry with a day and a duration (Phase 2), the timesheet proposal and the division of a given total,
+  a change of the day start hour, a day with a change of daylight saving, a journey to another time zone, overlapping
+  annotations, and work that crosses the start or the end of a report period.
 - **Adapter fixtures**: small native logs written by hand, with the record types and keys of
   [claude-code-adapter.md](claude-code-adapter.md) and invented text; one fixture for each row of its table of records.
   No fixture holds text copied from a native log (CLAUDE.md › Privacy).
