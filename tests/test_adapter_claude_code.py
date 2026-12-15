@@ -1259,6 +1259,61 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(
             [out["native_id"] for out in outputs], ["msg_resumed_01", "msg_resumed_02"])
 
+    def test_a_record_without_invocation_takes_the_last_one_shown(self) -> None:
+        prompt = {**support.prompt_record("Invented text of the person.",
+                                          "2026-11-19T08:30:00.000Z", "u-1"),
+                  "entrypoint": "cli"}                     # it shows `interactive`
+        queued = support.queue_record("Invented queued text.", "2026-11-19T08:31:00.000Z")
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, prompt), adapters.SessionRecord("", 0, 2, queued)],
+            "claude-code", "machine-one")
+        self.assertEqual([(event["kind"], event["invocation"]) for event in events],
+                         [("prompt", "interactive"), ("queued_message", "interactive")])
+        self.assertEqual(warnings, [])
+        # no record before shows one: `unknown`, without a warning
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, queued), adapters.SessionRecord("", 0, 2, prompt)],
+            "claude-code", "machine-one")
+        self.assertEqual([(event["kind"], event["invocation"]) for event in events],
+                         [("queued_message", "unknown"), ("prompt", "interactive")])
+        self.assertEqual(warnings, [])
+        # a record of another file gives nothing to inherit
+        events, _ = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, prompt), adapters.SessionRecord("", 1, 1, queued)],
+            "claude-code", "machine-one")
+        self.assertEqual([event["invocation"] for event in events], ["interactive", "unknown"])
+        # a value that no invocation gives warns, gives `unknown`, and is no value to inherit
+        strange = {**support.queue_record("Invented strange text.", "2026-11-19T08:32:00.000Z"),
+                   "entrypoint": "x-new"}
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, prompt), adapters.SessionRecord("", 0, 2, strange),
+             adapters.SessionRecord("", 0, 3, queued)],
+            "claude-code", "machine-one")
+        self.assertEqual([event["invocation"] for event in events],
+                         ["interactive", "unknown", "interactive"])
+        self.assertEqual(warnings, [{"code": "unknown_entrypoint", "values": {"value": "x-new"}}])
+        # an `sdk-cli` record, then a `user` record with no `uuid` and no `entrypoint`: the
+        # kind and the identifier of its event come from the one inherited invocation
+        headless = {**support.prompt_record("Invented text of the person.",
+                                            "2026-11-19T09:00:00.000Z", "u-2"),
+                    "entrypoint": "sdk-cli"}
+        bare = {key: value for key, value in support.prompt_record(
+            "Invented later text.", "2026-11-19T09:01:00.000Z", "u-3").items() if key != "uuid"}
+        events, _ = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, headless), adapters.SessionRecord("", 0, 2, bare)],
+            "claude-code", "machine-one")
+        self.assertEqual(events[-1]["kind"], "notification")
+        self.assertTrue(events[-1]["event_uid"].startswith("notification:"))
+        # a meta record, or one without a valid instant, gives no event, yet the invocation it
+        # shows is the one that a later record without `entrypoint` takes
+        for shown in ({**headless, "isMeta": True}, {**headless, "timestamp": "not an instant"}):
+            events, _ = claude_code.map_session(
+                [adapters.SessionRecord("", 0, 1, shown),
+                 adapters.SessionRecord("", 0, 2, queued)],
+                "claude-code", "machine-one")
+            self.assertEqual([(event["kind"], event["invocation"]) for event in events],
+                             [("queued_message", "headless")])
+
     def test_tool_of_the_session_files(self) -> None:
         adapter = claude_code.ClaudeCodeAdapter()
         context = adapters.ReadContext(

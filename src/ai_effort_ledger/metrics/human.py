@@ -170,8 +170,8 @@ def unknown_invocation_share(
     parameters: MetricsParameters,
     window: Sequence[Span],
 ) -> float:
-    """The share of the human signals inside the window that come from sessions of unknown
-    invocation (`metrics.md` › Human time); 0.0 when the window holds no signal."""
+    """The share of the human signals inside the window that are events of unknown invocation
+    (`metrics.md` › Human time); 0.0 when the window holds no signal."""
     moments = _signal_moments(stream, parameters, window)
     if not moments:
         return 0.0
@@ -250,7 +250,7 @@ def _is_signal(event: Event, headless_prompts: bool) -> bool:
 
 
 def _is_headless_prompt(event: Event) -> bool:
-    """Whether a notification is a prompt of a session of headless invocation: of input
+    """Whether a notification is a prompt in an event of headless invocation: of input
     origin `scripted` (`event-schema.md` › Keys and invariants)."""
     return event.get("input_origin") == "scripted" and event.get("invocation") == "headless"
 

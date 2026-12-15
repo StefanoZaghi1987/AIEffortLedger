@@ -82,7 +82,7 @@ sets `cleanupPeriodDays` in its managed settings, as the sample of the setup gui
 | `version` | `source_format` |
 | `cwd` | `cwd`, and `repo_hint` with `repo_basis` at ingestion ([ingestion.md](ingestion.md) › Repository identity) |
 | `gitBranch` | `branch` |
-| `entrypoint` | `invocation`: `cli` and `local-agent` are `interactive`, `sdk-cli`, `sdk-ts`, and `sdk-py` are `headless`; any other value is `unknown`, with a warning that names it when a record that carries the value reaches the mapping — a record without a valid instant, or a meta record, skips first; a record with no `entrypoint` gives `unknown`, without a warning |
+| `entrypoint` | `invocation`: `cli` and `local-agent` are `interactive`, `sdk-cli`, `sdk-ts`, and `sdk-py` are `headless`; any other value is `unknown`, with a warning that names it when a record that carries the value reaches the mapping — a record without a valid instant, or a meta record, skips first; a record with no `entrypoint` takes the invocation of the last earlier record of its file that shows one, `unknown` when there is none, without a warning |
 | `agentId` | `agent_id`: present in the records of a subagent; a record without it belongs to the main agent |
 
 The main agent has the session identifier as `agent_id`. A subagent has the `<agent>` part of the name of its file as

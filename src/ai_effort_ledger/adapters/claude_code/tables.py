@@ -66,9 +66,11 @@ TOOL_CATEGORIES: dict[str, str] = {
 
 
 def invocation_of(record: dict[str, Any]) -> tuple[str, dict | None]:
-    """The invocation of a record, and the warning for an entrypoint value that no invocation
-    gives; a record without `entrypoint` is of unknown invocation without a warning
-    (claude-code-adapter.md › Session fields)."""
+    """The invocation that the entrypoint of a record gives, and the warning for an entrypoint
+    value that no invocation gives; a record without `entrypoint` gives `unknown` without a
+    warning here, and the mapping gives it the invocation of the last earlier record of its file
+    that shows one (mapping.py › `_record_invocations`; claude-code-adapter.md › Session
+    fields)."""
     entrypoint = record.get("entrypoint")
     if entrypoint is None:
         return "unknown", None

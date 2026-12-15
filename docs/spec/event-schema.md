@@ -44,7 +44,7 @@ derives them.
 | `writer_version` | yes | Version of the ledger program that wrote the event, compared number by number (`1.10.0` is newer than `1.9.0`), and a version with a development mark before the same version without it (`1.3.0.dev0` is older than `1.3.0`); not part of the key (ADR 0015) |
 | `actor` | yes | `human`, `agent`, or `system` |
 | `kind` | yes | One of the kinds above |
-| `invocation` | for events of a session | `interactive`, `headless`, `scheduled`, `orchestrated`, or `unknown`, as the source shows it at the event; a resumed session can change it |
+| `invocation` | for events of a session | `interactive`, `headless`, `scheduled`, `orchestrated`, or `unknown`, as the source shows it at the event; a resumed session can change it; an event whose record shows none takes that of the last earlier record of its file that shows one, `unknown` when there is none |
 | `parent_session_id` | when known | Session that started this session, such as the session of a coordinator or an orchestrator |
 | `agent_id` | for events of a session | Agent that the event belongs to: the agent that produced it, or, for an input, the agent that the input reaches; equals the session for the main agent |
 | `parent_agent_id` | for subagents | Agent that started the subagent |

@@ -436,7 +436,7 @@ class Invocation(unittest.TestCase):
     """A session that a script started."""
 
     def test_programmatic_session(self) -> None:
-        """The prompts of a session of headless invocation are notifications of scripted
+        """The prompts in events of headless invocation are notifications of scripted
         input, not human signals: human 0, unattended 8 min."""
         records = [
             _prompt(_at(10, 2, 0)),

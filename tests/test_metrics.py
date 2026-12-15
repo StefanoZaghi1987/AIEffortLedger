@@ -263,7 +263,7 @@ class HumanSignalTests(unittest.TestCase):
         ])
 
     def test_headless_prompts_parameter(self) -> None:
-        """With headless prompts, the notifications of scripted input in sessions of headless
+        """With headless prompts, the notifications of scripted input in events of headless
         invocation are signals; by default they are none, and a task notification is no
         signal at any setting."""
         typed = [
@@ -285,11 +285,11 @@ class HumanSignalTests(unittest.TestCase):
         self.assertEqual(human_intervals(typed, parameters()), [])
 
     def test_headless_prompt_holds_both_marks(self) -> None:
-        """A headless prompt is the notification with `input_origin` `scripted` of a
-        session of headless invocation, and the two marks hold together
+        """A headless prompt is the notification with `input_origin` `scripted` in an
+        event of headless invocation, and the two marks hold together
         (`event-schema.md` › Keys and invariants): with headless prompts counted, the
-        scripted notification of a session of interactive invocation and the notification
-        of `input_origin` `parent` of a session of headless invocation are no human
+        scripted notification in an event of interactive invocation and the notification
+        of `input_origin` `parent` in an event of headless invocation are no human
         signal — the notification that holds both marks is the only one."""
         typed = event("notification", "2026-11-10T09:00", input_origin="scripted",
                       invocation="interactive")
@@ -1284,7 +1284,7 @@ class WindowTests(unittest.TestCase):
         """A human signal exactly at the end instant of the first part of a window of two
         parts is outside it, as the end instant of every span is, also when it is not the
         last instant of the window: the window of the parts 09:00-09:20 and 10:00-11:00
-        holds the prompt of 09:10 alone, and the prompt of 09:20, of a session of unknown
+        holds the prompt of 09:10 alone, and the prompt of 09:20, an event of unknown
         invocation, never — the share of unknown invocation stays 0.0 and the presence
         span stays 0 (metrics.md › Human time)."""
         inside = event("prompt", "2026-11-10T09:10", session_id="s-one")
@@ -1296,8 +1296,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(presence_span(stream, parameters(), window), 0)
 
     def test_unknown_invocation_share(self) -> None:
-        """One of the four signals of the window comes from a session of unknown invocation:
-        a share of 0.25; a window that holds no signal gives 0.0, and its end instant is
+        """One of the four signals of the window is an event of unknown invocation: a share
+        of 0.25; a window that holds no signal gives 0.0, and its end instant is
         outside it."""
         events = [
             event("prompt", "2026-11-10T09:00", session_id="s-one"),

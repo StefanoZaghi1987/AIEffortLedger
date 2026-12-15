@@ -111,7 +111,8 @@ def map_session(
 ) -> tuple[list[Event], list[dict]]:
     """The events that the records of one session give, and their warnings: every event carries
     the agent tool and the machine of the session, and the invocation of the entrypoint of its
-    own record, because a resumed session can change it (event-schema.md › Fields).
+    own record, because a resumed session can change it, or, when its record shows none, that of
+    the last earlier record of its file that shows one (event-schema.md › Fields).
 
     The records come in the order of the files of the session and of the lines in each file; a
     response that the source writes on several lines becomes one `agent_output` with the largest
@@ -135,6 +136,7 @@ def map_session(
     row names gives one warning that names the value, once per value.
     """
     identifiers = event_identifiers(records)
+    invocations = _record_invocations(records)
     warnings: list[dict] = []
     seen_entrypoints: set[str] = set()
     seen_tools: set[str] = set()
@@ -154,7 +156,8 @@ def map_session(
                 warnings.append({"code": "invalid_record",
                                  "values": {"file": row.file_order, "line": row.line}})
             continue
-        invocation = _invocation_of(record, seen_entrypoints, warnings)
+        _warn_unknown_invocation(record, seen_entrypoints, warnings)
+        invocation = invocations[(row.file_order, row.line)]
         kind = record.get("type")
         if kind == "assistant":
             _map_response(
@@ -186,18 +189,38 @@ def event_identifiers(records: Sequence[SessionRecord]) -> dict[tuple[int, int],
     invariants)."""
     identifiers: dict[tuple[int, int], str] = {}
     counted: dict[tuple[str, str], int] = {}
+    invocations = _record_invocations(records)
     for row in sorted(records, key=lambda item: (item.file_order, item.line)):
         record = row.record
         instant = _instant_of(record)
         if record.get("isMeta") or instant is None:
             continue
-        for kind, native_id in _events_of(row):
+        for kind, native_id in _events_of(row, invocations[(row.file_order, row.line)]):
             if native_id is not None:
                 continue
             position = counted.get((kind, instant), 0)
             counted[(kind, instant)] = position + 1
             identifiers[(row.file_order, row.line)] = f"{kind}:{instant}:{position}"
     return identifiers
+
+
+def _record_invocations(records: Sequence[SessionRecord]) -> dict[tuple[int, int], str]:
+    """The invocation of every record, by its file order and line: that of its entrypoint, or,
+    for a record without `entrypoint`, that of the last earlier record of its file whose
+    entrypoint gives one, `unknown` when there is none; an entrypoint that no invocation gives is
+    `unknown` and gives nothing to inherit (claude-code-adapter.md › Session fields)."""
+    invocations: dict[tuple[int, int], str] = {}
+    shown: dict[int, str] = {}
+    for row in sorted(records, key=lambda item: (item.file_order, item.line)):
+        place = (row.file_order, row.line)
+        if row.record.get("entrypoint") is None:
+            invocations[place] = shown.get(row.file_order, "unknown")
+            continue
+        invocation, warning = invocation_of(row.record)
+        if warning is None:
+            shown[row.file_order] = invocation
+        invocations[place] = invocation
+    return invocations
 
 
 def _message_of(record: dict[str, Any]) -> dict[str, Any] | None:
@@ -238,10 +261,10 @@ def _response_key(row: SessionRecord) -> tuple[str, ...] | None:
     return ("row", row.file_order, row.line)
 
 
-def _events_of(row: SessionRecord) -> Iterator[tuple[str, str | None]]:
-    """The kind and the native identifier of every event that a record gives, for the rows that
-    the mapping knows; an event whose native identifier is None takes the identifier of its
-    record instead."""
+def _events_of(row: SessionRecord, invocation: str) -> Iterator[tuple[str, str | None]]:
+    """The kind and the native identifier of every event that a record of the given invocation
+    gives, for the rows that the mapping knows; an event whose native identifier is None takes
+    the identifier of its record instead."""
     record = row.record
     kind = record.get("type")
     if kind == "assistant":
@@ -267,7 +290,7 @@ def _events_of(row: SessionRecord) -> Iterator[tuple[str, str | None]]:
         if mapped is not None:
             yield "notification", _uuid_of(record)
         elif warning is None and not results:
-            found = _input_of(record, row.agent, invocation_of(record)[0])
+            found = _input_of(record, row.agent, invocation)
             if found.kind is not None:
                 yield found.kind, found.native_id
     elif kind == "queue-operation":
@@ -784,11 +807,12 @@ def _machine_origin_of(record: dict[str, Any]) -> tuple[str | None, dict | None]
 
 def _input_of(record: dict[str, Any], agent: str, invocation: str) -> _Input:
     """The input event that a record of the person without a result of a tool and without a
-    machine origin gives: a prompt of an interactive or unknown session, the notification of a
-    scripted input or of the input that the starting agent gives to a subagent, or the
-    interruption of the person, which replaces the prompt. The caller has taken the machine
-    origins and the warning for a kind that no row names; an origin that gives no kind is a
-    structure of a known type that is not known (claude-code-adapter.md › Records and events)."""
+    machine origin gives: a prompt of an event of interactive or unknown invocation, the
+    notification of a scripted input or of the input that the starting agent gives to a
+    subagent, or the interruption of the person, which replaces the prompt. The caller has taken
+    the machine origins and the warning for a kind that no row names; an origin that gives no
+    kind is a structure of a known type that is not known (claude-code-adapter.md › Records and
+    events)."""
     native = _uuid_of(record)
     origin = record.get("origin")
     if "origin" in record and not (
@@ -810,8 +834,8 @@ def _input_of(record: dict[str, Any], agent: str, invocation: str) -> _Input:
 
 
 def _prompt_of(invocation: str, native: str | None) -> _Input:
-    """The prompt of the person, or the notification of a scripted input in a session that is
-    neither interactive nor of unknown invocation (event-schema.md › Keys and invariants)."""
+    """The prompt of the person, or the notification of a scripted input in an event whose
+    invocation is neither interactive nor unknown (event-schema.md › Keys and invariants)."""
     if invocation in ("interactive", "unknown"):
         return _Input("prompt", None, native, None)
     return _Input("notification", "scripted", native, None)
@@ -827,16 +851,15 @@ def _queued_of(record: dict[str, Any]) -> bool:
     return text is not None and not text.lstrip().startswith("<")
 
 
-def _invocation_of(
+def _warn_unknown_invocation(
     record: dict[str, Any], seen: set[str], warnings: list[dict]
-) -> str:
-    """The invocation of a record, with one warning per entrypoint value that no invocation
-    gives (claude-code-adapter.md › Session fields)."""
-    invocation, warning = invocation_of(record)
+) -> None:
+    """The warning of an entrypoint value of a record that no invocation gives, once per value
+    (claude-code-adapter.md › Session fields)."""
+    warning = invocation_of(record)[1]
     if warning is not None and warning["values"]["value"] not in seen:
         seen.add(warning["values"]["value"])
         warnings.append(warning)
-    return invocation
 
 
 def _agent_id(row: SessionRecord, record: dict[str, Any]) -> str | None:

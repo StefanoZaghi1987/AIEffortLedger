@@ -412,7 +412,7 @@ def _measures_row(entry: dict, classes: Sequence[str], shares: bool,
 
 
 def _share_section(day: dict, language: str) -> list[str]:
-    """The figure line of the share of human signals from sessions of unknown
+    """The figure line of the share of human signals that are events of unknown
     invocation (command-line.md › Reports)."""
     return [f"{label('unknown_invocation_share', language)}  "
             f"{_decimal(day['unknown_invocation_share'])}"]
