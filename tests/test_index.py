@@ -14,6 +14,7 @@ import json
 import sqlite3
 import time
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -603,6 +604,30 @@ class TestQueries(unittest.TestCase):
                 index.confirmations_of(["2026-11-30"], purges=purges),
                 [{**first, "ingested_at": INGESTED}, {**second, "ingested_at": INGESTED}])
             self.assertEqual(index.confirmations_of([], purges=purges), [])
+            index.close()
+
+    def test_confirmations_of_many_days_reads_in_chunks(self) -> None:
+        # more days than one statement of this SQLite takes: each day once, read in chunks
+        with support.TemporaryFolder() as store_folder:
+            index = LocalIndex(store_folder / "index.sqlite")
+            start = date(2026, 11, 30)
+            # one day more than the variables that this SQLite takes in one statement: the
+            # list fails before the change on every build; `days + days` holds twice as many
+            limit = index._connect().getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
+            days = [(start + timedelta(days=number)).isoformat() for number in range(limit + 1)]
+            first = _ledger_event("2026-11-30T10:00:00.000Z", "confirm-uid-1",
+                                  kind="timesheet_confirmation", day=days[0],
+                                  entries=[{"duration": 1800}])
+            later = days[-1]                    # a day of the last chunk
+            second = _ledger_event(f"{later}T10:00:00.000Z", "confirm-uid-2",
+                                   kind="timesheet_confirmation", day=later,
+                                   entries=[{"duration": 1800}])
+            store.append_events(store_folder, MACHINE, [first, second], NOVEMBER)
+            index.update(store_folder)
+            purges = store.PurgeSet.from_events([])
+            expected = [{**first, "ingested_at": INGESTED}, {**second, "ingested_at": INGESTED}]
+            self.assertEqual(index.confirmations_of(days, purges=purges), expected)
+            self.assertEqual(index.confirmations_of(days + days, purges=purges), expected)
             index.close()
 
     def test_intervals_between(self) -> None:

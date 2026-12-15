@@ -1,9 +1,10 @@
 ---
 id: TASK-91
 title: 'T0.14: index — confirmations_of deduplicates the days and reads them in chunks'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:26'
+updated_date: '2026-12-15 12:08'
 labels: []
 milestone: m-10
 dependencies:
@@ -34,3 +35,9 @@ Execute Task T0.14 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-22; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.14: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; the read runs inside _read_transaction like session_events (justified). After the merge: suite 1028 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

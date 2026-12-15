@@ -363,13 +363,16 @@ class LocalIndex:
 
     def confirmations_of(self, days: Iterable[str], *, purges: PurgeSet) -> list[Event]:
         """The timesheet confirmations whose `day` is one of the days, also the ones a
-        retraction names, in the order of their timestamps."""
-        wanted = list(days)
+        retraction names, in the order of their timestamps. The query names each day once and
+        takes the days in chunks of 500, in one read transaction, so a period of any length
+        reads its confirmations."""
+        wanted = sorted(set(days))
         if not wanted:
             return []
-        marks = ", ".join("?" * len(wanted))
-        given = list(self._winning_events(
-            purges, f" AND kind = 'timesheet_confirmation' AND day IN ({marks})", tuple(wanted)))
+        with self._read_transaction(self._connect()):
+            given = list(self._winning_events(
+                purges, selections=_chunks(
+                    " AND kind = 'timesheet_confirmation' AND day IN (", wanted)))
         given.sort(key=_result_order)
         return given
 
