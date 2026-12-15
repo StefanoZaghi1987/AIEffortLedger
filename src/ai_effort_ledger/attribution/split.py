@@ -8,11 +8,13 @@ projects and the work items need no separate split: the instant takes the attrib
 that signal. An entry of mode `overlapping` applies to its whole interval over the
 measured time, an entry of mode `additional` counts only where the measured time does
 not cover it, and two entries that overlap each other resolve by their timestamp, equal
-instants by event key. The agent time divides at its events, and a holder counts it as
-the sum over the agents of the union of the parts of each agent (metrics.md › Agent
-time); the blocked time takes the attribution of its decision request. The attributed
-parts and the unattributed bucket add up to the human time of the period (acceptance
-criterion 4).
+instants by event key. The report warns once about each entry of mode `overlapping` that
+overlaps measured time of another project or work item, and once about each entry of mode
+`additional` that loses an overlap, to the measured time or to another manual entry. The
+agent time divides at its events, and a holder counts it as the sum over the agents of
+the union of the parts of each agent (metrics.md › Agent time); the blocked time takes
+the attribution of its decision request. The attributed parts and the unattributed bucket
+add up to the human time of the period (acceptance criterion 4).
 """
 
 from bisect import bisect_left, bisect_right, insort
@@ -470,23 +472,46 @@ def _entry_overlap_changes(
 ) -> list[dict]:
     """One `manual_entry_overlap` warning for each manual entry of mode `overlapping`
     that overlaps measured human time of another project or work item, the change that
-    its attribution on the whole interval makes (metrics.md › Declared values). The
-    `parts` are the split of the metrics that `attribute` computed once."""
+    its attribution on the whole interval makes, and for each entry of mode `additional`
+    that loses part of its time to another manual entry (metrics.md › Declared values,
+    › Attribution). An entry of mode `additional` that the warnings of the metrics already
+    name, for the overlap that it loses to measured human time, gets no second warning.
+    The `parts` are the split of the metrics that `attribute` computed once."""
     changes: list[dict] = []
-    warned: set[EventKey] = set()
+    warned: set[str] = {notice["values"]["event_uid"] for notice in metrics.warnings
+                        if notice["code"] == "manual_entry_overlap"}
+    manual = _bounds(metrics.manual, [(part.start, part.end) for part in metrics.manual])
     for part in metrics.manual:
-        if part.entry.get("manual_mode") != "overlapping":
+        uid, mode = part.entry["event_uid"], part.entry.get("manual_mode")
+        if uid in warned:
             continue
-        key = event_key(part.entry)
-        bucket = (part.entry.get("project"), part.entry.get("work_item"))
-        moved = any(buckets[event_key(signal)] != bucket
-                    for span, signal in parts
-                    if span[0] < part.end and part.start < span[1])
-        if moved and key not in warned:
-            warned.add(key)
-            changes.append({"code": "manual_entry_overlap",
-                            "values": {"event_uid": part.entry["event_uid"]}})
+        if mode == "overlapping":
+            bucket = (part.entry.get("project"), part.entry.get("work_item"))
+            changed = any(buckets[event_key(signal)] != bucket
+                          for span, signal in parts
+                          if span[0] < part.end and part.start < span[1])
+        else:
+            changed = any(_wins_over(other.entry, part.entry)
+                          for other in manual.within([(part.start, part.end)])
+                          if other.start < part.end and part.start < other.end)
+        if changed:
+            warned.add(uid)
+            changes.append({"code": "manual_entry_overlap", "values": {"event_uid": uid}})
     return changes
+
+
+def _wins_over(entry: Event, other: Event) -> bool:
+    """Whether the manual entry takes the instants that it shares with the other: an entry
+    of mode `overlapping` over one of mode `additional`, and between two entries of the
+    same mode the one with the latest timestamp, equal instants by the larger event key
+    (metrics.md › Attribution), as `_painted` ranks them."""
+    if entry["event_uid"] == other["event_uid"]:
+        return False
+    ranks = [0 if held.get("manual_mode") == "overlapping" else 1 for held in (entry, other)]
+    if ranks[0] != ranks[1]:
+        return ranks[0] < ranks[1]
+    return ((instant_ms(entry), event_order(entry))
+            > (instant_ms(other), event_order(other)))
 
 
 class _Bounds(NamedTuple):

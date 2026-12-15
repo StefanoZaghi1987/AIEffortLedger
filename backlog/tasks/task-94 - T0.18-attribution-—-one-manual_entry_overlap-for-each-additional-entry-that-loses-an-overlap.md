@@ -3,9 +3,10 @@ id: TASK-94
 title: >-
   T0.18: attribution — one manual_entry_overlap for each additional entry that
   loses an overlap
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:28'
+updated_date: '2026-12-15 12:04'
 labels: []
 milestone: m-10
 dependencies: []
@@ -35,3 +36,9 @@ Execute Task T0.18 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-34; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.18: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; the plan's test comment contradicted metrics.md (interval ends at the signal), the test follows the spec. After the merge: suite 1027 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

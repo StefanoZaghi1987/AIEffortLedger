@@ -1063,7 +1063,8 @@ class AttributionTests(unittest.TestCase):
         """Where an entry of mode `overlapping` and one of mode `additional` hold the same
         instants that no measured human time covers, the rank decides, not the timestamp:
         the overlapping entry takes them, however later the person wrote the additional
-        entry (metrics.md › Attribution)."""
+        entry, and the report warns about the overlap that the additional entry loses
+        (metrics.md › Attribution, › Declared values)."""
         person = _person(projects=[ProjectName("acme/older", "Invented Older"),
                                    ProjectName("acme/newer", "Invented Newer")])
         signal = _signal(_at("10:00"), "uid-only", repo_hint=_REPO)
@@ -1076,7 +1077,39 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(figures[("acme/older", None)].with_manual, 600_000)
         self.assertEqual(figures[("acme/newer", None)].with_manual, 300_000)
         self.assertEqual(figures[(_REPO, None)].with_manual, 60_000)
-        self.assertEqual(report.warnings, [])
+        self.assertEqual(report.warnings, [{"code": "manual_entry_overlap",
+                                            "values": {"event_uid": "entry-newer"}}])
+
+    def test_an_additional_entry_that_loses_to_another_entry_warns(self) -> None:
+        """Where two entries of mode `additional` overlap each other, the one with the
+        latest timestamp takes the shared instants, and the report warns about the overlap
+        that the other loses, though no measured human time covers it (metrics.md ›
+        Declared values, › Attribution)."""
+        person = _person(projects=[ProjectName("acme/first", "Invented First"),
+                                   ProjectName("acme/second", "Invented Second")])
+        earlier = _manual_entry(_at("10:00"), _at("11:00"), "entry-earlier",
+                                timestamp=_at("09:00"), mode="additional", project="acme/first")
+        later = _manual_entry(_at("10:30"), _at("11:30"), "entry-later",
+                              timestamp=_at("09:05"), mode="additional", project="acme/second")
+        _, report = self.figures_of([], [earlier, later], person)
+        self.assertEqual(report.warnings, [{"code": "manual_entry_overlap",
+                                            "values": {"event_uid": "entry-earlier"}}])
+
+    def test_an_additional_entry_that_loses_twice_warns_once(self) -> None:
+        """An entry of mode `additional` that loses an overlap to measured human time and
+        another to an entry of mode `overlapping` gives one warning, whatever it loses to
+        (metrics.md › Declared values)."""
+        person = _person(projects=[ProjectName("acme/older", "Invented Older"),
+                                   ProjectName("acme/newer", "Invented Newer")])
+        signal = _signal(_at("10:00"), "uid-only", repo_hint=_REPO)    # measured 09:59-10:00
+        overlapping = _manual_entry(_at("10:10"), _at("10:15"), "entry-overlapping",
+                                    timestamp=_at("09:00"), project="acme/older")
+        additional = _manual_entry(_at("09:50"), _at("10:20"), "entry-additional",
+                                   timestamp=_at("09:05"), mode="additional",
+                                   project="acme/newer")
+        _, report = self.figures_of([signal], [overlapping, additional], person)
+        self.assertEqual(report.warnings, [{"code": "manual_entry_overlap",
+                                            "values": {"event_uid": "entry-additional"}}])
 
     def test_window_inside_an_entry_that_holds_another_entry(self) -> None:
         """A window reads the manual entries that can hold an instant of it: the entry
