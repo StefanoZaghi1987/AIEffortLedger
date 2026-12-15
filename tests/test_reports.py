@@ -106,12 +106,13 @@ def _names() -> reports.Names:
 
 def _figures(human: int = 0, agent: int = 0, blocked: int = 0,
              classes: dict[str, int] | None = None, inferred_human: float = 0.0,
-             inferred_agent: float = 0.0) -> BucketFigures:
-    """Figures of one bucket in milliseconds, the with-manual time equal to the human and,
-    without other classes, the human time all person only, beside the agent time
-    (metrics.md › Activity classes)."""
-    return BucketFigures(human, human, agent, blocked,
-                         {"person_only": human} if classes is None else classes,
+             inferred_agent: float = 0.0, with_manual: int | None = None) -> BucketFigures:
+    """Figures of one bucket in milliseconds, the with-manual time equal to the human unless
+    given and, without other classes, the with-manual time all person only, beside the
+    agent time (metrics.md › Activity classes)."""
+    manual = human if with_manual is None else with_manual
+    return BucketFigures(human, manual, agent, blocked,
+                         {"person_only": manual} if classes is None else classes,
                          inferred_human, inferred_agent)
 
 
@@ -142,12 +143,12 @@ def _day_figures(day: date, state: str, declared: tuple[int, int, int] | None,
                  classes={"person_only": 7200123, "supervised": 0, "unattended": 5200499,
                           "blocked": 1000500, "idle": 72998878},
                  inferred_human=0.5, inferred_agent=0.25),
-        {_ALPHA: _figures(human=7000123, agent=5000000, blocked=1000500,
+        {_ALPHA: _figures(human=7000123, agent=5200499, blocked=1000500,
                           inferred_human=0.5, inferred_agent=0.25),
          None: _figures(human=200000)},
-        {(_ALPHA, _ITEM): _figures(human=3600123, agent=3800000, inferred_human=0.5,
-                                   inferred_agent=0.25),
-         (_ALPHA, None): _figures(human=3400000, agent=1200000),
+        {(_ALPHA, _ITEM): _figures(human=3600123, with_manual=4000123, agent=3800000,
+                                   inferred_human=0.5, inferred_agent=0.25),
+         (_ALPHA, None): _figures(human=3400000, with_manual=3000000, agent=1400499),
          UNATTRIBUTED: _figures(human=200000)},
     )
 
@@ -198,19 +199,22 @@ def _day_with_manual_entries(state: str) -> DayFigures:
 
 def _day_of_milliseconds() -> DayFigures:
     """The figures of one measured day of the tests whose instants are not at whole
-    seconds, the classes of every holder on its human time with manual entries: the person
-    is present 1500.5 s — 400.4 s of person only and 1100.1 s supervised — beside 800.8 s
-    of unattended agent time, 100.9 s of blocked time, and the rest of the day idle, and
-    its agents work 2100.6 s. Alpha, in the work item of the tests, is present 1201.2 s,
-    as much person only as supervised, and its agent works 1500.5 s, 300.3 s of them
-    unattended. Beta holds no measured human time: a manual entry gives it 1099.5 s, all
-    person only, beside 700.7 s of unattended agent time and 1400.6 s of blocked time
-    (metrics.md › Activity classes). The human time at its idle gaps is 1100 s at 300 s,
-    1000 s at 600 s, and 900 s at 900 s (command-line.md › Reports)."""
+    seconds, the classes of every holder on its human time with manual entries. Alpha, in
+    the work item of the tests, is present 1201.2 s, as much person only as supervised,
+    and its agent works 1500.5 s, 300.3 s of them unattended. Beta holds no measured human
+    time: a manual entry gives it 1099.5 s, all person only, beside 700.7 s of unattended
+    agent time and 1400.6 s of blocked time, alone in the class blocked. The person holds
+    the union of the two: present 2300.7 s — 1700.1 s of person only and 600.6 s
+    supervised — beside 800.8 s of unattended agent time, where the two agents work in
+    parallel, 1400.6 s of blocked time, all in the class blocked, and the rest of the day
+    idle, and its agents work the 2201.2 s of both (metrics.md › Agent time, › Activity
+    classes). Its timesheet shows 1201 s and 1100 s of human time and 2201 s of agent
+    time, and the human time at its idle gaps is 1100 s at 300 s, 1000 s at 600 s, and
+    900 s at 900 s (command-line.md › Reports)."""
     person = BucketFigures(
-        1_500_500, 1_500_500, 2_100_600, 100_900,
-        {"person_only": 400_400, "supervised": 1_100_100, "unattended": 800_800,
-         "blocked": 100_900, "idle": 83_997_800}, 0.0, 0.0)
+        1_201_200, 2_300_700, 2_201_200, 1_400_600,
+        {"person_only": 1_700_100, "supervised": 600_600, "unattended": 800_800,
+         "blocked": 1_400_600, "idle": 81_897_900}, 0.0, 0.0)
     alpha = BucketFigures(
         1_201_200, 1_201_200, 1_500_500, 0,
         {"person_only": 600_600, "supervised": 600_600, "unattended": 300_300,
@@ -222,7 +226,7 @@ def _day_of_milliseconds() -> DayFigures:
     lines = [TimesheetLine((_ALPHA, _ITEM), 1201, 1201, None),
              TimesheetLine((_BETA, None), 0, 1100, None)]
     sheet = DayTimesheet(_DAY, "measured_day", 2301, 1201, lines,
-                         {300: 1100, 600: 1000, 900: 900}, 0.25, 2101, 28_000, [])
+                         {300: 1100, 600: 1000, 900: 900}, 0.25, 2201, 28_000, [])
     return DayFigures(sheet, person, {_ALPHA: alpha, _BETA: beta},
                       {(_ALPHA, _ITEM): alpha, (_BETA, None): beta})
 
@@ -504,13 +508,13 @@ class DayDocumentTests(unittest.TestCase):
                                  "unattended": 5201, "blocked": 1000, "idle": 72999}})
         self.assertEqual(document["projects"][0], {
             "project": {"id": _ALPHA, "name": "Alpha"}, "human_time": 7000,
-            "agent_time": 5000, "blocked_time": 1001,
+            "agent_time": 5200, "blocked_time": 1001,
             "activity_classes": {"person_only": 7000}, "inferred_human_share": 0.5,
             "inferred_agent_share": 0.25})
         self.assertEqual(document["projects"][1]["project"], None)
         self.assertEqual(document["work_items"], [{
-            "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 3600,
-            "agent_time": 3800, "blocked_time": 0, "activity_classes": {"person_only": 3600},
+            "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 4000,
+            "agent_time": 3800, "blocked_time": 0, "activity_classes": {"person_only": 4000},
             "inferred_human_share": 0.5, "inferred_agent_share": 0.25}])
         declared = reports.day_document(_declared(), _names())
         self.assertNotIn("human_time_at_idle_gaps", declared)
@@ -542,16 +546,28 @@ class DayDocumentTests(unittest.TestCase):
         """The parallel ratio divides the exact figures in milliseconds, before the
         document rounds anything to whole seconds: an agent time of 1600 ms over an
         unattended union of 400 ms shows as 2 s over 0 s — a division by zero in whole
-        seconds — and the ratio is 1600 ÷ 400 = 4.0 (metrics.md › Agent time)."""
-        person = _parallel_day().person._replace(
+        seconds — and the ratio is 1600 ÷ 400 = 4.0 (metrics.md › Agent time). All of it
+        is the agent of the work item of Alpha, whose ratio is the same."""
+        day = _parallel_day()
+        person = day.person._replace(
             agent_time=1_600,
             activity_classes={"person_only": 660_000, "supervised": 0, "unattended": 400,
-                              "blocked": 0, "idle": 85_139_600})
-        figures = _parallel_day()._replace(person=person)
+                              "blocked": 0, "idle": 85_739_600})
+        alpha = day.projects[_ALPHA]._replace(
+            agent_time=1_600, activity_classes={"person_only": 60_000, "unattended": 400})
+        beta = day.projects[_BETA]._replace(
+            agent_time=0, activity_classes={"person_only": 600_000})
+        figures = day._replace(
+            timesheet=day.timesheet._replace(agent_time=2), person=person,
+            projects={**day.projects, _ALPHA: alpha, _BETA: beta},
+            buckets={**day.buckets, (_ALPHA, _ITEM): alpha, (_BETA, None): beta})
         document = reports.day_document(figures, _names())
         self.assertEqual(document["person"]["agent_time"], 2)
         self.assertEqual(document["person"]["activity_classes"]["unattended"], 0)
         self.assertEqual(document["person"]["parallel_ratio"], 4.0)
+        self.assertEqual([(held["agent_time"], held.get("parallel_ratio"))
+                          for held in (document["projects"][0], document["work_items"][0])],
+                         [(2, 4.0), (2, 4.0)])
 
     def test_no_agent_time_no_parallel_ratio(self) -> None:
         """A holder whose agent time is zero holds no `parallel_ratio`: the union of the
@@ -626,31 +642,31 @@ class DayDocumentTests(unittest.TestCase):
         """On figures whose instants are not at whole seconds, the JSON document divides
         the whole seconds of each of its sums among the classes with the largest-remainder
         method (command-line.md › Reports; metrics.md › Declared values). The human time of
-        the person is 1501 s; the exact shares of 400.4 s and 1100.1 s leave 400 s and
-        1100 s whole, with remainders 800 400 and 700 100, so the second that remains goes
-        to person only: 401 and 1100. The 84 899 s that remain of the day divide among
-        800.8 s, 100.9 s, and 83 997.8 s: 800, 100, and 83 997 s whole, and the two seconds
-        that remain go to blocked (remainder 76 359 100) and to unattended (67 519 200),
-        not to idle (25 920 700): 801, 101, and 83 997. Alpha ties at 600 s each, with a
-        remainder of 600 600, and the second that remains goes to the class that comes
-        first in the table of the activity classes, person only: 601 and 600. Beta divides
-        its 1100 s over one class. The unattended and the blocked of a project or work item
-        are rounded each alone: 300.3 s gives 300, 700.7 s gives 701, and 1400.6 s gives
-        1401. In every holder the classes person only and supervised add up to its human
-        time, and in the person the five classes add up to the 86 400 s of the day. The
-        measured day holds its idle gaps as the figures give them (command-line.md ›
-        Reports)."""
+        the person is 2301 s, the sum of the lines of its timesheet; the exact shares of
+        1700.1 s and 600.6 s leave 1700 s and 600 s whole, with remainders 740 100 and
+        1 560 600, so the second that remains goes to supervised: 1700 and 601. The
+        84 099 s that remain of the day divide among 800.8 s, 1400.6 s, and 81 897.9 s:
+        800, 1400, and 81 897 s whole, and the two seconds that remain go to unattended
+        (remainder 67 039 200) and to idle (51 120 000), not to blocked (50 039 400): 801,
+        1400, and 81 898. Alpha ties at 600 s each, with a remainder of 600 600, and the
+        second that remains goes to the class that comes first in the table of the activity
+        classes, person only: 601 and 600. Beta divides its 1100 s over one class. The unattended
+        and the blocked of a project or work item are rounded each alone: 300.3 s gives
+        300, 700.7 s gives 701, and 1400.6 s gives 1401. In every holder the classes person
+        only and supervised add up to its human time, and in the person the five classes
+        add up to the 86 400 s of the day. The measured day holds its idle gaps as the
+        figures give them (command-line.md › Reports)."""
         document = reports.day_document(_day_of_milliseconds(), _names())
         self.assertEqual(document["human_time_at_idle_gaps"],
                          {"300": 1100, "600": 1000, "900": 900})
         self.assertEqual(document["person"], {
-            "human_time": 1501, "agent_time": 2101,
-            "parallel_ratio": 2_100_600 / 1_900_900, "blocked_time": 101,
-            "activity_classes": {"person_only": 401, "supervised": 1100,
-                                 "unattended": 801, "blocked": 101, "idle": 83997}})
+            "human_time": 2301, "agent_time": 2201,
+            "parallel_ratio": 2_201_200 / 1_401_400, "blocked_time": 1401,
+            "activity_classes": {"person_only": 1700, "supervised": 601,
+                                 "unattended": 801, "blocked": 1400, "idle": 81898}})
         self.assertEqual(document["projects"], [
             {"project": {"id": _ALPHA, "name": "Alpha"}, "human_time": 1201,
-             "agent_time": 1501, "parallel_ratio": 1_500_500 / 900_900,
+             "agent_time": 1500, "parallel_ratio": 1_500_500 / 900_900,
              "blocked_time": 0,
              "activity_classes": {"person_only": 601, "supervised": 600,
                                   "unattended": 300, "blocked": 0},
@@ -662,7 +678,7 @@ class DayDocumentTests(unittest.TestCase):
              "inferred_human_share": 0.0, "inferred_agent_share": 0.0}])
         self.assertEqual(document["work_items"], [
             {"work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 1201,
-             "agent_time": 1501, "parallel_ratio": 1_500_500 / 900_900,
+             "agent_time": 1500, "parallel_ratio": 1_500_500 / 900_900,
              "blocked_time": 0,
              "activity_classes": {"person_only": 601, "supervised": 600,
                                   "unattended": 300, "blocked": 0},
@@ -673,6 +689,25 @@ class DayDocumentTests(unittest.TestCase):
             self.assertEqual(classes["person_only"] + classes["supervised"],
                              held["human_time"], held)
         self.assertEqual(sum(document["person"]["activity_classes"].values()), 86_400)
+
+    def test_the_measures_take_the_seconds_that_the_timesheet_shows(self) -> None:
+        """The human time of a project is the sum of the human time with manual entries of
+        its lines of the timesheet, and that of the person the sum of every line; the whole
+        seconds of the agent time of the person divide among the buckets with the
+        largest-remainder method, and a project takes the sum of its buckets; the blocked
+        time of each holder is rounded alone (metrics.md › Declared values)."""
+        document = reports.day_document(_day_of_milliseconds(), _names())
+        alpha, beta = document["work_items"][0], document["projects"][1]
+        self.assertEqual((alpha["human_time"], beta["human_time"]), (1201, 1100))
+        # the sum of the lines: on a measured day, the total
+        self.assertEqual(document["person"]["human_time"], 2301)
+        # the whole seconds of the person (DayTimesheet.agent_time, 2201) divided over the
+        # buckets (largest_remainder): they add up to the total, and the work item takes
+        # 1500 where its 1500.5 s rounded alone would give 1501
+        self.assertEqual((alpha["agent_time"], beta["agent_time"]), (1500, 701))
+        self.assertEqual(document["person"]["agent_time"], 2201)
+        self.assertEqual((document["person"]["blocked_time"], beta["blocked_time"]),
+                         (1401, 1401))
 
 
 class TimesheetDayDocumentTests(unittest.TestCase):
@@ -777,13 +812,13 @@ def _report_day() -> DayFigures:
         _sheet(_DAY, "measured_day", None, {300: 6900, 600: 6600, 900: 6300}),
         _figures(human=7200123, agent=5200499, blocked=1000500, classes=dict(_CLASSES),
                  inferred_human=0.5, inferred_agent=0.25),
-        {_ALPHA: _figures(human=7000123, agent=5000000, blocked=1000500,
+        {_ALPHA: _figures(human=7000123, agent=5200499, blocked=1000500,
                           classes=dict(_PROJECT_CLASSES), inferred_human=0.5,
                           inferred_agent=0.25),
          None: _figures(human=200000)},
-        {(_ALPHA, _ITEM): _figures(human=3600123, agent=3800000, inferred_human=0.5,
-                                   inferred_agent=0.25),
-         (_ALPHA, None): _figures(human=3400000, agent=1200000),
+        {(_ALPHA, _ITEM): _figures(human=3600123, with_manual=4000123, agent=3800000,
+                                   inferred_human=0.5, inferred_agent=0.25),
+         (_ALPHA, None): _figures(human=3400000, with_manual=3000000, agent=1400499),
          UNATTRIBUTED: _figures(human=200000)})
 
 

@@ -14,6 +14,7 @@ from ..declared import (
     DayTimesheet,
     TimesheetLine,
     _seconds,
+    bucket_order,
     largest_remainder,
 )
 from ..events import Event
@@ -67,21 +68,36 @@ def timesheet_day_document(
 def day_document(figures: DayFigures, names: Names) -> dict:
     """The document of `report day` (command-line.md › JSON documents): the person, the
     projects of the day with the unattributed time, and the work items of its buckets,
-    each with its measures and its shares."""
+    each with its measures and its shares.
+
+    Every holder reads the one division of the whole seconds of the day (metrics.md ›
+    Declared values): its human time is the sum of the human time with manual entries of
+    its lines of the timesheet, and its agent time the sum of the whole seconds of the
+    agent time of the person divided among the buckets, so that the parts add up to the
+    person."""
     sheet = figures.timesheet
+    human = {line.bucket: line.with_manual for line in sheet.lines}
+    agent = largest_remainder(
+        sheet.agent_time,
+        {bucket: held.agent_time for bucket, held in figures.buckets.items()},
+        lambda bucket: bucket_order(bucket, human))
     document = {
         "day": sheet.day.isoformat(),
         "state": sheet.state,
         "unknown_invocation_share": sheet.unknown_invocation_share,
     }
     _idle_gaps_of(sheet, document)
-    document["person"] = _measures(figures.person, person=True)
-    document["projects"] = [_project_document(project, held, names)
-                            for project, held in figures.projects.items()]
-    document["work_items"] = [_work_item_document(line.bucket, figures, names)
-                              for line in sheet.lines
-                              if line.bucket[1] is not None
-                              and line.bucket in figures.buckets]
+    document["person"] = _measures(figures.person, sum(human.values()), sheet.agent_time,
+                                   person=True)
+    document["projects"] = [
+        _project_document(project, held, names, _of_project(human, project),
+                          _of_project(agent, project))
+        for project, held in figures.projects.items()]
+    document["work_items"] = [
+        _work_item_document(line.bucket, figures, names, line.with_manual,
+                            agent[line.bucket])
+        for line in sheet.lines
+        if line.bucket[1] is not None and line.bucket in figures.buckets]
     return document
 
 
@@ -164,44 +180,61 @@ def _entry_document(
     return document
 
 
-def _project_document(project: str | None, held: BucketFigures, names: Names) -> dict:
+def _of_project(seconds: Mapping[Bucket, int], project: str | None) -> int:
+    """The sum of the whole seconds of the buckets of one project, or of the unattributed
+    time when the project is None."""
+    return sum(value for bucket, value in seconds.items() if bucket[0] == project)
+
+
+def _project_document(
+    project: str | None,
+    held: BucketFigures,
+    names: Names,
+    human: int,
+    agent: int,
+) -> dict:
     """The document of one project of a day (command-line.md › JSON documents): its
     project object, or null for the unattributed time, its measures, and its shares."""
     document = {"project": None if project is None
                 else {"id": project, "name": names.projects[project]}}
-    document.update(_measures(held))
+    document.update(_measures(held, human, agent))
     document["inferred_human_share"] = held.inferred_human_share
     document["inferred_agent_share"] = held.inferred_agent_share
     return document
 
 
-def _work_item_document(bucket: Bucket, figures: DayFigures, names: Names) -> dict:
+def _work_item_document(
+    bucket: Bucket,
+    figures: DayFigures,
+    names: Names,
+    human: int,
+    agent: int,
+) -> dict:
     """The document of the work item of one bucket of a day (command-line.md › JSON
     documents): its work item object, its measures, and its shares."""
     held = figures.buckets[bucket]
     document = {"work_item": _work_item_of(bucket, names)}
-    document.update(_measures(held))
+    document.update(_measures(held, human, agent))
     document["inferred_human_share"] = held.inferred_human_share
     document["inferred_agent_share"] = held.inferred_agent_share
     return document
 
 
-def _measures(held: BucketFigures, *, person: bool = False) -> dict:
+def _measures(held: BucketFigures, human: int, agent: int, *, person: bool = False) -> dict:
     """The measures of one project or work item, or of the person, in whole seconds
-    (command-line.md › JSON documents, › Reports). `human_time` is the measured human time
-    with the manual entries, on a measured day and on a declared day alike: the human time
-    of a measured day is their union, so a manual entry counts for the human time of the person
-    and of its project (GLOSSARY.md › Measured day; metrics.md › Declared values). The
-    activity classes of every holder come from that human time (metrics.md › Activity
-    classes), so their whole seconds are divided with the largest-remainder method: the
-    human time between the classes person only and supervised, by their milliseconds, and
-    for the person the whole seconds that remain of its day — the five classes cover it —
-    among unattended, blocked, and idle. Every other class is rounded to the nearest
-    second alone, as the agent time and the blocked time are. The parallel ratio divides
-    the exact figures in milliseconds, before any of them is rounded, and stays away when
-    the holder has no agent time (metrics.md › Agent time)."""
+    (command-line.md › JSON documents, › Reports). `human` and `agent` are the whole
+    seconds of the holder in the division of the day: `human_time` is the measured human
+    time with the manual entries, on a measured day and on a declared day alike, so a
+    manual entry counts for the human time of the person and of its project (GLOSSARY.md ›
+    Measured day; metrics.md › Declared values). The activity classes of every holder come
+    from that human time (metrics.md › Activity classes), so their whole seconds are
+    divided with the largest-remainder method: the human time between the classes person
+    only and supervised, by their milliseconds, and for the person the whole seconds that
+    remain of its day — the five classes cover it — among unattended, blocked, and idle.
+    Every other class is rounded to the nearest second alone, as the blocked time is. The
+    parallel ratio divides the exact figures in milliseconds, before any of them is
+    rounded, and stays away when the holder has no agent time (metrics.md › Agent time)."""
     classes = held.activity_classes
-    human = _seconds(held.with_manual)
     seconds = {name: _seconds(value) for name, value in classes.items()}
     seconds.update(largest_remainder(
         human, {name: classes[name] for name in _PRESENT if name in classes},
@@ -211,7 +244,7 @@ def _measures(held: BucketFigures, *, person: bool = False) -> dict:
             _seconds(sum(classes.values())) - human,
             {name: classes[name] for name in _REST if name in classes},
             _CLASS_ORDER.index))
-    measures = {"human_time": human, "agent_time": _seconds(held.agent_time)}
+    measures = {"human_time": human, "agent_time": agent}
     ratio = _parallel_ratio(held)
     if ratio is not None:
         measures["parallel_ratio"] = ratio

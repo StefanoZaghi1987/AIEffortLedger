@@ -3,9 +3,10 @@ id: TASK-96
 title: >-
   T0.20: reports, declared — report day takes the whole seconds of the timesheet
   division
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:29'
+updated_date: '2026-12-15 12:17'
 labels: []
 milestone: m-10
 dependencies:
@@ -37,3 +38,9 @@ Execute Task T0.20 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-23; criteria C10, P1-4 (kept)
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.20: ...' (squash of 3 commit(s)). Review: APPROVED round 2; round 1 made the test fixtures consistent with metrics.md (parts add up; agent time covers supervised + unattended; blocked time a union), the plan's expected values changed accordingly; round 2 one idle value. After the merge: suite 1029 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
