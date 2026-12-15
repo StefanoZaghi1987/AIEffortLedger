@@ -390,7 +390,8 @@ def _running_context() -> Context:
     person, the instant of the run, the maker of machine identifiers, the call of a
     scheduler program, the installed command (`_installed_executable`), the installation
     identifier of the system, the questions to the person when the standard input is a
-    terminal, the adapters of the agent tools, the time zone of the operating system, the
+    terminal — none when the process has no standard input, as under the GUI launcher —
+    the adapters of the agent tools, the time zone of the operating system, the
     version of the ledger, and the user identifier where the system has one."""
     system = running_system()
     environ = os.environ
@@ -403,7 +404,7 @@ def _running_context() -> Context:
         run=_run_program,
         executable=_installed_executable(shutil.which, sys.argv[0]),
         installation=installation_identifier(system),
-        ask=_ask if sys.stdin.isatty() else None,
+        ask=_ask if sys.stdin is not None and sys.stdin.isatty() else None,
         adapters=ADAPTERS,
         time_zone=lambda: system_time_zone(system, environ, LOCALTIME,
                                            registry_time_zone_name),

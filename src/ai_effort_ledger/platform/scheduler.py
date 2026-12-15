@@ -100,6 +100,20 @@ def carries_word(kind: str, word: str) -> bool:
                    for character in word)
 
 
+def gui_launcher(executable: Path) -> Path:
+    """The program that the entry of the Task Scheduler runs: the GUI launcher beside the
+    installed command when that file exists, else the command (ingestion.md › Frequency).
+
+    The name of the launcher is that of the command with `w` at the end of its stem, and its
+    suffix is the suffix of the command as `shutil.which` gives it. A bare name of the
+    command is no path, so nothing is beside it.
+    """
+    if not executable.is_absolute():
+        return executable
+    launcher = executable.with_name(f"{executable.stem}w{executable.suffix}")
+    return launcher if launcher.is_file() else executable
+
+
 def entry_definition(kind: str, executable: Path, store_folder: Path, time: str) -> dict[str, str]:
     """The text of the entry for each file of its kind, as a file name and its text.
 
@@ -159,11 +173,15 @@ def create_entry(
 ) -> SchedulerEntry:
     """Create the entry, or replace the one of the ledger that already exists.
 
-    Cron writes nothing and calls no program, because its table of the person is one shared
+    On Windows the entry runs the GUI launcher beside the command (`gui_launcher`), and the
+    entry that the call gives names it; cron, launchd, and systemd run the command. Cron
+    writes nothing and calls no program, because its table of the person is one shared
     file that only the person edits; the definition is the line to show. When the scheduler
     program ends with a non-zero code, the call stops with `SchedulerFailed` (ruled
     2026-11-20).
     """
+    if kind == "windows":
+        executable = gui_launcher(executable)
     entry = SchedulerEntry(
         ENTRY_NAME, [str(executable), "ingest", "--store", str(store_folder)], entry_time(time))
     if kind == "windows":
@@ -222,12 +240,11 @@ def entry_time(time: str) -> str:
 def _windows_xml(executable: Path, store_folder: Path, hour: int, minute: int) -> str:
     """The Task Scheduler XML of the entry: daily, hidden, and started again when missed.
 
-    `Hidden` takes the task out of the list of the Task Scheduler window only; it keeps no
-    console window of the ingestion away. The `Arguments` hold each word quoted as the C
-    runtime of the program reads it (`list2cmdline` writes those rules), so a store folder
-    that ends with a backslash keeps it when the Task Scheduler runs the entry. The
-    declaration names UTF-16 because `_write_temporary` writes the file in that encoding,
-    for the reason given there.
+    `Hidden` takes the task out of the list of the Task Scheduler window. The `Arguments`
+    hold each word quoted as the C runtime of the program reads it (`list2cmdline` writes
+    those rules), so a store folder that ends with a backslash keeps it when the Task
+    Scheduler runs the entry. The declaration names UTF-16 because `_write_temporary`
+    writes the file in that encoding, for the reason given there.
     """
     program = escape(str(executable))
     arguments = escape(

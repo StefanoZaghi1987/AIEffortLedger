@@ -82,8 +82,8 @@ def emit(
     action_name: str,
     as_json: bool,
     language: str,
-    stdout: IO[str],
-    stderr: IO[str],
+    stdout: IO[str] | None,
+    stderr: IO[str] | None,
     configuration_errors_are_incomplete: bool = True,
     held_back_is_incomplete: bool = True,
 ) -> int:
@@ -105,7 +105,8 @@ def emit(
     otherwise; `configuration_errors_are_incomplete` false keeps the configuration errors
     from the exit code 3 (`config show` computes no figures), and `held_back_is_incomplete`
     false keeps the warning `held_back_events` from it (`timesheet confirm`, whose entries are
-    the declaration of the person).
+    the declaration of the person). A stream that is None, as under the GUI launcher, gets
+    nothing, and the exit code stays.
     """
     error = _stop_error(outcome)
     if not outcome.lines_written:
@@ -116,12 +117,12 @@ def emit(
             "error": _with_text(error, language),
         }
         if as_json:
-            stdout.write(json.dumps(envelope, ensure_ascii=False) + "\n")
-        stderr.write(f"error: {envelope['error']['message']}\n")
+            _write(stdout, json.dumps(envelope, ensure_ascii=False) + "\n")
+        _write(stderr, f"error: {envelope['error']['message']}\n")
         return int(getattr(error, "exit_code", STOPPED))
     if as_json:
         document = json_document(outcome, action_name, language)
-        stdout.write(json.dumps(document, ensure_ascii=False) + "\n")
+        _write(stdout, json.dumps(document, ensure_ascii=False) + "\n")
     if _is_incomplete(outcome, configuration_errors_are_incomplete, held_back_is_incomplete):
         return INCOMPLETE
     return COMPLETED
@@ -138,17 +139,25 @@ def write_lines(
     warnings: list[dict],
     configuration_errors: list[dict],
     language: str,
-    stderr: IO[str],
+    stderr: IO[str] | None,
 ) -> None:
     """One line for each warning and each configuration error, on the stream: each
     warning starting `warning:` and each configuration error starting `error:`, with the
     text of its code in the language (command-line.md › Output). `emit` writes the lines
     of an outcome with it, and an action that asks a question writes them itself before
-    the question, so that the person answers on what they see."""
+    the question, so that the person answers on what they see. A stream that is None gets
+    nothing."""
     for warning in warnings:
-        stderr.write(f"warning: {_text(warning, language)}\n")
+        _write(stderr, f"warning: {_text(warning, language)}\n")
     for configuration_error in configuration_errors:
-        stderr.write(f"error: {_text(configuration_error, language)}\n")
+        _write(stderr, f"error: {_text(configuration_error, language)}\n")
+
+
+def _write(stream: IO[str] | None, text: str) -> None:
+    """Write the text to the stream; a process with no console, such as one that the GUI
+    launcher starts, has None for its standard streams, and the text goes nowhere."""
+    if stream is not None:
+        stream.write(text)
 
 
 def _with_text(entry: dict | Exception, language: str) -> dict:

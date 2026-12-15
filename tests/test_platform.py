@@ -601,6 +601,67 @@ class TestSchedulerEntries(unittest.TestCase):
         self.assertEqual(decoded.replace("\r\n", "\n"), text)
         self.assertIn(str(store), decoded)
 
+    def test_windows_entry_runs_the_gui_launcher_beside_the_program(self) -> None:
+        with support.TemporaryFolder() as folder:
+            program = folder / "ai-effort-ledger.exe"
+            program.write_text("", encoding="utf-8")
+            # no launcher beside it: the program itself
+            self.assertEqual(platform.gui_launcher(program), program)
+            launcher = folder / "ai-effort-ledgerw.exe"
+            launcher.write_text("", encoding="utf-8")
+            self.assertEqual(platform.gui_launcher(program), launcher)
+            # the caller finds the launcher and passes it: `entry_definition` only builds text
+            files = platform.entry_definition("windows", launcher, _STORE, "12:00")
+            self.assertIn(f"<Command>{launcher}</Command>", files[f"{platform.ENTRY_NAME}.xml"])
+            # the suffix of the command stays as `shutil.which` gives it; two PureWindowsPath
+            # compare with no case, on every system
+            upper = folder / "upper"
+            upper.mkdir()
+            (upper / "AI-EFFORT-LEDGER.EXE").write_text("", encoding="utf-8")
+            (upper / "AI-EFFORT-LEDGERw.EXE").write_text("", encoding="utf-8")
+            found = platform.gui_launcher(upper / "AI-EFFORT-LEDGER.EXE")
+            self.assertEqual(PureWindowsPath(found),
+                             PureWindowsPath(upper / "AI-EFFORT-LEDGERw.EXE"))
+        # a bare name of the program is no path: nothing is beside it
+        self.assertEqual(platform.gui_launcher(Path("ai-effort-ledger")),
+                         Path("ai-effort-ledger"))
+
+    def test_create_entry_names_the_launcher_on_windows_only(self) -> None:
+        """On Windows `create_entry` finds the launcher beside the program and names it in
+        the XML that `schtasks` takes and in the entry it returns; cron, launchd, and
+        systemd keep the program."""
+        with support.TemporaryFolder() as folder:
+            program = folder / "bin" / "ai-effort-ledger.exe"
+            program.parent.mkdir()
+            program.write_text("", encoding="utf-8")
+            launcher = folder / "bin" / "ai-effort-ledgerw.exe"
+            launcher.write_text("", encoding="utf-8")
+            store = folder / "Store"
+            held: dict[str, str] = {}
+
+            def run(words: list[str]) -> subprocess.CompletedProcess:
+                """The fake of `schtasks`: it keeps the text of the file that the create
+                names."""
+                if words[:2] == ["schtasks", "/Create"]:
+                    held["xml"] = Path(words[words.index("/XML") + 1]).read_text(
+                        encoding="utf-16")
+                return subprocess.CompletedProcess(words, 0, "", "")
+
+            entry = platform.create_entry(
+                "windows", program, store, "12:00", run, folder, {}, None)
+            self.assertEqual(
+                entry.arguments, [str(launcher), "ingest", "--store", str(store)])
+            self.assertIn(f"<Command>{launcher}</Command>", held["xml"])
+            for kind in ("cron", "launchd", "systemd"):
+                with self.subTest(kind=kind):
+                    home = folder / kind
+                    entry = platform.create_entry(
+                        kind, program, store, "12:00", _SchedulerRun(), home, {}, 501)
+                    self.assertEqual(entry.arguments[0], str(program))
+                    written = platform.show_entry(kind, _SchedulerRun(), home, {})
+                    if kind != "cron":  # cron holds no entry of the ledger
+                        self.assertEqual(written, entry)
+
     def test_remove_without_entry_returns_false(self) -> None:
         fake = _SchedulerRun({"/Query": (1, "ERROR: The system cannot find the file specified.")})
         absent = platform.remove_entry("windows", fake, Path("/home/person"), {}, None)

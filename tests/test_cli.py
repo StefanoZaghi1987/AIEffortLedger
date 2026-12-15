@@ -25,6 +25,7 @@ from unittest import mock
 import support
 import ai_effort_ledger
 from ai_effort_ledger import (
+    cli,
     configuration,
     days,
     events,
@@ -1644,6 +1645,27 @@ class TestUtf8Outputs(unittest.TestCase):
             self.assertIn("project-表", out.read_bytes().decode("utf-8"))
 
 
+class TestNoOutputStreams(unittest.TestCase):
+    """The GUI launcher has no console: the three standard streams can be None (ingestion.md ›
+    Frequency)."""
+
+    def test_main_writes_nothing_and_gives_its_exit_code(self) -> None:
+        with support.TemporaryFolder() as home:
+            context = support.world(home, support.FIXTURE_MACHINE).context
+            for words, code in ((["version"], 0), (["version", "--json"], 0), (["ingest"], 0),
+                                (["ingest", "--json"], 0), (["version", "--no-such"], 2),
+                                (["ingest", "--store", str(home / "none"), "--json"], 1)):
+                with self.subTest(words=words), mock.patch("sys.stdout", None), \
+                        mock.patch("sys.stderr", None), mock.patch("sys.stdin", None):
+                    self.assertEqual(cli.main(words, context), code)
+
+    def test_the_running_context_asks_nothing_without_a_standard_input(self) -> None:
+        # the path of the GUI launcher: `main` with no context builds it with `_running_context`
+        with mock.patch("sys.stdin", None), \
+                mock.patch("ai_effort_ledger.cli.installation_identifier", return_value=None):
+            self.assertIsNone(cli._running_context().ask)       # the machine is not read
+
+
 class TestRecordedStore(unittest.TestCase):
     """The store folder that setup writes in the machine configuration is an absolute
     path: a relative `--store` word is resolved before it is written, and every command
@@ -2323,6 +2345,42 @@ class TestScheduleActions(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(stdout, "Scheduled ingestion: none\n")
             self.assertIn("warning: The ledger has no scheduled ingestion", stderr)
+
+    def test_the_windows_entry_names_the_gui_launcher(self) -> None:
+        """On Windows the entry that `schedule create` creates and the entry that setup
+        shows name the GUI launcher beside the installed command; on macOS the same
+        folder leaves the command (ingestion.md › Frequency). The working folder is the
+        temporary folder, for the machine-local data folder of a `Windows` context on a
+        runner that is not Windows."""
+        for system in ("Windows", "Darwin"):
+            with (self.subTest(system=system), support.TemporaryFolder() as base,
+                  contextlib.chdir(base)):
+                program = base / "bin" / "ai-effort-ledger.exe"
+                program.parent.mkdir()
+                program.write_text("", encoding="utf-8")
+                launcher = program.with_name("ai-effort-ledgerw.exe")
+                launcher.write_text("", encoding="utf-8")
+                named = launcher if system == "Windows" else program
+                world = build_world(base)
+                world = world._replace(
+                    machine=Path(platform.machine_folder(system, world.environ, world.home)))
+                context = build_context(world, run=HoldingRun())._replace(
+                    system=system, executable=program)
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    code = main(["setup", "--store", str(world.store), "--schedule", "no",
+                                 "--json"], context)
+                self.assertEqual(code, 0)
+                self.assertEqual(json.loads(stdout.getvalue())["schedule"]["command"],
+                                 f"{named} ingest --store {world.store}")
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    code = main(["schedule", "create", "--json"], context)
+                self.assertEqual(code, 0)
+                self.assertEqual(json.loads(stdout.getvalue())["schedule"]["command"],
+                                 f"{named} ingest --store {world.store}")
 
     def test_schedule_create_refuses_a_word_the_kind_cannot_carry(self) -> None:
         """`schedule create` refuses a store folder with a word the scheduler of the

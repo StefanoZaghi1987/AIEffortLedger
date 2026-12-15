@@ -12,3 +12,6 @@ dependencies = ["tzdata"]
 
 [project.scripts]
 ai-effort-ledger = "ai_effort_ledger.cli:main"
+
+[project.gui-scripts]
+ai-effort-ledgerw = "ai_effort_ledger.cli:main"

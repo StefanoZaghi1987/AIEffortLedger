@@ -35,6 +35,7 @@ from .platform import (
     create_entry,
     default_store_folder,
     entry_time,
+    gui_launcher,
     machine_folder,
     scheduler_kind,
     show_entry,
@@ -255,12 +256,13 @@ def _scheduled_ingestion(
     the entry and never creates it, because the scheduler does not pass the variable that
     lets such a version write. A store folder with a word the scheduler cannot carry stops
     setup with the wrong value that names the folder and the machine configuration file to
-    fix, before the entry is created (command-line.md › Setup). When the scheduler ends
-    with an error, the warning `scheduler_failed` is given and setup goes on with the next
-    step."""
+    fix, before the entry is created (command-line.md › Setup). On Windows the entry names
+    the GUI launcher beside the command (`gui_launcher`). When the scheduler ends with an
+    error, the warning `scheduler_failed` is given and setup goes on with the next step."""
     kind = scheduler_kind(context.system, shutil.which)
+    program = gui_launcher(context.executable) if kind == "windows" else context.executable
     intended = SchedulerEntry(
-        ENTRY_NAME, [str(context.executable), "ingest", "--store", str(store_path)],
+        ENTRY_NAME, [str(program), "ingest", "--store", str(store_path)],
         entry_time(options.time))
     existing = show_entry(kind, context.run, context.home, context.environ)
     if is_development(context.version) or not _consents(options, context):
