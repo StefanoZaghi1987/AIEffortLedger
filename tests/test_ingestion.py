@@ -7,16 +7,22 @@ Frequency)."""
 import json
 import os
 import unittest
-from collections.abc import Mapping, Sequence
-from datetime import datetime
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from platform import system as running_system
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from unittest import mock
 
 import support
 from ai_effort_ledger import configuration, events, ingestion, platform, store
-from ai_effort_ledger.adapters import Retention, SessionFiles
+from ai_effort_ledger.adapters import (
+    ClaudeCodeAdapter,
+    ReadContext,
+    ReadResult,
+    Retention,
+    SessionFiles,
+)
 
 READ_AT = "2026-11-20T12:00:00.000Z"
 """The instant that the tests record as the last ingestion of a folder of native logs."""
@@ -583,6 +589,29 @@ def tool_warnings(result: "ingestion.IngestionResult") -> list[str]:
             if warning["code"] == "unknown_tool_name"]
 
 
+class AppendsAfterReading:
+    """An adapter that reads as the adapter it wraps, and whose first reading then gives the
+    agent tool the time to write to a file of the session: `append` runs once, after the
+    reading returned and before the ingestion ends."""
+
+    def __init__(self, inner: ClaudeCodeAdapter, append: Callable[[], None]) -> None:
+        self._inner = inner
+        self._append: Callable[[], None] | None = append
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def read_sessions(
+        self, sessions: Sequence[SessionFiles], context: ReadContext
+    ) -> ReadResult:
+        """The reading of the wrapped adapter, then the one write of the agent tool."""
+        result = self._inner.read_sessions(sessions, context)
+        if self._append is not None:
+            self._append()
+            self._append = None
+        return result
+
+
 class RunIngestion(unittest.TestCase):
     """The ingestion of the native logs into the store, in the order of the eleven steps of
     the data flow (architecture.md › Data flow)."""
@@ -982,3 +1011,62 @@ class RunIngestion(unittest.TestCase):
         self.assertEqual(stored[0]["tool"], "claude-code")
         self.assertEqual(result.warnings, [{"code": "ambiguous_folder", "values": {
             "folder": str(folder), "tools": ["claude-code", "claude-desktop"]}}])
+
+    def test_held_back_events_enter_at_the_first_ingestion_after_the_settle_time(self) -> None:
+        """A session whose file is not settled holds its last response back; the first
+        ingestion after the settle time reads the session again, although its file did not
+        change, and stores the response (ingestion.md › Frequency)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            support.write_session(world.logs, "session-one", [
+                prompt_of(_UUID_ONE),
+                support.output_record("Invented answer.", _TOOL_AT, _UUID_TWO, "msg_last_01")],
+                {}, base / "work")
+            path = support.session_file(world.logs, "session-one")
+            settle([path])
+            changed = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+            first = ingest(world, now=changed + timedelta(seconds=SETTLE - 1))
+            count = len(support.stored_events(world.store_folder))
+            second = ingest(world, now=changed + timedelta(seconds=3 * SETTLE))
+            stored = support.stored_events(world.store_folder)
+        self.assertEqual(first.sources[0].sessions_held_back, 1)
+        self.assertEqual(second.sources[0].sessions_held_back, 0)
+        self.assertGreater(len(stored), count)
+
+    def test_a_record_appended_during_the_reading_enters_at_the_next_ingestion(self) -> None:
+        """A record that the agent tool appends to a file after the adapter read it, before
+        the ingestion ends, changes the size that the ingestion recorded before the reading,
+        so the next ingestion reads the file again and stores the event of the record
+        (ingestion.md › Frequency; architecture.md › Data flow, step 4)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            work = world.home / "work"
+            path = write_prompt_session(world.logs, work)
+            adapter = AppendsAfterReading(
+                support.adapters_for_tests(world.home),
+                lambda: write_second_prompt(path, world.logs, work))
+            stored = []
+            for _ in range(2):
+                ingestion.run_ingestion(
+                    machine_for([world.logs]), world.machine_folder, world.store_folder,
+                    person_with(), [adapter], NOW, world.home, running_system(), DEVELOPMENT)
+                stored.append({event["native_id"] for event in stored_events(world.store_folder)})
+        self.assertEqual(stored[0], {_UUID_ONE})
+        self.assertEqual(stored[1], {_UUID_ONE, _UUID_TWO})
+
+    def test_a_session_without_a_main_file_is_recorded(self) -> None:
+        """A session whose agent tool wrote only the file of a subagent is read, and the
+        record of the sources holds that file with its size and its time of change; the main
+        file that does not exist is not recorded (ingestion.md › Frequency)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            support.write_session(world.logs, "session-two", [], {"b2": [prompt_of(_UUID_ONE)]},
+                                  world.home / "work")
+            subagent = (world.logs / support.LAUNCH_FOLDER / "session-two" / "subagents"
+                        / "agent-b2.jsonl")
+            settle([subagent])
+            stamp = ingestion.file_stamp(subagent)
+            ingest(world)
+            state = ingestion.SourcesState.load(ingestion.sources_path(
+                world.machine_folder, world.store_folder, running_system()))
+        self.assertEqual(state.files, {str(subagent): stamp})

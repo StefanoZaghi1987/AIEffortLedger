@@ -3,9 +3,10 @@ id: TASK-92
 title: >-
   T0.15: ingestion — the size and the time of change of a file are recorded
   before the adapter reads it
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:27'
+updated_date: '2026-12-15 11:30'
 labels: []
 milestone: m-10
 dependencies: []
@@ -37,3 +38,9 @@ Execute Task T0.15 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-31, Q-27; criteria C10, P1-2 (kept)
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.15: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; also fixes a crash: a session with only subagent files (main file None) no longer stops the ingestion, pinned by test_a_session_without_a_main_file_is_recorded. After the merge: suite 1017 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

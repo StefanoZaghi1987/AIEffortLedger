@@ -1,7 +1,8 @@
 """The ingestion of all adapters into the store: the eleven steps of the data flow
 (architecture.md › Data flow) — the lock of the machine and the store, the sessions that the
-adapters read, the repository identity of the folders of the events, the append to the
-segment of the machine, the record of the sources and of the sessions held back, the warning
+adapters read, the record of the size and the time of change of each of their files before
+the adapter reads it, the repository identity of the folders of the events, the append to the
+segment of the machine, the record of the folders and of the sessions held back, the warning
 for the lost events, and the copies that a purge blocks (ingestion.md › Store, › Frequency,
 › Repository identity)."""
 
@@ -185,6 +186,7 @@ def _ingest(
                     found.append(session)
                     folder_of[(session.tool, session.session_id)] = folder
         selected = sessions_to_read(state, found, purged_sessions, writer)
+        _record_files(state, selected, writer)
         result = adapter.read_sessions(
             selected,
             ReadContext(machine.machine, now, person.settle_time,
@@ -231,12 +233,6 @@ def _ingest(
         if warning is not None:
             warnings.append(warning)
         state.folders[folder] = format_instant(now)
-    for session in sessions_read:
-        for path in [session.main, *session.subagents.values()]:
-            stamp = file_stamp(path)
-            if stamp is not None:
-                state.files[str(path)] = stamp
-                state.file_versions[str(path)] = writer
     state.held_back = _held_back_by_tool(held)
     state.save(sources_path(machine_folder, store_folder, system))
     remove_blocked_copies(store_folder, machine.machine, purges)             # step 10
@@ -256,6 +252,22 @@ def _applies_now(purge_events: Sequence[Event], writer: str, applied: set[str]) 
         if version_key(corrected) <= own:
             names.append(purge["event_uid"])
     return names
+
+
+def _record_files(state: SourcesState, sessions: Sequence[SessionFiles], writer: str) -> None:
+    """Record the size, the time of change, and the writer version of each file of the
+    sessions, before the adapter reads them (architecture.md › Data flow, step 4): a record
+    that the agent tool appends after the reading changes the size or the time of change
+    recorded here, so the next ingestion reads the file again (ingestion.md › Frequency). A
+    file that does not exist, or is gone, stays out of the record."""
+    for session in sessions:
+        for path in [session.main, *session.subagents.values()]:
+            if path is None:
+                continue
+            stamp = file_stamp(path)
+            if stamp is not None:
+                state.files[str(path)] = stamp
+                state.file_versions[str(path)] = writer
 
 
 def _resolve_folders(

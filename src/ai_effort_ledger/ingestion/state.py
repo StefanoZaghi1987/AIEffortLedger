@@ -2,10 +2,12 @@
 `sources.json` of the machine-local data folder: the instant of the last ingestion of each
 folder of native logs, the size, the time of change, and the version of the ledger that read
 it, of each file of native logs already read, the sessions with events held back, and the
-purges already applied (architecture.md ›
-Files of a machine). The selection of the sessions to read and the warning for lost events
-read the record; the ingestion writes it (ingestion.md › Frequency, architecture.md › Data
-flow, steps 4 and 9)."""
+purges already applied (architecture.md › Files of a machine). The selection of the sessions
+to read and the warning for lost events read the record; the ingestion writes it: the size
+and the time of change of each file of the sessions to read before the adapter reads the
+file, so that a record the agent tool appends during the reading enters at the next
+ingestion, and the instant of each folder and the sessions held back after the append
+(ingestion.md › Frequency, architecture.md › Data flow, steps 4 and 9)."""
 
 import json
 import os
