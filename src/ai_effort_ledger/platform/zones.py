@@ -1,11 +1,11 @@
 """The time zone of the operating system and the conversion of the Windows time-zone names.
 
 Linux and macOS give an IANA time zone: the `TZ` variable of the environment wins over the
-target of the localtime link when `tzdata` holds the zone that it names; a POSIX TZ string
-or a path names no zone and gives None, as an unknown Windows name does. Windows gives a
-Windows time-zone name, which the injected `read_registry` reads and the table of
-`windows_zones` converts; an unknown name gives None, never a guess (configuration.md ›
-Writes).
+target of the localtime link when `tzdata` holds the zone that it names; a `TZ` that names no
+zone that `tzdata` holds, whatever its shape, gives None, as an unknown Windows name does, and
+the link is not consulted. Windows gives a Windows time-zone name, which the injected
+`read_registry` reads and the table of `windows_zones` converts; an unknown name gives None,
+never a guess (configuration.md › Writes).
 """
 
 import os
@@ -58,9 +58,9 @@ def system_time_zone(
 
     On Windows the name of the registry converts with the table. On Linux and macOS the `TZ`
     variable of the environment, with or without the leading colon, wins over the target of
-    the localtime link when `tzdata` holds the zone it names; a POSIX TZ string or a path
-    names no zone and gives None, and the link is not consulted beside it, so that setup
-    writes no `[[time_zone]]` entry, as for an unknown Windows name (configuration.md ›
+    the localtime link when `tzdata` holds the zone it names; a `TZ` that names no zone that
+    `tzdata` holds, whatever its shape, gives None, and the link is not consulted, so that
+    setup writes no `[[time_zone]]` entry, as for an unknown Windows name (configuration.md ›
     Writes). A link whose target names no `zoneinfo` folder gives None.
     """
     if system == "Windows":

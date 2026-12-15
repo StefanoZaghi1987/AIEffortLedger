@@ -3,6 +3,7 @@ entry of the scheduled ingestion."""
 
 import codecs
 import hashlib
+import io
 import plistlib
 import shlex
 import struct
@@ -10,9 +11,11 @@ import subprocess
 import sys
 import time
 import unittest
+import unittest.mock
 import zoneinfo
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from platform import system as running_system
+from typing import Any
 
 import support
 from ai_effort_ledger import platform
@@ -169,6 +172,17 @@ class TestPlatform(unittest.TestCase):
             "}\n")
         self.assertEqual(platform.parse_ioreg(text), "0000-TEST")
         self.assertIsNone(platform.parse_ioreg('  "Other" = "value"\n'))
+
+    def test_ioreg_output_with_a_byte_outside_the_code_page_degrades(self) -> None:
+        raw = b'+-o Device {\n  "IOPlatformUUID" = "0000-TEST\xff"\n}\n'
+
+        def ioreg(words: list[str], **options: Any) -> subprocess.CompletedProcess:
+            text = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8",
+                                    errors=options.get("errors", "strict")).read()
+            return subprocess.CompletedProcess(words, 0, stdout=text)
+
+        with unittest.mock.patch("ai_effort_ledger.platform.identity.subprocess.run", ioreg):
+            self.assertEqual(platform.parse_ioreg(platform.identity._ioreg_text()), "0000-TEST�")
 
     def test_installation_identifier_of_a_system_that_is_not_running(self) -> None:
         running = running_system()

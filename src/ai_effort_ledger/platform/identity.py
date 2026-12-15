@@ -85,11 +85,16 @@ def _machine_id_text() -> str | None:
 
 
 def _ioreg_text() -> str:
-    """The text of the ioreg output, or "" when the program fails or finds nothing."""
+    """The text of the ioreg output, or "" when the program fails or finds nothing.
+
+    A byte that the code page of the machine does not hold is replaced, never an error, so one
+    byte of the answer can neither stop a command nor turn a live installation identifier into
+    none (architecture.md › Runtime).
+    """
     try:
         done = subprocess.run(
             ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
-            capture_output=True, text=True, check=False)
+            capture_output=True, text=True, errors="replace", check=False)
     except OSError:
         return ""
     return done.stdout if done.returncode == 0 else ""
