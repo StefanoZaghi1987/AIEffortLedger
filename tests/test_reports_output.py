@@ -87,33 +87,35 @@ no retraction cancels; every other day is measured."""
 
 HELP_COMMANDS: dict[str, tuple[str, ...]] = {
     "main": (),
-    "setup": ("setup",),
-    "schedule-show": ("schedule", "show"),
-    "schedule-create": ("schedule", "create"),
-    "schedule-remove": ("schedule", "remove"),
-    "ingest": ("ingest",),
-    "machine-label": ("machine", "label"),
-    "config-show": ("config", "show"),
-    "config-add": ("config", "add"),
     "sessions": ("sessions",),
-    "annotate": ("annotate",),
-    "entry-add": ("entry", "add"),
-    "timesheet": ("timesheet",),
-    "entries": ("entries",),
-    "retract": ("retract",),
-    "purge": ("purge",),
+    "timesheet-show": ("timesheet", "show"),
+    "timesheet-confirm": ("timesheet", "confirm"),
+    "timesheet-retract": ("timesheet", "retract"),
+    "declared-add": ("declared", "add"),
+    "declared-add-annotation": ("declared", "add", "annotation"),
+    "declared-add-manual-entry": ("declared", "add", "manual-entry"),
+    "declared-list": ("declared", "list"),
+    "declared-retract": ("declared", "retract"),
     "report-timesheet": ("report", "timesheet"),
     "report-day": ("report", "day"),
     "frozen-list": ("frozen", "list"),
     "frozen-show": ("frozen", "show"),
     "frozen-remove": ("frozen", "remove"),
+    "config-show": ("config", "show"),
+    "config-add": ("config", "add"),
+    "ingest": ("ingest",),
+    "setup": ("setup",),
+    "schedule-show": ("schedule", "show"),
+    "schedule-create": ("schedule", "create"),
+    "schedule-remove": ("schedule", "remove"),
+    "machine-label": ("machine", "label"),
+    "purge": ("purge",),
     "index-rebuild": ("index", "rebuild"),
     "version": ("version",),
 }
 """The words before `--help` of each help that has an expected file, `help_<name>.txt`, by
-its name: the main command, and each of the 22 parsers of a command of command-line.md ›
-Commands. `timesheet` is one parser for `timesheet <day>`, `timesheet confirm`, and
-`timesheet retract`, whose word the command reads after the parse; the parser of a group,
+its name: the main command, each of the 24 commands of command-line.md › Commands, and the
+group `declared add`, whose help lists the kinds of the declared events. Any other group,
 such as `schedule`, runs no command, and its words show in the listing of `--help`."""
 
 
@@ -377,8 +379,8 @@ class ReportOutputTests(support.FixtureStores):
     """The output of the commands that read the store on the fixture stores, in English
     and in Italian, against the expected files (architecture.md › Tests › Report tests;
     command-line.md › Form, › Output, › Reports, › Frozen reports, › JSON documents):
-    `report timesheet`, `report day`, `timesheet <day>`, `sessions <day>`, `entries
-    <day>`, `frozen list`, and `frozen show` in text and in JSON, each output compared
+    `report timesheet`, `report day`, `timesheet show <day>`, `sessions <day>`, `declared
+    list <day>`, `frozen list`, and `frozen show` in text and in JSON, each output compared
     with its expected file through `support.normalize`. A pair runs in both languages:
     the Italian run adds `--language it` to the words of the command, which stay the
     same otherwise, and reads the twin of the folder `it`. The text of `sessions`
@@ -545,13 +547,13 @@ class ReportOutputTests(support.FixtureStores):
                             "report", "day", support.FIXTURE_DAY_ONE.isoformat())
 
     def test_timesheet_of_agents_in_parallel(self) -> None:
-        """`timesheet <day>` of the day of the parallel agents: the context holds the
+        """`timesheet show <day>` of the day of the parallel agents: the context holds the
         agent time of the day, 1800 seconds as 0:30, its parallel ratio 1.50 beside it,
         and the presence span of 600 seconds as 0:10; the entries hold Alpha 60 seconds
         and Beta 600, each proposed 900 at the granularity, and the total is 660
         (command-line.md › Commands, › Reports)."""
-        self._assert_output("timesheet_parallel_agents", "parallel_agents",
-                            "timesheet", support.FIXTURE_DAY_ONE.isoformat())
+        self._assert_output("timesheet-show_parallel_agents", "parallel_agents",
+                            "timesheet", "show", support.FIXTURE_DAY_ONE.isoformat())
 
     def test_report_day_shows_the_human_time_with_manual_entries(self) -> None:
         """`report day` of the day of `frozen_day`, which holds a manual entry of an hour
@@ -649,23 +651,23 @@ class ReportOutputTests(support.FixtureStores):
         self._assert_output("sessions_annotations", "annotations",
                             "sessions", support.FIXTURE_DAY_ONE.isoformat(), by_cells=True)
 
-    def test_entries_of_two_annotations(self) -> None:
-        """`entries <day>` of the day of the instants of the declared events: the session
-        annotation and the interval annotation, each with `event_uid`, `kind`, and
+    def test_declared_list_of_two_annotations(self) -> None:
+        """`declared list <day>` of the day of the instants of the declared events: the
+        session annotation and the interval annotation, each with `event_uid`, `kind`, and
         `timestamp` first and its other fields by name; a field that one entry does not
         hold leaves the cell empty, and the session that an annotation names shows as its
         JSON text in one cell; the store holds the machine label `FIXTURE_LABEL`, which the
         column Machine of the text shows, while the document keeps the identifier
         (command-line.md › Commands, › JSON documents)."""
-        self._assert_output("entries_annotations", "annotations", "entries",
+        self._assert_output("declared-list_annotations", "annotations", "declared", "list",
                             support.FIXTURE_NOW.date().isoformat())
 
-    def test_entries_of_a_declared_day(self) -> None:
-        """`entries <day>` of a declared day: the timesheet confirmation of the day, whose
-        entries show as one cell of JSON; the store holds no machine label, so the column
-        Machine of the text shows the identifier (command-line.md › Commands, › JSON
+    def test_declared_list_of_a_declared_day(self) -> None:
+        """`declared list <day>` of a declared day: the timesheet confirmation of the day,
+        whose entries show as one cell of JSON; the store holds no machine label, so the
+        column Machine of the text shows the identifier (command-line.md › Commands, › JSON
         documents)."""
-        self._assert_output("entries_declared_day", "declared_day", "entries",
+        self._assert_output("declared-list_declared_day", "declared_day", "declared", "list",
                             support.FIXTURE_DAY_THREE.isoformat())
 
     def test_frozen_list_of_the_frozen_period(self) -> None:
@@ -685,16 +687,16 @@ class ReportOutputTests(support.FixtureStores):
         self._assert_output("frozen-show_frozen_period", "frozen_period",
                             "frozen", "show", support.build_uid(1))
 
-    def test_entries_lists_the_manual_entries_and_the_retraction(self) -> None:
+    def test_declared_list_lists_the_manual_entries_and_the_retraction(self) -> None:
         """The manual entries and the retraction show no shape that the expected files of
-        `entries` do not hold, so a behaviour covers each: the two manual entries of a
+        `declared list` do not hold, so a behaviour covers each: the two manual entries of a
         store are listed with their mode, their interval, their project, and their note,
         in both modes; the retraction of a manual entry is listed beside the entry that it
         cancels, and its cell holds the key of the entry as its JSON text (command-line.md
         › Commands)."""
         moment = support.FIXTURE_NOW.date().isoformat()
         context = self._contexts["manual_entries"]
-        code, shown, error = support.run_main(context, "entries", moment, "--json")
+        code, shown, error = support.run_main(context, "declared", "list", moment, "--json")
         self.assertEqual(code, 0, error)
         self.assertEqual(json.loads(shown)["entries"], [
             {"event_uid": support.build_uid(1), "kind": "manual_entry",
@@ -711,46 +713,46 @@ class ReportOutputTests(support.FixtureStores):
              "project": "beta", "schema_version": events.SCHEMA_VERSION, "source": "ledger",
              "start": "2026-11-20T09:30:00.000Z", "manual_mode": "additional",
              "writer_version": "0.1.0"}])
-        code, shown, error = support.run_main(context, "entries", moment)
+        code, shown, error = support.run_main(context, "declared", "list", moment)
         self.assertEqual(code, 0, error)
         self.assertEqual(shown.split("\n\n")[0].splitlines()[0], f"{moment}  Events")
         for text in ("Mode", "overlapping", "additional", "beta",
                      support.FIXTURE_NOTES["overlapping"], support.FIXTURE_NOTES["additional"]):
             self.assertIn(text, shown)
         context = self._contexts["retraction"]
-        code, shown, error = support.run_main(context, "entries", moment, "--json")
+        code, shown, error = support.run_main(context, "declared", "list", moment, "--json")
         self.assertEqual(code, 0, error)
         entries = json.loads(shown)["entries"]
         self.assertEqual([entry["kind"] for entry in entries], ["manual_entry", "retraction"])
         self.assertEqual(entries[1]["retracts"],
                          {"source": "ledger", "event_uid": support.build_uid(1)})
-        code, shown, error = support.run_main(context, "entries", moment)
+        code, shown, error = support.run_main(context, "declared", "list", moment)
         self.assertEqual(code, 0, error)
         self.assertIn('{"event_uid": "' + support.build_uid(1) + '", "source": "ledger"}',
                       shown)
         self.assertIn(support.FIXTURE_NOTES["retracted"], shown)
 
     def test_timesheet_of_a_measured_day_shows_the_proposal(self) -> None:
-        """`timesheet <day>` of a measured day: the entries of the day with the proposed
+        """`timesheet show <day>` of a measured day: the entries of the day with the proposed
         value of each one, rounded up to the timesheet granularity, the agent time and
         the presence span of the day as context, the share of the unknown invocation, and
         the human time at the idle gaps; no differences (command-line.md › Commands, ›
         Timesheet, › JSON documents)."""
-        self._assert_output("timesheet_measured_day", "measured_day",
-                            "timesheet", support.FIXTURE_DAY_ONE.isoformat())
+        self._assert_output("timesheet-show_measured_day", "measured_day",
+                            "timesheet", "show", support.FIXTURE_DAY_ONE.isoformat())
 
     def test_timesheet_of_a_declared_day_shows_the_entries(self) -> None:
-        """`timesheet <day>` of a declared day: the timesheet entries of the day with the
+        """`timesheet show <day>` of a declared day: the timesheet entries of the day with the
         measured values next to them, and the proposed value equal to the declared one
         (command-line.md › Commands, › Timesheet)."""
-        self._assert_output("timesheet_declared_day", "declared_day",
-                            "timesheet", support.FIXTURE_DAY_THREE.isoformat())
+        self._assert_output("timesheet-show_declared_day", "declared_day",
+                            "timesheet", "show", support.FIXTURE_DAY_THREE.isoformat())
 
     def test_timesheet_with_work_items(self) -> None:
-        """`timesheet <day>` of a day with work items: the name of each work item beside
+        """`timesheet show <day>` of a day with work items: the name of each work item beside
         its project, and the proposal of each one (command-line.md › Reports)."""
-        self._assert_output("timesheet_annotations", "annotations",
-                            "timesheet", support.FIXTURE_DAY_ONE.isoformat())
+        self._assert_output("timesheet-show_annotations", "annotations",
+                            "timesheet", "show", support.FIXTURE_DAY_ONE.isoformat())
 
 
 INVENTED_KEY = '{"source": "invented-source", "native_id": "invented-record"}'
@@ -758,7 +760,8 @@ INVENTED_KEY = '{"source": "invented-source", "native_id": "invented-record"}'
 machine configuration feeds (command-line.md › Purge)."""
 
 ANNOTATION_NOTE = "Invented note of the annotation of the output tests."
-"""The note of the annotation that the pair `annotate_measured_day` writes."""
+"""The note of the annotation that the pair `declared-add-annotation_measured_day`
+writes."""
 
 
 def _lines(kind: str, code: str, values: dict[str, object]) -> dict[str, str]:
@@ -784,17 +787,18 @@ def _written(home: Path) -> dict:
 
 
 class WriteOutputTests(support.FixtureStores):
-    """The output of the commands that write to the store — `annotate`, `entry add`,
-    `timesheet confirm`, `timesheet retract`, `retract`, `purge`, `frozen remove`, and
-    `report timesheet --freeze` — in English and in Italian, against their expected files
-    (architecture.md › Tests › Report tests; command-line.md › Commands, › Timesheet, ›
-    Purge, › Frozen reports, › JSON documents), compared by `_assert_pair`. A command that
-    writes changes what its next run shows, so each language and each mode runs on a
-    fixture store of its own, built afresh: the identifier of the event that the command
-    writes, or of its frozen report, is the first that the counting maker of the context
-    gives, `support.FIXTURE_FIRST_UID`, unless the world wrote before it. The two pairs of
-    `purge` that write nothing run on the store of the class, which they leave as it is.
-    Each test also reads the state that its run left in the store."""
+    """The output of the commands that write to the store — `declared add annotation`,
+    `declared add manual-entry`, `timesheet confirm`, `timesheet retract`, `declared
+    retract`, `purge`, `frozen remove`, and `report timesheet --freeze` — in English and in
+    Italian, against their expected files (architecture.md › Tests › Report tests;
+    command-line.md › Commands, › Timesheet, › Purge, › Frozen reports, › JSON documents),
+    compared by `_assert_pair`. A command that writes changes what its next run shows, so
+    each language and each mode runs on a fixture store of its own, built afresh: the
+    identifier of the event that the command writes, or of its frozen report, is the first
+    that the counting maker of the context gives, `support.FIXTURE_FIRST_UID`, unless the
+    world wrote before it. The two pairs of `purge` that write nothing run on the store of
+    the class, which they leave as it is. Each test also reads the state that its run left
+    in the store."""
 
     STORES = ("manual_entries",)
 
@@ -828,47 +832,49 @@ class WriteOutputTests(support.FixtureStores):
                              fields: dict[str, object]) -> dict[str, str]:
         """`timesheet confirm <day>` on a fixture store of its own: its output against the
         expected files of `name`, the confirmation with the fields given in the store, and
-        the `entries` of its JSON document equal to those of `timesheet <day>` after it, as
+        the `entries` of its JSON document equal to those of `timesheet show` after it, as
         command-line.md › JSON documents says. Returns the standard error by language."""
         def confirmed(context: Context, home: Path, kind: str, shown: str) -> None:
             event = _written(home)
             self.assertEqual({key: event.get(key) for key in fields}, fields)
             if kind == "json":
-                code, now, error = support.run_main(context, "timesheet", day, "--json")
+                code, now, error = support.run_main(context, "timesheet", "show", day,
+                                                    "--json")
                 self.assertEqual(code, 0, error)
                 self.assertEqual(json.loads(shown)["entries"], json.loads(now)["entries"])
 
         return _assert_pair(self, name, ("timesheet", "confirm", day), self._fresh(store),
                             fresh=True, after=confirmed)
 
-    def test_annotate_writes_an_annotation_of_a_session(self) -> None:
-        """`annotate --session` with a project and a note: the line of the identifier of
-        the annotation, and the document that holds it (command-line.md › Commands, ›
-        JSON documents); the store holds the annotation of the session of the agent tool
-        that holds it."""
+    def test_declared_add_annotation_writes_an_annotation_of_a_session(self) -> None:
+        """`declared add annotation --session` with a project and a note: the line of the
+        identifier of the annotation, and the document that holds it (command-line.md ›
+        Commands, › JSON documents); the store holds the annotation of the session of the
+        agent tool that holds it."""
         self._assert_one_event(
-            "annotate_measured_day",
-            ("annotate", "--session", "session-alpha", "--project", "beta", "--note",
-             ANNOTATION_NOTE), "measured_day",
+            "declared-add-annotation_measured_day",
+            ("declared", "add", "annotation", "--session", "session-alpha", "--project",
+             "beta", "--note", ANNOTATION_NOTE), "measured_day",
             {"kind": "annotation", "annotates": {"tool": "claude-code",
                                                  "session_id": "session-alpha"},
              "project": "beta", "note": ANNOTATION_NOTE})
 
-    def test_entry_add_writes_a_manual_entry(self) -> None:
-        """`entry add` of an hour of the day that the session does not cover, in mode
-        `additional`: the line of the identifier of the manual entry (command-line.md ›
-        Commands); the store holds the entry with its interval in UTC and milliseconds."""
+    def test_declared_add_manual_entry_writes_a_manual_entry(self) -> None:
+        """`declared add manual-entry` of an hour of the day that the session does not
+        cover, in mode `additional`: the line of the identifier of the manual entry
+        (command-line.md › Commands); the store holds the entry with its interval in UTC
+        and milliseconds."""
         self._assert_one_event(
-            "entry-add_measured_day",
-            ("entry", "add", "--from", "2026-11-20T10:00", "--to", "2026-11-20T11:00",
-             "--mode", "additional", "--project", "alpha"), "measured_day",
+            "declared-add-manual-entry_measured_day",
+            ("declared", "add", "manual-entry", "--from", "2026-11-20T10:00", "--to",
+             "2026-11-20T11:00", "--mode", "additional", "--project", "alpha"), "measured_day",
             {"kind": "manual_entry", "start": "2026-11-20T10:00:00.000Z",
              "end": "2026-11-20T11:00:00.000Z", "manual_mode": "additional",
              "project": "alpha"})
 
     def test_timesheet_confirm_of_a_measured_day(self) -> None:
         """`timesheet confirm` of a measured day confirms its proposal: the line of the
-        identifier of the confirmation, then the entries of the day as `timesheet <day>`
+        identifier of the confirmation, then the entries of the day as `timesheet show`
         shows them once the day is declared — the declared value of Alpha, 900 seconds,
         and the same proposed value (command-line.md › Timesheet, › JSON documents)."""
         errors = self._assert_confirmation(
@@ -921,11 +927,12 @@ class WriteOutputTests(support.FixtureStores):
             {"kind": "retraction",
              "retracts": {"source": "ledger", "event_uid": support.build_uid(1)}})
 
-    def test_retract_of_an_annotation(self) -> None:
-        """`retract` of the session annotation of `annotations` by its identifier: the line
-        of the identifier of the retraction (command-line.md › Commands)."""
+    def test_declared_retract_of_an_annotation(self) -> None:
+        """`declared retract` of the session annotation of `annotations` by its identifier:
+        the line of the identifier of the retraction (command-line.md › Commands)."""
         self._assert_one_event(
-            "retract_annotations", ("retract", support.build_uid(1)), "annotations",
+            "declared-retract_annotations", ("declared", "retract", support.build_uid(1)),
+            "annotations",
             {"kind": "retraction",
              "retracts": {"source": "ledger", "event_uid": support.build_uid(1)}})
 
@@ -1010,8 +1017,8 @@ class WriteOutputTests(support.FixtureStores):
 
         def with_a_purge() -> tuple[Context, Path]:
             context, home = fixture()
-            for words in (("annotate", "--from", "2026-11-20T12:00", "--to",
-                           "2026-11-20T13:00", "--project", "alpha"),
+            for words in (("declared", "add", "annotation", "--from", "2026-11-20T12:00",
+                           "--to", "2026-11-20T13:00", "--project", "alpha"),
                           ("purge", "--key", support.FIXTURE_FIRST_UID, "--reason",
                            "content", "--yes")):
                 code, _, error = support.run_main(context, *words)

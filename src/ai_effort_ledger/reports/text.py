@@ -16,7 +16,7 @@ that names it, and its sections are those of its own command, then those against
 now. A report whose document holds `frozen_id` ends with the line of that identifier. A
 document that holds `event_uid` and `entries` is that of `timesheet confirm`: the line of the
 identifier of the confirmation, then the table of the entries of the day in the columns of
-`timesheet <day>`, with no title line and no totals row, because the document holds neither
+`timesheet show`, with no title line and no totals row, because the document holds neither
 the day, its state, nor its totals. Two spaces separate the columns, every column is as wide
 as its widest cell, the first column and the columns whose cells hold no number are
 left-aligned, and the numbers are right-aligned. A share and the parallel ratio show
@@ -24,8 +24,8 @@ with two decimals. The text meets the values only as the document holds them and
 reshapes them: the renderer reads no values of the configuration or of the store and
 translates no name. Where a table names a machine, its column Machine shows the machine
 label when the store holds one for that machine, and the identifier otherwise: `frozen list`
-takes the label from the `machine_label` of its rows, and `entries`, whose document holds
-the fields of the events alone, from the labels that its caller passes. The report of a day
+takes the label from the `machine_label` of its rows, and `declared list`, whose document
+holds the fields of the events alone, from the labels that its caller passes. The report of a day
 holds one sentence that its document does not: the note of `language` that the activity
 classes of the projects and of the work items do not always add up to those of the person, a
 section of one line after the table of the work items, on every day — also one where they
@@ -102,7 +102,7 @@ def render(document: dict, language: str,
     Output): one table for each section of the document, the sections separated by one
     empty line, the titles and the states from `language.label`, and no line at the
     end — the writer of the text adds it. `machine_labels` holds the machine label of each
-    machine that has one, by its identifier, for the column Machine of `entries`."""
+    machine that has one, by its identifier, for the column Machine of `declared list`."""
     sections = _sections(document, language, machine_labels or {})
     return "\n\n".join("\n".join(section) for section in sections)
 
@@ -348,7 +348,7 @@ def _part_cells(part: dict | None, language: str) -> list[str]:
 def _confirmation(document: dict, language: str) -> list[list[str]]:
     """The sections of `timesheet confirm` (command-line.md › JSON documents): the line of
     the identifier of the confirmation that the command wrote, then the table of the
-    entries of the day in the columns of `timesheet <day>`, the proposed value last."""
+    entries of the day in the columns of `timesheet show`, the proposed value last."""
     rows = [_entry_row(entry, language) for entry in document["entries"]]
     return [[f"{label('event_uid', language)}: {document['event_uid']}"],
             _table((*_TIMESHEET_COLUMNS, "proposed"), rows, language)]
@@ -356,9 +356,9 @@ def _confirmation(document: dict, language: str) -> list[list[str]]:
 
 def _entries(document: dict, language: str,
              machine_labels: Mapping[str, str]) -> list[list[str]]:
-    """The sections of `entries` (command-line.md › JSON documents): `event_uid`, `kind`,
-    and `timestamp` first, then the other fields of the events by name, one column for
-    each field that any entry holds, a field that one entry misses holding no cell; the
+    """The sections of `declared list` (command-line.md › JSON documents): `event_uid`,
+    `kind`, and `timestamp` first, then the other fields of the events by name, one column
+    for each field that any entry holds, a field that one entry misses holding no cell; the
     column of `machine` shows the machine label of the machine of an event when
     `machine_labels` holds one, and its identifier otherwise."""
     rest = sorted({key for entry in document["entries"] for key in entry} - set(_KEY_FACTS))
@@ -373,7 +373,7 @@ def _entries(document: dict, language: str,
 def _entry_row(entry: dict, language: str) -> list[str]:
     """One row of the table of the entries of a day: the names that reports show, the
     durations as H:MM, and the shares with two decimals; the proposed value last on the
-    day of `timesheet <day>`."""
+    day of `timesheet show`."""
     row = [_project_cell(entry["project"], language), _shown(entry["work_item"]),
            _duration(entry["measured"]), _duration(entry["with_manual_entries"]),
            _duration(entry["declared"]), _decimal(entry["inferred_human_share"]),

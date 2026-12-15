@@ -3,9 +3,10 @@ id: TASK-75
 title: >-
   T0.0a: cli, language, tests — the names of ADR 0032, the order of the help, a
   key given twice
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:19'
+updated_date: '2026-12-15 11:56'
 labels: []
 milestone: m-10
 dependencies: []
@@ -144,3 +145,9 @@ Execute Task T0.0a of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: criteria C10, P1-9 (kept)
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.0a: ...' (squash of 3 commit(s)). Review: APPROVED round 1; concern (stale 0.1.1 names in docstrings) and three notes fixed (positive --set test, 17 test names, a docstring); probes 3.11 and 3.14b3 clean. After the merge: suite 1024 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

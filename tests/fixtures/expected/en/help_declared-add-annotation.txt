@@ -1,7 +1,8 @@
-usage: ai-effort-ledger annotate [--store FOLDER] [--json] [--language {en,it}] [-h]
-                                 [--tool TOOL] (--session SESSION | --from INSTANT)
-                                 [--to INSTANT] [--project PROJECT] [--work-item WORK ITEM]
-                                 [--note TEXT]
+usage: ai-effort-ledger declared add annotation [--store FOLDER] [--json] [--language {en,it}]
+                                                [-h] [--tool TOOL] (--session SESSION |
+                                                --from INSTANT) [--to INSTANT]
+                                                [--project PROJECT] [--work-item WORK ITEM]
+                                                [--note TEXT]
 
 write an annotation
 

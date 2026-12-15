@@ -1,5 +1,5 @@
-usage: ai-effort-ledger retract [--store FOLDER] [--json] [--language {en,it}] [-h]
-                                EVENT IDENTIFIER
+usage: ai-effort-ledger declared retract [--store FOLDER] [--json] [--language {en,it}] [-h]
+                                         EVENT IDENTIFIER
 
 retract an event by its event identifier
 

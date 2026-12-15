@@ -1,0 +1,13 @@
+uso: ai-effort-ledger timesheet retract [--store CARTELLA] [--json] [--language {en,it}] [-h]
+                                        GIORNO
+
+ritirare l'ultima conferma del registro attività di un giorno
+
+argomenti:
+  GIORNO
+
+opzioni:
+  --store CARTELLA    usare un'altra cartella dell'archivio solo per questo comando
+  --json              scrivere il risultato come un documento JSON
+  --language {en,it}  la lingua dell'output
+  -h, --help          mostra questo aiuto ed esce

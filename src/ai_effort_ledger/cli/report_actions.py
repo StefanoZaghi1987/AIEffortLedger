@@ -1,5 +1,5 @@
 """The actions of the report commands (command-line.md › Reports, › Frozen reports, ›
-Timesheet, › Output, › JSON documents): `report timesheet`, `report day`, `timesheet
+Timesheet, › Output, › JSON documents): `report timesheet`, `report day`, `timesheet show
 <day>`, and `sessions <day>` compute their figures through the one pipeline of `figures`
 and build their document with the report record; the two reports also hold their
 differences against the latest frozen reports of their days. A report takes no lock
@@ -86,9 +86,9 @@ def report_day(context: Context, options: argparse.Namespace) -> Outcome:
     return _report(context, options, person, store, day, day, _day_document)
 
 
-def timesheet(context: Context, options: argparse.Namespace) -> Outcome:
-    """The action of `timesheet <day>` (command-line.md › Commands, › Timesheet, › JSON
-    documents): the timesheet proposal of a measured day, or the timesheet entries of a
+def timesheet_show(context: Context, options: argparse.Namespace) -> Outcome:
+    """The action of `timesheet show <day>` (command-line.md › Commands, › Timesheet, ›
+    JSON documents): the timesheet proposal of a measured day, or the timesheet entries of a
     declared day, each with the measured values next to it, the agent time and the
     presence span of the day as its context, and the report record. The command shows no
     difference against any frozen report (command-line.md › Reports)."""

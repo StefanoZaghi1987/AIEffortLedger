@@ -25,9 +25,11 @@ HELP_KEYS: frozenset[str] = frozenset({
     "metavar_key", "metavar_version", "metavar_source", "metavar_entry", "metavar_event",
     "help_setup", "help_schedule", "help_schedule_show", "help_schedule_create",
     "help_schedule_remove", "help_ingest", "help_machine", "help_machine_label",
-    "help_config", "help_config_show", "help_config_add", "help_sessions", "help_annotate",
-    "help_entry", "help_entry_add", "help_timesheet", "help_timesheet_action",
-    "help_entries", "help_retract", "help_purge", "help_report", "help_report_timesheet",
+    "help_config", "help_config_show", "help_config_add", "help_sessions", "help_timesheet",
+    "help_timesheet_show", "help_timesheet_confirm", "help_timesheet_retract",
+    "help_declared", "help_declared_add", "help_declared_add_annotation",
+    "help_declared_add_manual_entry", "help_declared_list", "help_declared_retract",
+    "help_purge", "help_report", "help_report_timesheet",
     "help_report_day", "help_frozen", "help_frozen_list", "help_frozen_show",
     "help_frozen_remove", "help_index", "help_index_rebuild", "help_version",
     "help_option_store", "help_option_json", "help_option_language", "help_option_idle_gap",
@@ -615,28 +617,44 @@ _HELP: dict[str, dict[str, str]] = {
         "en": "list the sessions of a local day",
         "it": "elencare le sessioni di un giorno locale",
     },
-    "help_annotate": {"en": "write an annotation", "it": "scrivere un'annotazione"},
-    "help_entry": {
-        "en": "write a manual entry",
-        "it": "scrivere una registrazione manuale",
-    },
-    "help_entry_add": {
-        "en": "write a manual entry",
-        "it": "scrivere una registrazione manuale",
-    },
     "help_timesheet": {
         "en": "show the timesheet of a day, or confirm or retract it",
         "it": "mostrare il registro attività di un giorno, o confermarlo o ritirarlo",
     },
-    "help_timesheet_action": {
-        "en": "confirm the proposal of the day, or retract the latest confirmation",
-        "it": "confermare la proposta del giorno, o ritirare l'ultima conferma",
+    "help_timesheet_show": {
+        "en": "show the timesheet proposal or the timesheet entries of a day",
+        "it": "mostrare la proposta del registro attività o le voci del registro attività di"
+              " un giorno",
     },
-    "help_entries": {
+    "help_timesheet_confirm": {
+        "en": "write a timesheet confirmation of a day",
+        "it": "scrivere una conferma del registro attività di un giorno",
+    },
+    "help_timesheet_retract": {
+        "en": "retract the latest timesheet confirmation of a day",
+        "it": "ritirare l'ultima conferma del registro attività di un giorno",
+    },
+    "help_declared": {
+        "en": "write, list, or retract the declared events",
+        "it": "scrivere, elencare o ritirare gli eventi dichiarati",
+    },
+    "help_declared_add": {
+        "en": "write a declared event",
+        "it": "scrivere un evento dichiarato",
+    },
+    "help_declared_add_annotation": {
+        "en": "write an annotation",
+        "it": "scrivere un'annotazione",
+    },
+    "help_declared_add_manual_entry": {
+        "en": "write a manual entry",
+        "it": "scrivere una registrazione manuale",
+    },
+    "help_declared_list": {
         "en": "list the declared events of a local day",
         "it": "elencare gli eventi dichiarati di un giorno locale",
     },
-    "help_retract": {
+    "help_declared_retract": {
         "en": "retract an event by its event identifier",
         "it": "ritirare un evento per l'identificativo dell'evento",
     },

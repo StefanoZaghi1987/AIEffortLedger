@@ -1,14 +1,12 @@
-usage: ai-effort-ledger timesheet [--store FOLDER] [--json] [--language {en,it}] [-h]
-                                  [--total DURATION] [--set VALUE] [--note TEXT]
-                                  [--idle-gap DURATION] [--minimum-attention DURATION]
-                                  [--stale-limit DURATION] [--headless-prompts {yes,no}]
-                                  [--timesheet-granularity DURATION] [SUBCOMMAND] [DAY]
+usage: ai-effort-ledger timesheet confirm [--store FOLDER] [--json] [--language {en,it}] [-h]
+                                          [--total DURATION] [--set VALUE] [--note TEXT]
+                                          [--idle-gap DURATION] [--minimum-attention DURATION]
+                                          [--stale-limit DURATION] [--headless-prompts {yes,no}]
+                                          [--timesheet-granularity DURATION] DAY
 
-show the timesheet of a day, or confirm or retract it
+write a timesheet confirmation of a day
 
 arguments:
-  SUBCOMMAND                        confirm the proposal of the day, or retract the latest
-                                    confirmation
   DAY
 
 options:

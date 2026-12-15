@@ -96,7 +96,7 @@ LABEL = "Invented office desk"
 """The machine label that machine A gives itself in the test of the labels."""
 PERIOD = ("report", "timesheet", "--from", DAY_TEXT, "--to", DAY_TEXT)
 DAY_REPORT = ("report", "day", DAY_TEXT)
-TIMESHEET = ("timesheet", DAY_TEXT)
+TIMESHEET = ("timesheet", "show", DAY_TEXT)
 """The words of the three commands that report the day of the tests."""
 
 
@@ -208,8 +208,8 @@ class StoreTests(unittest.TestCase):
             self._ingest(a, MEASURED)
             before = self._days(a)
             code, _, error = support.run_main(
-                a.context, "entry", "add", "--from", "2026-11-23T10:00", "--to",
-                "2026-11-23T10:30", "--mode", "additional", "--json")
+                a.context, "declared", "add", "manual-entry", "--from", "2026-11-23T10:00",
+                "--to", "2026-11-23T10:30", "--mode", "additional", "--json")
             self.assertEqual((code, error), (0, ""))
             after = self._days(a)
             support.copy_segments(a, b, cut_last_line=True)
@@ -423,7 +423,7 @@ class StoreTests(unittest.TestCase):
         for the project. B confirms the day an hour later, before the service carries the
         confirmation of A to it, so its confirmation names none in `replaces`, and with
         another value, 7200 seconds through `--set`. The service copies both stores both
-        ways: on A and on B, `report day` and `timesheet` complete with the exit code 0, the
+        ways: on A and on B, `report day` and `timesheet show` complete with the exit code 0, the
         day is declared with the entry of B, and one warning, on the standard error and in
         the document, names the confirmation of A. Neither names the confirmation of B."""
         with support.TemporaryFolder() as base:
@@ -477,7 +477,7 @@ class StoreTests(unittest.TestCase):
         A confirms the day, and the file-sync service carries its segment to B before B
         confirms the same day an hour later with another value: the confirmation of B names
         the confirmation of A in `replaces`. The service carries the segment of B to A. On
-        both machines `report day` and `timesheet` complete with the exit code 0, without
+        both machines `report day` and `timesheet show` complete with the exit code 0, without
         one line of warning on the standard error or in the document, and the day is
         declared with the entry of B."""
         with support.TemporaryFolder() as base:
@@ -577,7 +577,7 @@ class StoreTests(unittest.TestCase):
         the day; B, an hour later, freezes the report of the day and confirms the day again.
         On B, each row of `frozen list` holds `machine`, the row of A also `machine_label`
         and the row of B none, and the column Machine of its text shows the label of A and
-        the identifier of B; `entries` of the day holds the identifiers of both machines in
+        the identifier of B; `declared list` of the day holds the identifiers of both machines in
         its document, and its text shows the label of A and the identifier of B. `frozen
         remove` of the frozen report of A stops on B with the exit code 1, values that hold
         `machine_label` beside `machine`, and a line that names the label, in English and in
@@ -604,12 +604,12 @@ class StoreTests(unittest.TestCase):
                  "frozen_at": "2026-11-24T12:00:00.000Z"},
                 {"id": frozen[1], "report": "report day", "from": DAY_TEXT, "to": DAY_TEXT,
                  "machine": MACHINE_B, "frozen_at": "2026-11-24T13:00:00.000Z"}])
-            code, document, error = self._json(b, "entries", DAY_TEXT)
+            code, document, error = self._json(b, "declared", "list", DAY_TEXT)
             self.assertEqual((code, error), (0, ""))
             self.assertEqual([(entry["kind"], entry["machine"]) for entry in document["entries"]],
                              [("timesheet_confirmation", MACHINE_A),
                               ("timesheet_confirmation", MACHINE_B)])
-            for words in (("frozen", "list"), ("entries", DAY_TEXT)):
+            for words in (("frozen", "list"), ("declared", "list", DAY_TEXT)):
                 with self.subTest(command=words[0]):
                     code, shown, error = support.run_main(b.context, *words)
                     self.assertEqual((code, error), (0, ""))
@@ -647,7 +647,7 @@ class StoreTests(unittest.TestCase):
         The two machines share one store folder. A ingests the session, freezes the report
         of the day and confirms the day, twice; then its store metadata ends inside its
         label, as a file-sync service can hand over a file that A is still writing. On B,
-        `frozen list` and `entries` each show two rows of A, in English and in Italian."""
+        `frozen list` and `declared list` each show two rows of A, in English and in Italian."""
         with support.TemporaryFolder() as base:
             uids = support.fixture_uids()
             a = support.world(base / "a", MACHINE_A, new_uid=uids)
@@ -671,7 +671,8 @@ class StoreTests(unittest.TestCase):
             }
             warning = {"code": "machine_label_unreadable", "values": {"path": path},
                        "message": texts["en"]}
-            for words, key in ((("frozen", "list"), "frozen"), (("entries", DAY_TEXT), "entries")):
+            for words, key in ((("frozen", "list"), "frozen"),
+                               (("declared", "list", DAY_TEXT), "entries")):
                 with self.subTest(command=words[0]):
                     code, document, error = self._json(b, *words)
                     self.assertEqual((code, error), (0, f"warning: {texts['en']}\n"))

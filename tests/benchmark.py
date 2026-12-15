@@ -192,7 +192,7 @@ def _commands(month: list[date]) -> list[tuple[str, list[str]]]:
         ("the first ingestion", ["ingest"]),
         ("the daily timesheet of one month",
          ["report", "timesheet", "--from", month[0].isoformat(), "--to", month[-1].isoformat()]),
-        ("the timesheet of one day", ["timesheet", day]),
+        ("the timesheet of one day", ["timesheet", "show", day]),
         ("the report of one day", ["report", "day", day]),
     ]
 

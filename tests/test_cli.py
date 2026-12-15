@@ -570,7 +570,7 @@ class TestEmit(unittest.TestCase):
         outcome = Outcome(
             {}, [{"code": "held_back_events", "values": {"session_id": "session-invented"}}],
             [], False)
-        emit(outcome, "timesheet", False, "it", stdout, stderr)
+        emit(outcome, "timesheet show", False, "it", stdout, stderr)
         self.assertEqual(
             stderr.getvalue(),
             "warning: La sessione session-invented non è ancora completa: questa macchina"
@@ -821,8 +821,35 @@ class TestWrongUse(unittest.TestCase):
         self._missing(["schedule"], "schedule", ["show | create | remove"])
         self._missing(["config"], "config", ["show | add"])
 
-    def test_timesheet_alone_needs_a_day_or_a_subcommand(self) -> None:
-        self._missing(["timesheet"], "timesheet", ["<day> | confirm | retract"])
+    def test_a_group_alone_needs_its_subcommand(self) -> None:
+        self._missing(["timesheet"], "timesheet", ["show | confirm | retract"])
+        self._missing(["declared"], "declared", ["add | list | retract"])
+        self._missing(["declared", "add"], "declared add", ["annotation | manual-entry"])
+
+    def test_an_old_name_is_an_unknown_name(self) -> None:  # ADR 0032: no alias
+        for old in (["annotate"], ["entry", "add"], ["entries", DAY], ["retract", "x"]):
+            with self.subTest(old=old[0]):
+                self._unknown(old, "ai-effort-ledger", [old[0]])
+        self._unknown(["timesheet", DAY], "timesheet", [DAY])
+
+    def test_a_project_given_twice_in_set(self) -> None:
+        """A `--set` that gives one bucket twice stops with a wrong value that names the
+        second value, after the names resolve to identifiers: by identifier, by name, and
+        a work item under one project (command-line.md › Form)."""
+        for second in ("alpha-one=30min", "Same=30min"):  # by identifier, then by name
+            with self.subTest(second=second):
+                self._stops(["timesheet", "confirm", DAY, "--set", "alpha-one=1h",
+                             "--set", second], "wrong_value",
+                            {"key": "--set", "value": second},
+                            f"The value {second} is not valid for --set.",
+                            f"Il valore {second} non è valido per --set.",
+                            action_name="timesheet confirm", entries=TWO_PROJECTS[:1])
+        second = "alpha-one#story=30min"
+        self._stops(["timesheet", "confirm", DAY, "--set", "alpha-one#story=1h",
+                     "--set", second], "wrong_value", {"key": "--set", "value": second},
+                    f"The value {second} is not valid for --set.",
+                    f"Il valore {second} non è valido per --set.",
+                    action_name="timesheet confirm", entries=TWO_PROJECTS[:1])
 
     def test_timesheet_subcommand_without_its_day(self) -> None:
         self._missing(["timesheet", "confirm"], "timesheet confirm", ["<day>"])
@@ -830,17 +857,18 @@ class TestWrongUse(unittest.TestCase):
 
     def test_action_without_its_positional(self) -> None:
         self._missing(["sessions"], "sessions", ["<day>"])
-        self._missing(["entries"], "entries", ["<day>"])
-        self._missing(["retract"], "retract", ["<event_uid>"])
+        self._missing(["declared", "list"], "declared list", ["<day>"])
+        self._missing(["declared", "retract"], "declared retract", ["<event_uid>"])
 
-    def test_timesheet_day_with_a_word_too_many(self) -> None:
-        self._unknown(["timesheet", DAY, "extra"], "timesheet", ["extra"])
+    def test_timesheet_show_with_a_word_too_many(self) -> None:
+        self._unknown(["timesheet", "show", DAY, "extra"], "timesheet show", ["extra"])
 
     def test_timesheet_word_that_is_no_day_is_a_wrong_value(self) -> None:
         self._stops(
-            ["timesheet", "nosuchword"], "wrong_value", {"key": "<day>", "value": "nosuchword"},
+            ["timesheet", "show", "nosuchword"], "wrong_value",
+            {"key": "<day>", "value": "nosuchword"},
             "The value nosuchword is not valid for <day>.",
-            "Il valore nosuchword non è valido per <day>.", action_name="timesheet")
+            "Il valore nosuchword non è valido per <day>.", action_name="timesheet show")
 
     def test_unknown_option_after_the_action(self) -> None:
         self._unknown(["setup", "--nosuchoption"], "setup", ["--nosuchoption"])
@@ -850,12 +878,13 @@ class TestWrongUse(unittest.TestCase):
         self._unknown(["--nosuchoption", "ingest"], "ingest", ["--nosuchoption"])
 
     def test_option_without_its_value(self) -> None:
-        self._missing(["timesheet", "--total"], "timesheet", ["--total <duration>"])
+        self._missing(["timesheet", "confirm", DAY, "--total"], "timesheet confirm",
+                      ["--total <duration>"])
 
     def test_every_required_option_is_named(self) -> None:
         self._missing(["report", "timesheet"], "report timesheet", ["--from", "--to"])
-        self._missing(["entry", "add", "--project", "alpha"], "entry add",
-                      ["--from", "--to", "--mode"])
+        self._missing(["declared", "add", "manual-entry", "--project", "alpha"],
+                      "declared add manual-entry", ["--from", "--to", "--mode"])
 
     def test_value_out_of_the_choices_is_a_wrong_value(self) -> None:
         self._stops(
@@ -863,9 +892,10 @@ class TestWrongUse(unittest.TestCase):
             "The value xx is not valid for --language.",
             "Il valore xx non è valido per --language.")
         self._stops(
-            ["entry", "add", "--from", FROM, "--to", TO, "--mode", "xx"], "wrong_value",
-            {"key": "--mode", "value": "xx"}, "The value xx is not valid for --mode.",
-            "Il valore xx non è valido per --mode.", action_name="entry add")
+            ["declared", "add", "manual-entry", "--from", FROM, "--to", TO, "--mode", "xx"],
+            "wrong_value", {"key": "--mode", "value": "xx"},
+            "The value xx is not valid for --mode.",
+            "Il valore xx non è valido per --mode.", action_name="declared add manual-entry")
         self._stops(
             ["config", "add", "nosuchentry"], "wrong_value",
             {"key": "<entry>", "value": "nosuchentry"},
@@ -881,50 +911,50 @@ class TestWrongUse(unittest.TestCase):
             ["purge", "--key", "k", "--writer-version-below", "1.0.0", "--reason", "content",
              "--yes"], "purge", ["--key", "--writer-version-below"])
 
-    def test_annotate_without_project_or_work_item(self) -> None:
-        self._missing(["annotate", "--from", FROM, "--to", TO], "annotate",
-                      ["--project | --work-item"])
-        self._missing(["annotate", "--session", "session-one", "--to", TO], "annotate",
-                      ["--project | --work-item"])
+    def test_declared_add_annotation_without_project_or_work_item(self) -> None:
+        self._missing(["declared", "add", "annotation", "--from", FROM, "--to", TO],
+                      "declared add annotation", ["--project | --work-item"])
+        self._missing(["declared", "add", "annotation", "--session", "session-one", "--to", TO],
+                      "declared add annotation", ["--project | --work-item"])
 
-    def test_annotate_without_session_or_interval(self) -> None:
-        self._missing(["annotate", "--to", TO], "annotate", ["--session | --from"])
+    def test_declared_add_annotation_without_session_or_interval(self) -> None:
+        self._missing(["declared", "add", "annotation", "--to", TO], "declared add annotation",
+                      ["--session | --from"])
 
-    def test_annotate_session_with_an_interval_end(self) -> None:
+    def test_declared_add_annotation_session_with_an_interval_end(self) -> None:
         self._conflicting(
-            ["annotate", "--session", "session-one", "--to", TO, "--project", "alpha"],
-            "annotate", ["--session", "--to"])
+            ["declared", "add", "annotation", "--session", "session-one", "--to", TO,
+             "--project", "alpha"], "declared add annotation", ["--session", "--to"])
 
-    def test_annotate_interval_without_its_end(self) -> None:
-        self._missing(["annotate", "--from", FROM, "--project", "alpha"], "annotate",
-                      ["--to"])
+    def test_declared_add_annotation_interval_without_its_end(self) -> None:
+        self._missing(["declared", "add", "annotation", "--from", FROM, "--project", "alpha"],
+                      "declared add annotation", ["--to"])
 
-    def test_annotate_interval_with_a_tool(self) -> None:
+    def test_declared_add_annotation_interval_with_a_tool(self) -> None:
         """`--tool` names the agent tool of a session: the interval form does not take it
-        (command-line.md › Commands, `annotate`)."""
+        (command-line.md › Commands, `declared add annotation`)."""
         self._conflicting(
-            ["annotate", "--tool", "claude-code", "--from", FROM, "--to", TO, "--project",
-             "alpha"], "annotate", ["--tool", "--from"])
+            ["declared", "add", "annotation", "--tool", "claude-code", "--from", FROM, "--to", TO,
+             "--project", "alpha"], "declared add annotation", ["--tool", "--from"])
 
-    def test_timesheet_day_with_an_option_of_confirm(self) -> None:
-        """`--total`, `--set`, and `--note` belong to `timesheet confirm <day>`: the day form
-        does not know them, so a line that forgets `confirm` declares nothing and stops
+    def test_timesheet_show_with_an_option_of_confirm(self) -> None:
+        """`--total`, `--set`, and `--note` belong to `timesheet confirm <day>`: `timesheet
+        show` does not know them, so a line that names `show` declares nothing and stops,
+        with each unknown option and its value word in the order of the line
         (command-line.md › Commands, › Exit codes)."""
-        self._unknown(["timesheet", DAY, "--total", "6h"], "timesheet", ["--total"])
-        self._unknown(["timesheet", DAY, "--note", "Invented note.", "--set", "alpha=1h"],
-                      "timesheet", ["--set", "--note"])
+        self._unknown(["timesheet", "show", DAY, "--set", "a=1h"], "timesheet show",
+                      ["--set", "a=1h"])
+        self._unknown(["timesheet", "show", DAY, "--note", "Invented note.", "--total", "6h"],
+                      "timesheet show", ["--note", "Invented note.", "--total", "6h"])
 
     def test_timesheet_retract_with_an_option_of_another_form(self) -> None:
         """`timesheet retract <day>` takes no option of `confirm` and no report parameter,
         because it computes no figures (command-line.md › Commands, › Form)."""
         self._unknown(["timesheet", "retract", DAY, "--total", "6h"], "timesheet retract",
-                      ["--total"])
+                      ["--total", "6h"])
         self._unknown(
-            ["timesheet", "retract", DAY, "--headless-prompts", "yes", "--idle-gap", "10min",
-             "--minimum-attention", "1min", "--stale-limit", "4h",
-             "--timesheet-granularity", "15min"], "timesheet retract",
-            ["--idle-gap", "--minimum-attention", "--stale-limit", "--headless-prompts",
-             "--timesheet-granularity"])
+            ["timesheet", "retract", DAY, "--headless-prompts", "yes", "--idle-gap", "10min"],
+            "timesheet retract", ["--headless-prompts", "yes", "--idle-gap", "10min"])
 
     def test_report_note_without_freeze(self) -> None:
         """`--note` is the note of a frozen report: without `--freeze` it needs it
@@ -942,10 +972,10 @@ class TestWrongUse(unittest.TestCase):
             with self.subTest(option=option):
                 self._missing(["sessions", DAY, option], "sessions", [f"{option} <duration>"])
 
-    def test_entry_add_work_item_without_project(self) -> None:
+    def test_declared_add_manual_entry_work_item_without_project(self) -> None:
         self._missing(
-            ["entry", "add", "--from", FROM, "--to", TO, "--mode", "additional",
-             "--work-item", "story-1"], "entry add", ["--project"])
+            ["declared", "add", "manual-entry", "--from", FROM, "--to", TO, "--mode", "additional",
+             "--work-item", "story-1"], "declared add manual-entry", ["--project"])
 
     def test_purge_forget_with_corrected_version(self) -> None:
         self._conflicting(
@@ -985,12 +1015,16 @@ class TestWrongUse(unittest.TestCase):
         cases = (
             (["sessions", "20261110"], "sessions", "<day>", "20261110"),
             (["sessions", "2026-W46-1"], "sessions", "<day>", "2026-W46-1"),
-            (["annotate", "--from", "2026-11-10 09:30"], "annotate", "--from",
+            (["declared", "add", "annotation", "--from", "2026-11-10 09:30"],
+             "declared add annotation", "--from",
              "2026-11-10 09:30"),
-            (["annotate", "--from", "2026-11-10T09:30:00"], "annotate", "--from",
+            (["declared", "add", "annotation", "--from", "2026-11-10T09:30:00"],
+             "declared add annotation", "--from",
              "2026-11-10T09:30:00"),
-            (["annotate", "--from", "2026-11-10"], "annotate", "--from", "2026-11-10"),
-            (["annotate", "--from", "2026-11-10T09:30Z"], "annotate", "--from",
+            (["declared", "add", "annotation", "--from", "2026-11-10"], "declared add annotation",
+             "--from", "2026-11-10"),
+            (["declared", "add", "annotation", "--from", "2026-11-10T09:30Z"],
+             "declared add annotation", "--from",
              "2026-11-10T09:30Z"),
             (["config", "add", "day-start", "--hour", "04:00:00", "--from", "today"],
              "config add", "--hour", "04:00:00"),
@@ -1007,12 +1041,15 @@ class TestWrongUse(unittest.TestCase):
                             action_name=action_name)
 
     def test_name_of_two_projects(self) -> None:
-        self._ambiguous(["annotate", "--session", "session-one", "--project", "Same"],
-                        "annotate", "--project", ["alpha-one", "alpha-two"], TWO_PROJECTS)
+        self._ambiguous(["declared", "add", "annotation", "--session", "session-one",
+                         "--project", "Same"],
+                        "declared add annotation", "--project", ["alpha-one", "alpha-two"],
+                        TWO_PROJECTS)
 
     def test_name_of_two_work_items(self) -> None:
-        self._ambiguous(["annotate", "--session", "session-one", "--work-item", "Same"],
-                        "annotate", "--work-item", ["story-one", "story-two"],
+        self._ambiguous(["declared", "add", "annotation", "--session", "session-one",
+                         "--work-item", "Same"],
+                        "declared add annotation", "--work-item", ["story-one", "story-two"],
                         TWO_WORK_ITEMS)
 
     def test_name_of_two_projects_in_a_set_value(self) -> None:
@@ -1023,14 +1060,24 @@ class TestWrongUse(unittest.TestCase):
 
 class TestArguments(unittest.TestCase):
     """`build_arguments` reads the command line of every command, and `check_values`
-    checks, after the parse, the words that hold a format and the two words of
-    `timesheet` (command-line.md › Form, › Commands)."""
+    checks, after the parse, the words that hold a format (command-line.md › Form, ›
+    Commands)."""
+
+    def test_the_help_lists_the_commands_in_the_order_of_the_table(self) -> None:
+        commands = subreaders(build_arguments("en"))
+        self.assertEqual(list(commands), [
+            "sessions", "timesheet", "declared", "report", "frozen", "config", "ingest",
+            "setup", "schedule", "machine", "purge", "index", "version"])
+        self.assertEqual(list(subreaders(commands["timesheet"])), ["show", "confirm", "retract"])
+        declared = subreaders(commands["declared"])
+        self.assertEqual(list(declared), ["add", "list", "retract"])
+        self.assertEqual(list(subreaders(declared["add"])), ["annotation", "manual-entry"])
 
     def test_timesheet_day_or_action(self) -> None:
         words = ["timesheet", "--store", "D:/Work/Product/store"]
-        options = build_arguments().parse_args(words + ["2026-06-15"])
+        options = build_arguments().parse_args(words + ["show", "2026-06-15"])
         check_values(options)
-        self.assertEqual(options.action, "timesheet")  # the day form
+        self.assertEqual(options.action, "timesheet show")
         self.assertEqual(options.day, "2026-06-15")  # the value stays as the person typed it
         options = build_arguments().parse_args(words + ["confirm", "2026-06-15"])
         check_values(options)
@@ -1040,14 +1087,13 @@ class TestArguments(unittest.TestCase):
         check_values(options)
         self.assertEqual(options.action, "timesheet retract")
         self.assertEqual(options.day, "today")  # the words of the day of the run stay text
-        options = build_arguments().parse_args(words + ["not-a-day"])
+        options = build_arguments().parse_args(words + ["show", "not-a-day"])
         with self.assertRaises(configuration.WrongValue) as wrong:
             check_values(options)
         self.assertEqual(wrong.exception.values, {"key": "<day>", "value": "not-a-day"})
-        with self.assertRaises(WrongUse):  # the day form without its day
-            check_values(build_arguments().parse_args(words))
-        with self.assertRaises(WrongUse):  # the confirm form without its day
-            check_values(build_arguments().parse_args(words + ["confirm"]))
+        for given in ([], ["show"], ["confirm"]):  # a subcommand or its day missing
+            with self.subTest(given=given), self.assertRaises(WrongUse):
+                build_arguments().parse_args(words + given)
 
     def test_the_duration_report_parameters_name_a_duration(self) -> None:
         """The help of the report parameters that are durations names the form that their
@@ -1055,9 +1101,11 @@ class TestArguments(unittest.TestCase):
         `600` is no duration, `10min` and `0:10` are."""
         for chosen in language.LANGUAGES:
             word = language.help_text("metavar_duration", chosen).upper()
-            for name in ("sessions", "timesheet"):
+            commands = subreaders(build_arguments(chosen))
+            for name, reader in (("sessions", commands["sessions"]),
+                                 ("timesheet show", subreaders(commands["timesheet"])["show"])):
                 with self.subTest(language=chosen, command=name):
-                    shown = subreaders(build_arguments(chosen))[name].format_help()
+                    shown = reader.format_help()
                     for option in ("--idle-gap", "--minimum-attention", "--stale-limit",
                                    "--timesheet-granularity"):
                         self.assertIn(f"[{option} {word}]", shown)
@@ -1077,8 +1125,8 @@ class TestArguments(unittest.TestCase):
         """Where the words and the text of argparse show no fault — a refusal that no
         version of today reaches — the tail of `_fault_of` holds: the words that start
         with `--` are the ones the command does not know, else the first word after the
-        last command word, even when it is a valid day of the day form (command-line.md ›
-        Exit codes). The branch stays, pinned here against drift."""
+        last command word, even when it is a valid day (command-line.md › Exit codes). The
+        branch stays, pinned here against drift."""
         def faults(words: list[str]) -> tuple[str, dict, str]:
             fault = _fault_of(build_arguments(), words, "a text that names no word")
             return fault.code, fault.values, fault.action_name
@@ -1086,9 +1134,9 @@ class TestArguments(unittest.TestCase):
         self.assertEqual(faults(["sessions", DAY, "--json"]),
                          ("unknown_argument",
                           {"command": "sessions", "arguments": ["--json"]}, "sessions"))
-        self.assertEqual(faults(["timesheet", DAY]),
-                         ("unknown_argument", {"command": "timesheet", "arguments": [DAY]},
-                          "timesheet"))
+        self.assertEqual(faults(["sessions", DAY]),
+                         ("unknown_argument", {"command": "sessions", "arguments": [DAY]},
+                          "sessions"))
 
     def test_day_instant_and_hour_readers_read_the_forms_alone(self) -> None:
         """The readers of the command line take the forms of command-line.md › Form alone:
@@ -1226,7 +1274,8 @@ class TestHelpUsage(unittest.TestCase):
         self.assertEqual(top.format_usage().strip(),
                          "usage: ai-effort-ledger <command> [<subcommand>] [options]")
         words = subreaders(top)
-        self.assertEqual(words["annotate"].prog, "ai-effort-ledger annotate")
+        annotation = subreaders(subreaders(words["declared"])["add"])["annotation"]
+        self.assertEqual(annotation.prog, "ai-effort-ledger declared add annotation")
         self.assertEqual(words["schedule"].prog, "ai-effort-ledger schedule")
         show = subreaders(words["schedule"])["show"]
         self.assertEqual(show.prog, "ai-effort-ledger schedule show")
@@ -1377,9 +1426,9 @@ class TestMain(unittest.TestCase):
                 code = main(["--store", str(world.store), "--help"], None)
             self.assertEqual(code, 0)  # the help completes before any store is read
             listing = stdout.getvalue()
-            for name in ("setup", "schedule", "ingest", "machine", "config", "sessions",
-                         "annotate", "entry", "timesheet", "entries", "retract", "purge",
-                         "report", "frozen", "index", "version"):
+            for name in ("sessions", "timesheet", "declared", "report", "frozen", "config",
+                         "ingest", "setup", "schedule", "machine", "purge", "index",
+                         "version"):
                 self.assertIn(name, listing, name)
             self.assertIn("commands:", listing)
             self.assertIn("options:", listing)
@@ -1743,7 +1792,7 @@ class TestLanguageOfThePerson(support.FixtureStores):
                 self.assertEqual(document["record"]["parameters"]["language"], chosen)
 
     def test_an_action_without_figures_takes_the_language_of_the_person(self) -> None:
-        code, shown, error = support.run_main(self._context, "entries", self._day)
+        code, shown, error = support.run_main(self._context, "declared", "list", self._day)
         self.assertEqual((code, error), (0, ""))
         self.assertIn(language.label("events", "it"), shown)
         self.assertNotIn(language.label("events", "en"), shown)
@@ -1760,13 +1809,14 @@ class TestLanguageOfThePerson(support.FixtureStores):
         values = {"target": "no-such-uid"}
         wanted = {chosen: language.message("target_not_found", values, chosen)
                   for chosen in language.LANGUAGES}
-        code, shown, error = support.run_main(self._context, "retract", "no-such-uid")
+        code, shown, error = support.run_main(self._context, "declared", "retract", "no-such-uid")
         self.assertEqual((code, shown, error), (1, "", f"error: {wanted['it']}\n"))
-        code, shown, error = support.run_main(self._context, "retract", "no-such-uid", "--json")
+        code, shown, error = support.run_main(self._context, "declared", "retract", "no-such-uid",
+                                              "--json")
         self.assertEqual((code, error), (1, f"error: {wanted['it']}\n"))
         self.assertEqual(json.loads(shown)["error"]["message"], wanted["it"])
         code, _, error = support.run_main(
-            self._context, "retract", "no-such-uid", "--language", "en")
+            self._context, "declared", "retract", "no-such-uid", "--language", "en")
         self.assertEqual((code, error), (1, f"error: {wanted['en']}\n"))
 
     def test_the_help_and_the_faults_of_the_parse_stay_in_the_words_language(self) -> None:
@@ -1794,19 +1844,22 @@ class TestLanguageOfThePerson(support.FixtureStores):
                   for chosen in language.LANGUAGES}
         with support.TemporaryFolder() as base:
             world = build_world(base)
-            self.assertEqual(run_action(world, ["entries", self._day])[1:], ("", wanted["en"]))
+            self.assertEqual(run_action(world, ["declared", "list", self._day])[1:],
+                             ("", wanted["en"]))
             self.assertEqual(
-                run_action(world, ["entries", self._day, "--language", "it"])[1:],
+                run_action(world, ["declared", "list", self._day, "--language", "it"])[1:],
                 ("", wanted["it"]))
             write_machine(world, recorded=str(world.store))  # a machine without a person
-            self.assertEqual(run_action(world, ["entries", self._day])[1:], ("", wanted["en"]))
+            self.assertEqual(run_action(world, ["declared", "list", self._day])[1:],
+                             ("", wanted["en"]))
             world.store.mkdir()
             (world.store / PERSON_FILE).write_text("[[time_zone]]\nzone = \"\"\n",
                                                    encoding="utf-8")
-            code, shown, error = run_action(world, ["entries", self._day])
+            code, shown, error = run_action(world, ["declared", "list", self._day])
             self.assertEqual((code, shown), (1, ""))
             self.assertTrue(error.startswith("error: The configuration file "), error)
-            code, shown, error = run_action(world, ["entries", self._day, "--language", "it"])
+            code, shown, error = run_action(world, ["declared", "list", self._day, "--language",
+                                                    "it"])
             self.assertEqual((code, shown), (1, ""))
             self.assertTrue(error.startswith("error: Il file di configurazione "), error)
 
@@ -1815,7 +1868,7 @@ class TestLanguageOfThePerson(support.FixtureStores):
             world = build_world(base)
             set_up(world, world.store, recorded=str(world.store))
             write_person_language(world.store, "fr")
-            code, shown, error = run_action(world, ["entries", self._day])
+            code, shown, error = run_action(world, ["declared", "list", self._day])
             self.assertEqual((code, shown), (1, ""))
             self.assertTrue(error.startswith("error: The configuration file "), error)
 
@@ -1917,7 +1970,7 @@ class TestLanguageOfThePerson(support.FixtureStores):
             self.assertEqual((code, error), (0, ""))
             self.assertIn("ledger:", shown)
             self.assertNotIn("Ledger:", shown)
-            code, shown, error = support.run_main(context, "entries", "2026-11-20")
+            code, shown, error = support.run_main(context, "declared", "list", "2026-11-20")
             self.assertEqual((code, shown), (1, ""))
             self.assertTrue(error.startswith("error: The configuration file "), error)
 
@@ -2892,10 +2945,10 @@ class TestStoreActions(unittest.TestCase):
 
 
 class TestEntryActions(unittest.TestCase):
-    """The actions of the declared events: `annotate`, `entry add`, `entries`, and
-    `retract` write one event of their kind under the lock of the machine and the store,
-    and `entries` lists the events of a local day (command-line.md › Commands, › JSON
-    documents)."""
+    """The actions of the declared events: `declared add annotation`, `declared add
+    manual-entry`, and `declared retract` write one event of their kind under the lock of
+    the machine and the store, and `declared list` lists the events of a local day
+    (command-line.md › Commands, › JSON documents)."""
 
     def _world_with_session(self, base: Path, desktop: bool = False) -> World:
         """A set-up world whose store holds one ingested session of Claude Code. With
@@ -2924,17 +2977,17 @@ class TestEntryActions(unittest.TestCase):
             set_up(world, world.store, recorded=str(world.store), logs=[logs])
         return world
 
-    def test_annotate_session_and_interval(self) -> None:
+    def test_declared_add_annotation_session_and_interval(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             code, shown, error = run_action(world, [
-                "annotate", "--session", "session-one", "--project", "example-product",
-                "--note", "Invented note.", "--json"], context)
+                "declared", "add", "annotation", "--session", "session-one", "--project",
+                "example-product", "--note", "Invented note.", "--json"], context)
             self.assertEqual(code, 0, error)
             envelope = json.loads(shown)
-            self.assertEqual(envelope["command"], "annotate")
+            self.assertEqual(envelope["command"], "declared add annotation")
             self.assertEqual(envelope["warnings"], [])
             self.assertEqual(envelope["configuration_errors"], [])
             held = envelope["event_uid"]
@@ -2953,13 +3006,14 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual(annotation["writer_version"], VERSION)
             self.assertNotIn("start", annotation)
             code, shown, error = run_action(world, [  # the text of the event identifier
-                "annotate", "--session", "session-one", "--project", "example-product"],
-                context)
+                "declared", "add", "annotation", "--session", "session-one", "--project",
+                "example-product"], context)
             self.assertEqual(code, 0, error)
             self.assertTrue(shown.startswith("Event identifier: "))
             code, shown, error = run_action(world, [
-                "annotate", "--from", "2026-11-20T10:00", "--to", "2026-11-20T11:00",
-                "--project", "p-interval", "--work-item", "w-interval", "--json"], context)
+                "declared", "add", "annotation", "--from", "2026-11-20T10:00", "--to",
+                "2026-11-20T11:00", "--project", "p-interval", "--work-item", "w-interval",
+                "--json"], context)
             self.assertEqual(code, 0, error)
             interval = [one for one in stored_events(world)
                         if one["source"] == "ledger" and "start" in one][0]
@@ -2969,14 +3023,14 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual(interval["project"], "p-interval")
             self.assertEqual(interval["work_item"], "w-interval")
 
-    def test_annotate_unknown_session_exits_1(self) -> None:
+    def test_declared_add_annotation_unknown_session_exits_1(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             code, shown, error = run_action(world, [
-                "annotate", "--session", "no-such-session", "--project", "p", "--json"],
-                context)
+                "declared", "add", "annotation", "--session", "no-such-session", "--project", "p",
+                "--json"], context)
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(shown)["error"], {
                 "code": "target_not_found", "values": {"target": "no-such-session"},
@@ -2987,14 +3041,14 @@ class TestEntryActions(unittest.TestCase):
             written = [one for one in stored_events(world) if one["source"] == "ledger"]
             self.assertEqual(written, [])  # nothing is written
 
-    def test_annotate_ambiguous_session_needs_tool(self) -> None:
+    def test_declared_add_annotation_ambiguous_session_needs_tool(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base, desktop=True)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             code, shown, error = run_action(world, [
-                "annotate", "--session", "session-one", "--project", "p", "--json"],
-                context)
+                "declared", "add", "annotation", "--session", "session-one", "--project", "p",
+                "--json"], context)
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(shown)["error"], {
                 "code": "ambiguous_session",
@@ -3006,16 +3060,16 @@ class TestEntryActions(unittest.TestCase):
             written = [one for one in stored_events(world) if one["source"] == "ledger"]
             self.assertEqual(written, [])  # nothing is written
             code, shown, error = run_action(world, [
-                "annotate", "--session", "session-one", "--tool", "claude-code",
-                "--project", "p", "--json"], context)
+                "declared", "add", "annotation", "--session", "session-one", "--tool",
+                "claude-code", "--project", "p", "--json"], context)
             self.assertEqual(code, 0, error)
             [annotation] = [one for one in stored_events(world)
                             if one["source"] == "ledger"]
             self.assertEqual(annotation["annotates"],
                              {"tool": "claude-code", "session_id": "session-one"})
             code, shown, error = run_action(world, [
-                "annotate", "--session", "session-one", "--tool", "no-such-tool",
-                "--project", "p", "--json"], context)
+                "declared", "add", "annotation", "--session", "session-one", "--tool",
+                "no-such-tool", "--project", "p", "--json"], context)
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(shown)["error"]["values"],
                              {"target": "no-such-tool session-one"})
@@ -3031,21 +3085,21 @@ class TestEntryActions(unittest.TestCase):
                                 "example-product", "--id", "example-task", "--name",
                                 "Example Task"], context)
             code, shown, error = run_action(world, [
-                "entry", "add", "--from", "2026-11-24T08:00", "--to", "2026-11-24T09:00",
-                "--mode", "overlapping", "--project", "Example Product", "--work-item",
-                "Example Task", "--json"], context)
+                "declared", "add", "manual-entry", "--from", "2026-11-24T08:00", "--to",
+                "2026-11-24T09:00", "--mode", "overlapping", "--project", "Example Product",
+                "--work-item", "Example Task", "--json"], context)
             self.assertEqual(code, 0, error)
             [held] = [one for one in stored_events(world)
                       if one["kind"] == "manual_entry"]
             self.assertEqual(held["project"], "example-product")
             self.assertEqual(held["work_item"], "example-task")
 
-    def test_entry_add_unattributed(self) -> None:
+    def test_declared_add_manual_entry_unattributed(self) -> None:
         with support.TemporaryFolder() as base:
             world = build_world(base)
             set_up(world, world.store, recorded=str(world.store))
             context = build_context(world)
-            words = ["entry", "add", "--from", "2026-11-24T08:00", "--to",
+            words = ["declared", "add", "manual-entry", "--from", "2026-11-24T08:00", "--to",
                      "2026-11-24T09:00"]
             code, shown, error = run_action(
                 world, [*words, "--mode", "additional", "--json"], context)
@@ -3070,20 +3124,20 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual(code, 0, error)
             self.assertTrue(shown.startswith("Event identifier: "))
 
-    def test_entries_lists_by_local_day(self) -> None:
+    def test_declared_list_lists_by_local_day(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             _, shown, _ = run_action(world, [
-                "annotate", "--from", "2026-11-20T10:00", "--to", "2026-11-20T11:00",
-                "--project", "p", "--json"], context)
+                "declared", "add", "annotation", "--from", "2026-11-20T10:00", "--to",
+                "2026-11-20T11:00", "--project", "p", "--json"], context)
             annotated = json.loads(shown)["event_uid"]
             _, shown, _ = run_action(world, [
-                "entry", "add", "--from", "2026-11-24T08:00", "--to", "2026-11-24T09:00",
-                "--mode", "additional", "--json"], context)
+                "declared", "add", "manual-entry", "--from", "2026-11-24T08:00", "--to",
+                "2026-11-24T09:00", "--mode", "additional", "--json"], context)
             entered = json.loads(shown)["event_uid"]
-            _, shown, _ = run_action(world, ["retract", annotated, "--json"], context)
+            _, shown, _ = run_action(world, ["declared", "retract", annotated, "--json"], context)
             retracted = json.loads(shown)["event_uid"]
             machine = configuration.read_machine_configuration(world.machine).machine
             confirmation = events.ledger_event(
@@ -3096,7 +3150,7 @@ class TestEntryActions(unittest.TestCase):
                                                  "-8000-0000000000c3"}],
                  "purge_reason": "forget"})
             store.append_events(world.store, machine, [purge], NOW)
-            code, shown, error = run_action(world, ["entries", "2026-11-24", "--json"],
+            code, shown, error = run_action(world, ["declared", "list", "2026-11-24", "--json"],
                                              context)
             self.assertEqual(code, 0, error)
             envelope = json.loads(shown)
@@ -3113,34 +3167,34 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual(held["timesheet_confirmation"], confirmation["event_uid"])
             for entry in envelope["entries"]:
                 self.assertEqual(list(entry)[:3], ["event_uid", "kind", "timestamp"])
-            code, shown, error = run_action(world, ["entries", "2026-11-23", "--json"],
+            code, shown, error = run_action(world, ["declared", "list", "2026-11-23", "--json"],
                                              context)
             self.assertEqual(code, 0, error)
             self.assertEqual(json.loads(shown)["entries"], [])
-            code, shown, error = run_action(world, ["entries", "today", "--json"],
+            code, shown, error = run_action(world, ["declared", "list", "today", "--json"],
                                              context)
             self.assertEqual(code, 0, error)
             self.assertEqual(json.loads(shown)["day"], "2026-11-24")
-            code, shown, error = run_action(world, ["entries", "2026-11-24"], context)
+            code, shown, error = run_action(world, ["declared", "list", "2026-11-24"], context)
             self.assertEqual(code, 0, error)
             self.assertIn("2026-11-24  Events", shown)
             for held_uid in (annotated, entered, retracted):
                 self.assertIn(held_uid, shown)
 
-    def test_retract_and_retract_retraction(self) -> None:
+    def test_declared_retract_and_its_retraction(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             _, shown, _ = run_action(world, [
-                "annotate", "--session", "session-one", "--project", "p", "--json"],
-                context)
+                "declared", "add", "annotation", "--session", "session-one", "--project", "p",
+                "--json"], context)
             annotated = json.loads(shown)["event_uid"]
-            code, shown, error = run_action(world, ["retract", annotated, "--json"],
+            code, shown, error = run_action(world, ["declared", "retract", annotated, "--json"],
                                              context)
             self.assertEqual(code, 0, error)
             envelope = json.loads(shown)
-            self.assertEqual(envelope["command"], "retract")
+            self.assertEqual(envelope["command"], "declared retract")
             retraction = envelope["event_uid"]
             [held] = [one for one in stored_events(world) if one["kind"] == "retraction"]
             self.assertEqual(held["event_uid"], retraction)
@@ -3148,23 +3202,25 @@ class TestEntryActions(unittest.TestCase):
                              {"source": "ledger", "event_uid": annotated})
             self.assertEqual(held["actor"], "human")
             code, shown, error = run_action(world,  # a retraction brings the event back
-                                             ["retract", retraction, "--json"], context)
+                                             ["declared", "retract", retraction, "--json"],
+                                             context)
             self.assertEqual(code, 0, error)
             undo = json.loads(shown)["event_uid"]
             [last] = [one for one in stored_events(world)
                       if one["kind"] == "retraction" and one["event_uid"] == undo]
             self.assertEqual(last["retracts"],
                              {"source": "ledger", "event_uid": retraction})
-            code, shown, error = run_action(world, ["retract", annotated], context)
+            code, shown, error = run_action(world, ["declared", "retract", annotated], context)
             self.assertEqual(code, 0, error)
             self.assertTrue(shown.startswith("Event identifier: "))
 
-    def test_retract_unknown_event_uid_exits_1(self) -> None:
+    def test_declared_retract_unknown_event_uid_exits_1(self) -> None:
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
-            code, shown, error = run_action(world, ["retract", "no-such-uid", "--json"],
+            code, shown, error = run_action(world, ["declared", "retract", "no-such-uid",
+                                                    "--json"],
                                              context)
             self.assertEqual(code, 1)
             self.assertEqual(json.loads(shown)["error"], {
@@ -3176,7 +3232,7 @@ class TestEntryActions(unittest.TestCase):
             written = [one for one in stored_events(world) if one["source"] == "ledger"]
             self.assertEqual(written, [])  # nothing is written
 
-    def test_retract_of_a_purge_exits_2(self) -> None:
+    def test_declared_retract_of_a_purge_exits_2(self) -> None:
         with support.TemporaryFolder() as base:
             world = build_world(base)
             set_up(world, world.store, recorded=str(world.store))
@@ -3188,46 +3244,50 @@ class TestEntryActions(unittest.TestCase):
                  "purge_reason": "forget"})
             store.append_events(world.store, machine, [purge], NOW)
             code, shown, error = run_action(
-                world, ["retract", purge["event_uid"], "--json"])
+                world, ["declared", "retract", purge["event_uid"], "--json"])
             self.assertEqual(code, 2)
             self.assertEqual(json.loads(shown)["error"], {
                 "code": "wrong_kind",
-                "values": {"command": "retract", "event_uid": purge["event_uid"],
+                "values": {"command": "declared retract", "event_uid": purge["event_uid"],
                            "kind": "purge"},
-                "message": f"The command retract cannot act on the event"
+                "message": f"The command declared retract cannot act on the event"
                            f" {purge['event_uid']}: its kind is purge.",
             })
             self.assertEqual([one["kind"] for one in stored_events(world)],
                              ["purge"])  # nothing is written
 
-    def test_annotate_without_project_or_work_item_exits_2(self) -> None:
+    def test_declared_add_annotation_without_project_or_work_item_exits_2(self) -> None:
         with support.TemporaryFolder() as base:
             world = build_world(base)
             set_up(world, world.store, recorded=str(world.store))
-            words = ["annotate", "--from", "2026-11-24T08:00", "--to", "2026-11-24T09:00"]
+            words = ["declared", "add", "annotation", "--from", "2026-11-24T08:00", "--to",
+                     "2026-11-24T09:00"]
             code, shown, error = run_action(world, [*words, "--json"])
             self.assertEqual(code, 2)
             wanted = {
                 "code": "missing_argument",
-                "values": {"command": "annotate", "arguments": ["--project | --work-item"]},
-                "message": "The command annotate needs --project | --work-item.",
+                "values": {"command": "declared add annotation",
+                           "arguments": ["--project | --work-item"]},
+                "message": "The command declared add annotation needs --project | --work-item.",
             }
             self.assertEqual(json.loads(shown)["error"], wanted)
             self.assertEqual(stored_events(world), [])  # nothing is written
             # `-` gives no project; the project comes before the shape of the annotation,
             # and before the store is read.
-            for given in ([*words, "--project", "-"], ["annotate", "--session", "session-one"],
-                          ["annotate", "--session", "session-one", "--to", TO],
-                          ["annotate", "--from", FROM]):
+            for given in ([*words, "--project", "-"],
+                          ["declared", "add", "annotation", "--session", "session-one"],
+                          ["declared", "add", "annotation", "--session", "session-one",
+                           "--to", TO],
+                          ["declared", "add", "annotation", "--from", FROM]):
                 with self.subTest(words=given):
                     code, shown, error = run_action(world, [*given, "--json"])
                     self.assertEqual((code, json.loads(shown)["error"]), (2, wanted))
 
-    def test_annotate_inverted_interval_exits_2(self) -> None:
-        """An interval of `annotate` whose start does not come before its end holds no
-        time: the command stops with a wrong value that names `--to` and the value, and
-        writes nothing, instead of writing an interval that the metrics would silently
-        drop (command-line.md › Commands)."""
+    def test_declared_add_annotation_inverted_interval_exits_2(self) -> None:
+        """An interval of `declared add annotation` whose start does not come before its
+        end holds no time: the command stops with a wrong value that names `--to` and the
+        value, and writes nothing, instead of writing an interval that the metrics would
+        silently drop (command-line.md › Commands)."""
         with support.TemporaryFolder() as base:
             world = self._world_with_session(base)
             context = build_context(world)
@@ -3235,8 +3295,8 @@ class TestEntryActions(unittest.TestCase):
             for start, end in (("2026-11-24T09:00", "2026-11-24T08:00"),
                                ("2026-11-24T08:00", "2026-11-24T08:00")):
                 code, shown, error = run_action(world, [
-                    "annotate", "--from", start, "--to", end, "--project", "p", "--json"],
-                    context)
+                    "declared", "add", "annotation", "--from", start, "--to", end, "--project",
+                    "p", "--json"], context)
                 self.assertEqual(code, 2, error)
                 self.assertEqual(json.loads(shown)["error"], {
                     "code": "wrong_value", "values": {"key": "--to", "value": end},
@@ -3246,22 +3306,22 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual([one for one in stored_events(world)
                               if one["source"] == "ledger"], [])  # nothing is written
             code, shown, error = run_action(world, [  # a session takes no interval check
-                "annotate", "--session", "session-one", "--project", "p", "--json"],
-                context)
+                "declared", "add", "annotation", "--session", "session-one", "--project", "p",
+                "--json"], context)
             self.assertEqual(code, 0, error)
 
-    def test_entry_add_inverted_interval_exits_2(self) -> None:
-        """An interval of `entry add` whose start does not come before its end holds no
-        time: the command stops with a wrong value that names `--to` and the value, and
-        writes nothing (command-line.md › Commands)."""
+    def test_declared_add_manual_entry_inverted_interval_exits_2(self) -> None:
+        """An interval of `declared add manual-entry` whose start does not come before its
+        end holds no time: the command stops with a wrong value that names `--to` and the
+        value, and writes nothing (command-line.md › Commands)."""
         with support.TemporaryFolder() as base:
             world = build_world(base)
             set_up(world, world.store, recorded=str(world.store))
             for start, end in (("2026-11-24T09:00", "2026-11-24T08:00"),
                                ("2026-11-24T08:00", "2026-11-24T08:00")):
                 code, shown, error = run_action(world, [
-                    "entry", "add", "--from", start, "--to", end, "--mode", "additional",
-                    "--json"], build_context(world))
+                    "declared", "add", "manual-entry", "--from", start, "--to", end, "--mode",
+                    "additional", "--json"], build_context(world))
                 self.assertEqual(code, 2, error)
                 self.assertEqual(json.loads(shown)["error"], {
                     "code": "wrong_value", "values": {"key": "--to", "value": end},
@@ -3270,24 +3330,25 @@ class TestEntryActions(unittest.TestCase):
             self.assertEqual(stored_events(world), [])  # nothing is written
 
     def test_entry_actions_take_the_lock(self) -> None:
-        """`annotate`, `entry add`, and `retract` take the lock of the machine and the
-        store, and refuse a development version that the environment does not let write,
-        before the lock (architecture.md › Concurrency, › Runtime)."""
+        """`declared add annotation`, `declared add manual-entry`, and `declared retract`
+        take the lock of the machine and the store, and refuse a development version that
+        the environment does not let write, before the lock (architecture.md ›
+        Concurrency, › Runtime)."""
         original = platform.StoreLock.__enter__
 
         def recording(taker: platform.StoreLock, takes: list[str]) -> platform.StoreLock:
             takes.append(str(taker.path))
             return original(taker)
 
-        annotate_words = ["annotate", "--from", "2026-11-24T08:00", "--to",
-                          "2026-11-24T09:00", "--project", "p"]
-        entry_words = ["entry", "add", "--from", "2026-11-24T08:00", "--to",
-                       "2026-11-24T09:00", "--mode", "additional"]
-        retract_words = ["retract", "invented"]
+        annotation_words = ["declared", "add", "annotation", "--from", "2026-11-24T08:00",
+                            "--to", "2026-11-24T09:00", "--project", "p"]
+        entry_words = ["declared", "add", "manual-entry", "--from", "2026-11-24T08:00",
+                       "--to", "2026-11-24T09:00", "--mode", "additional"]
+        retract_words = ["declared", "retract", "invented"]
         for name, words, prepared in (
-                ("annotate", annotate_words, None),
-                ("entry add", entry_words, None),
-                ("retract", retract_words, annotate_words)):
+                ("declared add annotation", annotation_words, None),
+                ("declared add manual-entry", entry_words, None),
+                ("declared retract", retract_words, annotation_words)):
             with self.subTest(action=name):
                 with support.TemporaryFolder() as base:
                     world = build_world(base)
@@ -3297,7 +3358,7 @@ class TestEntryActions(unittest.TestCase):
                         code, shown, error = run_action(world, [*prepared, "--json"],
                                                          context)
                         self.assertEqual(code, 0, error)
-                        words = [*words[:1], json.loads(shown)["event_uid"]]
+                        words = [*words[:2], json.loads(shown)["event_uid"]]
                     lock = (world.machine / "stores" /
                             platform.store_identifier(world.store, SYSTEM) / "lock")
                     takes: list[str] = []
@@ -3559,7 +3620,7 @@ class TestFiguresOfDays(unittest.TestCase):
 
 
 class TestTimesheetActions(unittest.TestCase):
-    """The actions of the two `timesheet` commands: `timesheet confirm` writes one
+    """The actions of the two `timesheet` commands that write: `timesheet confirm` writes one
     timesheet confirmation of a day through the figures of `figures_of_days`, and
     `timesheet retract` retracts the latest confirmation of the day, both under the lock
     of the machine and the store (command-line.md › Timesheet, › Commands, metrics.md ›
@@ -3647,8 +3708,9 @@ class TestTimesheetActions(unittest.TestCase):
             context = build_context(world)
             run_action(world, ["ingest", "--json"], context)
             code, shown, error = run_action(world, [
-                "entry", "add", "--from", "2026-11-24T08:00", "--to", "2026-11-24T09:00",
-                "--mode", "overlapping", "--project", "example-product", "--json"], context)
+                "declared", "add", "manual-entry", "--from", "2026-11-24T08:00", "--to",
+                "2026-11-24T09:00", "--mode", "overlapping", "--project", "example-product",
+                "--json"], context)
             self.assertEqual(code, 0, error)
             code, shown, error = run_action(world, [
                 "timesheet", "confirm", "2026-11-24", "--set", "example-product=30min",
@@ -3683,7 +3745,7 @@ class TestTimesheetActions(unittest.TestCase):
                 {"duration": 5400},
             ])
             envelope = json.loads(shown)
-            # the entries of the day as `timesheet <day>` shows them: in the order of the
+            # the entries of the day as `timesheet show` shows them: in the order of the
             # measured human time with manual entries, the unattributed time last
             self.assertEqual([one["project"] for one in envelope["entries"]],
                              [{"id": "example-product", "name": "example-product"},
@@ -3692,9 +3754,30 @@ class TestTimesheetActions(unittest.TestCase):
                              [1800, 3600, 5400])
             self.assertEqual(envelope["entries"], self._timesheet_entries(world, context))
 
+    def test_timesheet_confirm_set_of_a_project_and_of_its_work_item(self) -> None:
+        """Two `--set` values whose buckets differ go together: a project alone and a work
+        item of that project are two entries of the day, each with its own value; only one
+        bucket given twice stops the command (command-line.md › Form, › Timesheet)."""
+        with support.TemporaryFolder() as base:
+            world = self._world_with_prompt(base)
+            context = build_context(world)
+            run_action(world, ["ingest", "--json"], context)
+            code, shown, error = run_action(world, [
+                "timesheet", "confirm", "2026-11-24", "--set", "example-product=30min",
+                "--set", "example-product#example-task=1h", "--json"], context)
+            self.assertEqual(code, 0, error)
+            [confirmation] = [one for one in stored_events(world)
+                              if one["kind"] == "timesheet_confirmation"]
+            self.assertEqual(confirmation["entries"], [
+                {"project": "example-product", "work_item": "example-task", "duration": 3600},
+                {"project": "example-product", "duration": 1800},
+                {"duration": 900},  # the proposal of the unattributed time stays
+            ])
+
     def _timesheet_entries(self, world: World, context: Context) -> list[dict]:
-        """The `entries` of the document of `timesheet 2026-11-24` on the world."""
-        code, shown, error = run_action(world, ["timesheet", "2026-11-24", "--json"], context)
+        """The `entries` of the document of `timesheet show 2026-11-24` on the world."""
+        code, shown, error = run_action(world, ["timesheet", "show", "2026-11-24", "--json"],
+                                        context)
         self.assertEqual(code, 0, error)
         return json.loads(shown)["entries"]
 
@@ -3779,7 +3862,7 @@ class TestTimesheetActions(unittest.TestCase):
 
     def test_confirm_writes_its_warning_lines_before_its_text(self) -> None:
         """The warning lines of `timesheet confirm` reach the standard error before its
-        text reaches the standard output, as those of `timesheet <day>`, whose entries it
+        text reaches the standard output, as those of `timesheet show`, whose entries it
         shows, do: on a day whose manual entry of a project that nothing resolves overlaps
         the measured human time, the lines of the two warnings come first in both modes,
         and each line reaches its stream once (command-line.md › Reports, › Output)."""
@@ -3789,9 +3872,9 @@ class TestTimesheetActions(unittest.TestCase):
                 context = build_context(world)
                 run_action(world, ["ingest"], context)
                 _, shown, _ = run_action(world, [
-                    "entry", "add", "--from", "2026-11-24T08:00", "--to", "2026-11-24T09:00",
-                    "--mode", "overlapping", "--project", "example-product", "--json"],
-                    context)
+                    "declared", "add", "manual-entry", "--from", "2026-11-24T08:00", "--to",
+                    "2026-11-24T09:00", "--mode", "overlapping", "--project", "example-product",
+                    "--json"], context)
                 entered = json.loads(shown)["event_uid"]
                 code, writes = run_in_order(
                     ["timesheet", "confirm", "2026-11-24", *as_json], context)
@@ -3987,11 +4070,11 @@ class TestTimesheetActions(unittest.TestCase):
 class TestReportActions(support.FixtureStores):
     """The actions of the report commands (command-line.md › Reports, › Frozen reports,
     › Output, › Exit codes; architecture.md › Concurrency): `report timesheet`, `report
-    day`, and `timesheet <day>` write their warnings and configuration errors to the
+    day`, and `timesheet show` write their warnings and configuration errors to the
     standard error before the table, compare each day of the period with its latest
     frozen report, refuse an inverted period, read the day words as local days of the
     person, take no lock, hold the language of their output in the record, and `timesheet
-    <day>` shows no difference. Their text and JSON output against the expected files is
+    show` shows no difference. Their text and JSON output against the expected files is
     in `test_reports_output.py`."""
 
     STORES = ("measured_day", "manual_entries", "frozen_period")
@@ -4009,7 +4092,7 @@ class TestReportActions(support.FixtureStores):
                    "human time.")
         one = support.FIXTURE_DAY_ONE.isoformat()
         for words in (("report", "timesheet", "--from", one, "--to", one),
-                      ("report", "day", one), ("timesheet", one)):
+                      ("report", "day", one), ("timesheet", "show", one)):
             with self.subTest(command=" ".join(words)):
                 code, log = traced(context, words)
                 self.assertEqual(code, 0)
@@ -4076,7 +4159,7 @@ class TestReportActions(support.FixtureStores):
             line = ("warning: The session session-one is not complete yet: this machine "
                     "holds its events back.\n")
             one = "2026-11-24"  # the day of the prompt, the day of the instant of the tests
-            for words in (("report", "day", one), ("timesheet", one), ("sessions", one),
+            for words in (("report", "day", one), ("timesheet", "show", one), ("sessions", one),
                           ("report", "timesheet", "--from", one, "--to", one)):
                 with self.subTest(command=" ".join(words)):
                     code, shown, error = run_action(world, [*words, "--json"], context)
@@ -4305,7 +4388,7 @@ class TestReportActions(support.FixtureStores):
                 "--json")
             self.assertEqual(code, 0, error)
             code, shown, error = support.run_main(
-                context, "entry", "add", "--from", "2026-11-20T12:00", "--to",
+                context, "declared", "add", "manual-entry", "--from", "2026-11-20T12:00", "--to",
                 "2026-11-20T13:00", "--project", "beta", "--mode", "additional")
             self.assertEqual(code, 0, error)
             code, shown, error = support.run_main(
@@ -4435,22 +4518,22 @@ class TestReportActions(support.FixtureStores):
             self.assertEqual(code, 0, error)
             self.assertEqual([day["day"] for day in json.loads(shown)["days"]],
                              ["2026-11-22", declared])
-            code, shown, error = support.run_main(context, "timesheet", "today", "--json")
+            code, shown, error = support.run_main(context, "timesheet", "show", "today", "--json")
             self.assertEqual(code, 0, error)
             self.assertEqual(json.loads(shown)["day"], declared)
 
     def test_timesheet_shows_no_difference(self) -> None:
-        """`timesheet <day>` shows the proposal and the entries of the day and no
+        """`timesheet show` shows the proposal and the entries of the day and no
         difference, also on a day that a frozen report holds (command-line.md ›
         Reports)."""
         context = self._contexts["frozen_period"]
         two = support.FIXTURE_DAY_TWO.isoformat()
-        code, shown, error = support.run_main(context, "timesheet", two, "--json")
+        code, shown, error = support.run_main(context, "timesheet", "show", two, "--json")
         self.assertEqual(code, 0, error)
         document = json.loads(shown)
         self.assertNotIn("differences", document)
         self.assertNotIn("changed", document)
-        code, shown, error = support.run_main(context, "timesheet", two)
+        code, shown, error = support.run_main(context, "timesheet", "show", two)
         self.assertEqual(code, 0, error)
         self.assertNotIn(language.label("differences", "en"), shown)
         self.assertNotIn(language.label("changed", "en"), shown)
@@ -4492,7 +4575,7 @@ class TestReportActions(support.FixtureStores):
 
         one = support.FIXTURE_DAY_ONE.isoformat()
         for words in (("report", "timesheet", "--from", one, "--to", one),
-                      ("report", "day", one), ("timesheet", one)):
+                      ("report", "day", one), ("timesheet", "show", one)):
             with self.subTest(command=" ".join(words)):
                 takes: list[str] = []
                 stdout, stderr = io.StringIO(), io.StringIO()
@@ -4571,8 +4654,8 @@ class TestSessionsAction(unittest.TestCase):
                 context)
             self.assertEqual(code, 0, error)
             code, shown, error = run_action(world, [
-                "entry", "add", "--from", "2026-11-20T09:30", "--to", "2026-11-20T10:30",
-                "--project", "p", "--mode", "overlapping", "--json"], context)
+                "declared", "add", "manual-entry", "--from", "2026-11-20T09:30", "--to",
+                "2026-11-20T10:30", "--project", "p", "--mode", "overlapping", "--json"], context)
             self.assertEqual(code, 0, error)
             entered = json.loads(shown)["event_uid"]
             cwd = str(world.home / "work")
@@ -5267,8 +5350,8 @@ class TestPurgeActions(unittest.TestCase):
         with support.TemporaryFolder() as base:
             world, context = self._world_with_session(base)
             _, shown, _ = run_action(world, [
-                "annotate", "--from", "2026-11-20T10:00", "--to", "2026-11-20T11:00",
-                "--project", "p", "--json"], context)
+                "declared", "add", "annotation", "--from", "2026-11-20T10:00", "--to",
+                "2026-11-20T11:00", "--project", "p", "--json"], context)
             annotated = json.loads(shown)["event_uid"]
             code, shown, error = run_action(world, [
                 "purge", "--key", annotated, "--key", self._prompt_key(),

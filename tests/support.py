@@ -684,8 +684,8 @@ stores of `FIXTURE_LABELLED`."""
 
 FIXTURE_LABELLED = frozenset({"annotations", "frozen_period"})
 """The fixture stores whose machine has a machine label: the stores of the expected files
-of `frozen list` and of one pair of `entries`, which show the label; `declared_day`, whose
-pair of `entries` shows the identifier, and every other store hold none."""
+of `frozen list` and of one pair of `declared list`, which show the label; `declared_day`,
+whose pair of `declared list` shows the identifier, and every other store hold none."""
 
 FIXTURE_INSTALLATION = "Installation-Fixture-2026"
 """The installation identifier of the context of every fixture store and of every world
@@ -1081,12 +1081,13 @@ def fixture_store(name: str, home: Path) -> Context:
     manual_entries: the day `FIXTURE_DAY_ONE`. One session, `session-alpha`, in `alpha`:
     one prompt at 09:00 and one output at 09:05, so 60 seconds of measured human time of
     `alpha`, from 08:59 to 09:00, and 300 seconds of agent time. The builder writes two
-    manual entries of `beta` through `entry add`: one of mode `overlapping` from 08:50
-    to 09:10, which covers the measured human time of `alpha` and makes the report warn
-    `manual_entry_overlap`, and one of mode `additional` from 09:30 to 09:50, which meets
-    no measured human time and warns nothing. With the manual entries, `beta` holds 1200
-    + 1200 = 2400 seconds and `alpha` none, so the total of the day is 2400 seconds, its
-    measured total 60, and its proposal one entry for `beta` of 2700 seconds.
+    manual entries of `beta` through `declared add manual-entry`: one of mode
+    `overlapping` from 08:50 to 09:10, which covers the measured human time of `alpha`
+    and makes the report warn `manual_entry_overlap`, and one of mode `additional` from
+    09:30 to 09:50, which meets no measured human time and warns nothing. With the manual
+    entries, `beta` holds 1200 + 1200 = 2400 seconds and `alpha` none, so the total of the
+    day is 2400 seconds, its measured total 60, and its proposal one entry for `beta` of
+    2700 seconds.
 
     annotations: the day `FIXTURE_DAY_ONE`. `session-alpha` in `alpha`, with one prompt
     at 09:00 and one output at 09:20; `session-beta` in `beta`, with one prompt at 11:00.
@@ -1102,7 +1103,7 @@ def fixture_store(name: str, home: Path) -> Context:
     one prompt at 09:00 and one output at 09:10, so 60 seconds of measured human time and
     600 seconds of agent time. The builder writes one manual entry of `beta` in mode
     `additional` from 12:00 to 13:00 — the event of `build_uid(1)` — and retracts it
-    through `retract`: the entry counts nothing, so the day holds `alpha` alone, and the
+    through `declared retract`: the entry counts nothing, so the day holds `alpha` alone, and the
     store holds the manual entry and its retraction, the event of `build_uid(2)`.
 
     frozen_period: the days `FIXTURE_DAY_ONE` and `FIXTURE_DAY_TWO`. `session-alpha` in
@@ -1271,9 +1272,9 @@ def _build_declared_day(fixture: World) -> None:
 
 
 def _build_manual_entries(fixture: World) -> None:
-    """The manual entries: one session, then one entry of each mode through `entry add`,
-    the overlapping one over the measured human time of `alpha`, which the minimum
-    attention puts before the prompt, the additional one beside it."""
+    """The manual entries: one session, then one entry of each mode through `declared add
+    manual-entry`, the overlapping one over the measured human time of `alpha`, which the
+    minimum attention puts before the prompt, the additional one beside it."""
     native_ids = _fixture_ids()
     cwd = _project_repository(fixture, "alpha")
     write_session(fixture.logs[0], "session-alpha",
@@ -1282,17 +1283,17 @@ def _build_manual_entries(fixture: World) -> None:
                                    "Invented answer of the manual entries."), {}, cwd)
     settle(fixture.logs)
     _run(fixture.context, "ingest")
-    _run(fixture.context, "entry", "add", "--from", "2026-11-20T08:50", "--to",
-         "2026-11-20T09:10", "--project", "beta", "--mode", "overlapping",
+    _run(fixture.context, "declared", "add", "manual-entry", "--from", "2026-11-20T08:50",
+         "--to", "2026-11-20T09:10", "--project", "beta", "--mode", "overlapping",
          "--note", FIXTURE_NOTES["overlapping"])
-    _run(fixture.context, "entry", "add", "--from", "2026-11-20T09:30", "--to",
-         "2026-11-20T09:50", "--project", "beta", "--mode", "additional",
+    _run(fixture.context, "declared", "add", "manual-entry", "--from", "2026-11-20T09:30",
+         "--to", "2026-11-20T09:50", "--project", "beta", "--mode", "additional",
          "--note", FIXTURE_NOTES["additional"])
 
 
 def _build_annotations(fixture: World) -> None:
     """The annotations: two sessions, then one annotation of the first session and one
-    annotation of an interval through `annotate`."""
+    annotation of an interval through `declared add annotation`."""
     native_ids = _fixture_ids()
     alpha = _project_repository(fixture, "alpha")
     beta = _project_repository(fixture, "beta")
@@ -1305,16 +1306,17 @@ def _build_annotations(fixture: World) -> None:
                            "Invented prompt of the second session.")], {}, beta)
     settle(fixture.logs)
     _run(fixture.context, "ingest")
-    _run(fixture.context, "annotate", "--session", "session-alpha", "--project", "alpha",
-         "--work-item", "story-1", "--note", FIXTURE_NOTES["session"])
-    _run(fixture.context, "annotate", "--from", "2026-11-20T11:00", "--to",
-         "2026-11-20T12:00", "--project", "beta", "--work-item", "story-2",
+    _run(fixture.context, "declared", "add", "annotation", "--session", "session-alpha",
+         "--project", "alpha", "--work-item", "story-1", "--note", FIXTURE_NOTES["session"])
+    _run(fixture.context, "declared", "add", "annotation", "--from", "2026-11-20T11:00",
+         "--to", "2026-11-20T12:00", "--project", "beta", "--work-item", "story-2",
          "--note", FIXTURE_NOTES["interval"])
 
 
 def _build_retraction(fixture: World) -> None:
-    """The retraction: one session, then one manual entry through `entry add` and the
-    retraction of it through `retract`, so the entry counts nothing any more."""
+    """The retraction: one session, then one manual entry through `declared add
+    manual-entry` and the retraction of it through `declared retract`, so the entry counts
+    nothing any more."""
     native_ids = _fixture_ids()
     cwd = _project_repository(fixture, "alpha")
     write_session(fixture.logs[0], "session-alpha",
@@ -1323,10 +1325,10 @@ def _build_retraction(fixture: World) -> None:
                                    "Invented answer of the retraction."), {}, cwd)
     settle(fixture.logs)
     _run(fixture.context, "ingest")
-    _run(fixture.context, "entry", "add", "--from", "2026-11-20T12:00", "--to",
-         "2026-11-20T13:00", "--project", "beta", "--mode", "additional",
+    _run(fixture.context, "declared", "add", "manual-entry", "--from", "2026-11-20T12:00",
+         "--to", "2026-11-20T13:00", "--project", "beta", "--mode", "additional",
          "--note", FIXTURE_NOTES["retracted"])
-    _run(fixture.context, "retract", build_uid(1))
+    _run(fixture.context, "declared", "retract", build_uid(1))
 
 
 def _build_frozen_period(fixture: World) -> None:
@@ -1355,12 +1357,12 @@ def _build_frozen_period(fixture: World) -> None:
 def _build_frozen_day(fixture: World) -> None:
     """The frozen day: the annotations of the `annotations` store, then `report day` of the
     day with `--freeze` at a minimum attention of two minutes, then one additional manual
-    entry of an hour on the work item `story-1` through `entry add`."""
+    entry of an hour on the work item `story-1` through `declared add manual-entry`."""
     _build_annotations(fixture)
     _run(fixture.context, "report", "day", FIXTURE_DAY_ONE.isoformat(), "--freeze",
          "--minimum-attention", "2min")
-    _run(fixture.context, "entry", "add", "--from", "2026-11-20T14:00", "--to",
-         "2026-11-20T15:00", "--project", "alpha", "--work-item", "story-1",
+    _run(fixture.context, "declared", "add", "manual-entry", "--from", "2026-11-20T14:00",
+         "--to", "2026-11-20T15:00", "--project", "alpha", "--work-item", "story-1",
          "--mode", "additional")
 
 

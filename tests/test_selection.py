@@ -368,7 +368,7 @@ def _retraction(timestamp: str, event_uid: str, target: events.Event) -> events.
 class RetractionChainTests(unittest.TestCase):
     """A retraction is active when no active retraction names it, at every depth of a
     chain, and the cancelled set is the keys that the active retractions name
-    (command-line.md › Commands, `retract`)."""
+    (command-line.md › Commands, `declared retract`)."""
 
     def setUp(self) -> None:
         self.event = _declared("2026-11-30T09:00:00.000Z", "entry-uid")

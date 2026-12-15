@@ -676,7 +676,7 @@ class DayDocumentTests(unittest.TestCase):
 
 
 class TimesheetDayDocumentTests(unittest.TestCase):
-    """The JSON document of `timesheet <day>` (command-line.md › JSON documents)."""
+    """The JSON document of `timesheet show <day>` (command-line.md › JSON documents)."""
 
     def test_timesheet_day_keys(self) -> None:
         """The document holds its keys and no other key, each entry also its proposed
@@ -702,7 +702,7 @@ class TimesheetDayDocumentTests(unittest.TestCase):
             "inferred_human_share", "inferred_agent_share", "proposed"}] * 3)
 
     def test_parallel_ratio_of_the_context(self) -> None:
-        """The context of `timesheet <day>` holds the parallel ratio of the person of the
+        """The context of `timesheet show` holds the parallel ratio of the person of the
         day, from the same figures as its agent time: 1 800 000 ms over 600 000 +
         600 000 ms, the key `parallel_ratio` right after `agent_time` and before
         `presence_span`; a day whose person has no agent time holds a context without
@@ -719,7 +719,7 @@ class TimesheetDayDocumentTests(unittest.TestCase):
 
 
 class SessionAndEntryDocumentsTests(unittest.TestCase):
-    """The JSON documents of `sessions <day>` and of `entries` (command-line.md › JSON
+    """The JSON documents of `sessions <day>` and of `declared list` (command-line.md › JSON
     documents)."""
 
     def test_sessions_keys(self) -> None:
@@ -913,7 +913,7 @@ class TextOutputTests(unittest.TestCase):
             self.assertIn("rapporto di parallelismo", section.split("\n")[1])
 
     def test_timesheet_day_shows_the_parallel_ratio(self) -> None:
-        """`timesheet <day>` shows the parallel ratio of the day as one figure line right
+        """`timesheet show` shows the parallel ratio of the day as one figure line right
         after its agent time, with two decimals — `Parallel ratio  1.50`, `rapporto di
         parallelismo  1.50` — and no line when the context holds no key, a day whose
         person has no agent time (command-line.md › Reports; metrics.md › Agent time)."""
@@ -984,7 +984,7 @@ class TextOutputTests(unittest.TestCase):
                     self.assertLess(position, len(sections) - 2)
 
     def test_timesheet_day_table_shows_proposal_and_context(self) -> None:
-        """`timesheet <day>` renders the day with a proposed column at the end, then
+        """`timesheet show` renders the day with a proposed column at the end, then
         the context of the day, its agent time and its presence span, then the share
         of the unknown invocation and the human time at the idle gaps."""
         proposal: dict[Bucket, int] = {(_ALPHA, _ITEM): 4500, (_ALPHA, None): 2700,
@@ -995,7 +995,7 @@ class TextOutputTests(unittest.TestCase):
     def test_timesheet_confirm_shows_its_identifier_and_the_entries(self) -> None:
         """The document of `timesheet confirm` — the identifier of the confirmation and
         the entries of the day — renders as the line of the identifier, then the table of
-        the entries in the columns of `timesheet <day>`, the proposed value last; no title
+        the entries in the columns of `timesheet show`, the proposed value last; no title
         line and no totals row, because the document holds neither the day nor its totals
         (command-line.md › JSON documents)."""
         document = {"event_uid": "uid-one", "entries": [
@@ -1038,7 +1038,7 @@ class TextOutputTests(unittest.TestCase):
                          _expected("sessions-en"))
 
     def test_entries_table(self) -> None:
-        """`entries` renders the events of the day, `event_uid`, `kind`, and
+        """`declared list` renders the events of the day, `event_uid`, `kind`, and
         `timestamp` first, then its other fields by name, one column for each field
         that any entry holds, with the duration as H:MM (command-line.md › JSON
         documents)."""
@@ -1048,7 +1048,7 @@ class TextOutputTests(unittest.TestCase):
                          _expected("entries-en"))
 
     def test_entries_table_shows_the_machine_label(self) -> None:
-        """The column Machine of `entries` shows the machine label that the caller gives
+        """The column Machine of `declared list` shows the machine label that the caller gives
         for the machine of an event, and the identifier of a machine that has none, in both
         languages; the header stays the label of `machine`, the document keeps the
         identifier, and without labels the column shows the identifiers (command-line.md ›

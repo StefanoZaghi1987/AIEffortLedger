@@ -1,7 +1,8 @@
-uso: ai-effort-ledger annotate [--store CARTELLA] [--json] [--language {en,it}] [-h]
-                               [--tool TOOL] (--session SESSIONE | --from ISTANTE)
-                               [--to ISTANTE] [--project PROGETTO] [--work-item UNITÀ DI LAVORO]
-                               [--note TESTO]
+uso: ai-effort-ledger declared add annotation [--store CARTELLA] [--json] [--language {en,it}]
+                                              [-h] [--tool TOOL] (--session SESSIONE |
+                                              --from ISTANTE) [--to ISTANTE]
+                                              [--project PROGETTO] [--work-item UNITÀ DI LAVORO]
+                                              [--note TESTO]
 
 scrivere un'annotazione
 

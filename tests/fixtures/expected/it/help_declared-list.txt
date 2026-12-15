@@ -1,4 +1,4 @@
-uso: ai-effort-ledger entries [--store CARTELLA] [--json] [--language {en,it}] [-h] GIORNO
+uso: ai-effort-ledger declared list [--store CARTELLA] [--json] [--language {en,it}] [-h] GIORNO
 
 elencare gli eventi dichiarati di un giorno locale
 

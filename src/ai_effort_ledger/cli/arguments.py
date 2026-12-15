@@ -42,10 +42,6 @@ DAY_WORDS = frozenset({"today", "yesterday"})
 """The day values that name a day of the run, which the action of the command resolves
 against the local days of the person (command-line.md › Form)."""
 
-TIMESHEET_ACTIONS = frozenset({"confirm", "retract"})
-"""The subcommands of `timesheet`, which come before its day (command-line.md ›
-Commands)."""
-
 _ENTRY_NAMES = tuple(name.replace("_", "-") for name in ENTRY_KEYS)
 """The names of the entries of `config add` on the command line: the name of its table
 with each underscore as a hyphen (command-line.md › Configuration entries)."""
@@ -64,20 +60,6 @@ _PLACEHOLDERS: dict[str, str] = {
 """The placeholder of the value of each metavar in English, as command-line.md writes it,
 by the key of the metavar: a stop error of a wrong use names a positional, and an option
 whose value is missing, by it, because the metavars of the help are translated."""
-
-_TIMESHEET_ALTERNATIVES = "<day> | confirm | retract"
-"""The arguments of `timesheet` of which the command needs one, as a usage joins them."""
-
-_CONFIRM_OPTIONS = (("total", "--total"), ("set", "--set"), ("note", "--note"))
-"""The options that `timesheet confirm <day>` alone takes, by their value names, in the
-order of the usage (command-line.md › Commands)."""
-
-_REPORT_PARAMETERS = (
-    ("idle_gap", "--idle-gap"), ("minimum_attention", "--minimum-attention"),
-    ("stale_limit", "--stale-limit"), ("headless_prompts", "--headless-prompts"),
-    ("timesheet_granularity", "--timesheet-granularity"))
-"""The report parameters as options, by their value names, in the order of the usage: the
-options of the commands that compute figures (command-line.md › Form)."""
 
 _FROZEN_REPORTS = frozenset({"report timesheet", "report day"})
 """The commands whose `--note` is the note of the frozen report that `--freeze` keeps
@@ -117,9 +99,7 @@ class MissingArgument(WrongUse):
 
 class UnknownArgument(WrongUse):
     """The stop error of a command that does not know arguments of the line: the command
-    words and every such argument as the person typed it, in the order of the line; an
-    option that the parser reads for another form of the command, such as `--total` of
-    `timesheet confirm` in `timesheet <day>`, by its name, in the order of the usage."""
+    words and every such argument as the person typed it, in the order of the line."""
 
     def __init__(self, action_name: str, arguments: Sequence[str]) -> None:
         super().__init__("unknown_argument",
@@ -253,17 +233,11 @@ def given_options(words: Sequence[str]) -> tuple[str | None, bool]:
 
 
 def check_values(options: argparse.Namespace) -> None:
-    """The command line after the parse: the words of `timesheet`, whose subcommand and
-    whose day may come as one word, the options that only one form of a command takes,
-    and the values of the options that hold a format, which the parse left as text and
-    which stay text. A value that no format holds stops with `WrongValue`, which names the
-    option, or the placeholder of the positional, and the value; a missing word of the
-    timesheet stops with `MissingArgument`, a word too many with `UnknownArgument`, and so
-    does an option of another form of `timesheet`; `--note` of a report without `--freeze`
-    stops with `MissingArgument`, which names `--freeze` (command-line.md › Commands, ›
-    Exit codes)."""
-    if options.action == "timesheet":
-        _timesheet(options)
+    """The command line after the parse: the values of the options that hold a format,
+    which the parse left as text and which stay text. A value that no format holds stops
+    with `WrongValue`, which names the option, or the placeholder of the positional, and
+    the value; `--note` of a report without `--freeze` stops with `MissingArgument`, which
+    names `--freeze` (command-line.md › Commands, › Exit codes)."""
     if (options.action in _FROZEN_REPORTS and hasattr(options, "note")
             and not getattr(options, "freeze", False)):
         raise MissingArgument(options.action, ["--freeze"])
@@ -276,47 +250,6 @@ def check_values(options: argparse.Namespace) -> None:
                 reader(one)
             except ValueError:
                 raise WrongValue(option, one) from None
-
-
-def _timesheet(options: argparse.Namespace) -> None:
-    """The action and the day of `timesheet`: `timesheet <day>` gives no subcommand, so
-    its first word is the day; `timesheet confirm <day>` and `timesheet retract <day>`
-    give the subcommand before the day. A day that the command does not read, or a
-    subcommand without the day after it, stops the command. `--total`, `--set`, and
-    `--note` belong to `timesheet confirm` alone, and `timesheet retract`, which computes
-    no figures, takes no report parameter either: such an option stops the other form
-    with `UnknownArgument` (command-line.md › Commands)."""
-    words = [word for word in (getattr(options, "subcommand", None),
-                               getattr(options, "day", None)) if word is not None]
-    if not words:
-        raise MissingArgument(options.action, [_TIMESHEET_ALTERNATIVES])
-    held = _timesheet_held(words)
-    if words[0] in TIMESHEET_ACTIONS:
-        options.action = f"timesheet {words[0]}"
-        if len(words) < held:
-            raise MissingArgument(options.action, [_PLACEHOLDERS["day"]])
-        if words[0] == "retract":
-            _refuse_options(options, (*_CONFIRM_OPTIONS, *_REPORT_PARAMETERS))
-        return
-    if len(words) > held:
-        raise UnknownArgument(options.action, words[held:])
-    _refuse_options(options, _CONFIRM_OPTIONS)
-    options.day = words[0]  # the day form: the first word was the day, as the person typed it
-
-
-def _refuse_options(options: argparse.Namespace, refused: Sequence[tuple[str, str]]) -> None:
-    """Stop the command with `UnknownArgument` when the line gives any of the refused
-    options, each by its name, in the order of the usage; an option that the line does
-    not give holds no value, because its default is left out of the values."""
-    given = [flag for dest, flag in refused if hasattr(options, dest)]
-    if given:
-        raise UnknownArgument(options.action, given)
-
-
-def _timesheet_held(words: Sequence[str]) -> int:
-    """The number of positional words that `timesheet` reads: a subcommand and its day,
-    or the day of the day form alone."""
-    return 2 if words and words[0] in TIMESHEET_ACTIONS else 1
 
 
 _UNRECOGNIZED = "unrecognized arguments: "
@@ -335,9 +268,9 @@ class _Refused(Exception):
 
 class _Line:
     """The words of a command line as the parsers of the commands read them: the command
-    words that the parsers know, the positional words of the last command, the words that
-    no parser knows with their places, the first fault in the order of the words, and the
-    arguments that the last command needs and the line does not give.
+    words that the parsers know, the words that no parser knows with their places, the
+    first fault in the order of the words, and the arguments that the last command needs
+    and the line does not give.
 
     Each parser reads the words up to the word of its subcommand, which gives the rest of
     the line to the parser of the subcommand; an option takes the next word as its value
@@ -349,21 +282,15 @@ class _Line:
     def __init__(self, reader: argparse.ArgumentParser, words: Sequence[str]) -> None:
         self.words = list(words)
         self.path: list[str] = []
-        self.positionals: list[str] = []
         self.unknown: list[tuple[int, str]] = []
         self.fault: Callable[[str], Exception] | None = None
         self.missing: list[str] = []
         self._read(reader)
 
     def action_name(self) -> str:
-        """The command words that the person typed, wherever they stand among the options,
-        with the subcommand of `timesheet`, which the parser reads as a positional word;
+        """The command words that the person typed, wherever they stand among the options;
         the name of the program when the line holds no command word."""
-        path = list(self.path)
-        if path == ["timesheet"] and self.positionals[:1] \
-                and self.positionals[0] in TIMESHEET_ACTIONS:
-            path.append(self.positionals[0])
-        return " ".join(path) or PROGRAM
+        return " ".join(self.path) or PROGRAM
 
     def _first(self, fault: Callable[[str], Exception]) -> None:
         """Keep the fault unless an earlier word gave one."""
@@ -400,10 +327,7 @@ class _Line:
             if deeper is not None:
                 reader = deeper
                 continue
-            self.positionals = [word for _, word in positionals]
-            held = (_timesheet_held(self.positionals) if self.path == ["timesheet"]
-                    else len(slots))
-            self.unknown.extend(positionals[held:])
+            self.unknown.extend(positionals[len(slots):])
             self.missing = _missing(reader, seen, len(positionals), slots, subcommands)
             return
 
@@ -826,51 +750,160 @@ def build_arguments(output_language: str = "en") -> argparse.ArgumentParser:
         _own_help(sub, output_language)
         return sub
 
+    def commands_of(held: argparse.ArgumentParser) -> argparse.Action:
+        """The subcommands of a group of commands, such as `schedule`, which runs none of
+        its own."""
+        return held.add_subparsers(
+            title=help_text("commands", output_language), dest="action", required=True,
+            parser_class=_Reader, prog=held.prog)
+
+    # The commands in the order of the table of command-line.md › Commands, the daily ones
+    # first: the help lists them in the order of their declaration.
     values: dict[str, tuple[str, Callable[[str], object]]] = {}
-    setup = declare(commands, "setup", "help_setup", "setup")
-    setup.add_argument("--label", default=argparse.SUPPRESS,
-                       metavar=_metavar("text", output_language),
-                       help=help_text("help_option_label", output_language))
-    setup.add_argument("--schedule", choices=("yes", "no"), default=argparse.SUPPRESS,
-                       help=help_text("help_option_schedule", output_language))
-    setup.add_argument("--native-logs", action="append", default=argparse.SUPPRESS,
-                       metavar=_Metavar(f"{_metavar('tool', output_language)}="
-                                        f"{_metavar('folder', output_language)}",
-                                        "<agent tool>=<folder>"),
-                       help=help_text("help_option_native_logs", output_language))
-    setup.add_argument("--time", default="12:00", metavar=_metavar("hour", output_language),
-                       help=help_text("help_option_time", output_language))
-    values["native_logs"] = ("--native-logs", read_native_logs)
-    values["time"] = ("--time", read_hour)
-    setup.set_defaults(readers=values)
+    sessions = declare(commands, "sessions", "help_sessions", "sessions")
+    sessions.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    _report_parameters(sessions, output_language, values)
+    sessions.set_defaults(readers=values)
 
-    schedule = declare(commands, "schedule", "help_schedule", "schedule")
-    schedule_words = schedule.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=schedule.prog)
-    declare(schedule_words, "show", "help_schedule_show", "schedule show")
+    timesheet_words = commands_of(declare(commands, "timesheet", "help_timesheet", "timesheet"))
     values = {}
-    create = declare(schedule_words, "create", "help_schedule_create", "schedule create")
-    create.add_argument("--time", default="12:00", metavar=_metavar("hour", output_language),
-                        help=help_text("help_option_time", output_language))
-    values["time"] = ("--time", read_hour)
-    create.set_defaults(readers=values)
-    declare(schedule_words, "remove", "help_schedule_remove", "schedule remove")
+    show = declare(timesheet_words, "show", "help_timesheet_show", "timesheet show")
+    show.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    _report_parameters(show, output_language, values)
+    show.set_defaults(readers=values)
+    values = {}
+    confirm = declare(timesheet_words, "confirm", "help_timesheet_confirm", "timesheet confirm")
+    confirm.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    confirm.add_argument("--total", default=argparse.SUPPRESS,
+                         metavar=_metavar("duration", output_language),
+                         help=help_text("help_option_total", output_language))
+    values["total"] = ("--total", read_duration)
+    confirm.add_argument("--set", action="append", default=argparse.SUPPRESS,
+                         metavar=_metavar("value", output_language),
+                         help=help_text("help_option_set", output_language))
+    confirm.add_argument("--note", default=argparse.SUPPRESS,
+                         metavar=_metavar("text", output_language),
+                         help=help_text("help_option_note", output_language))
+    _report_parameters(confirm, output_language, values)
+    confirm.set_defaults(readers=values)
+    values = {}
+    timesheet_retract = declare(timesheet_words, "retract", "help_timesheet_retract",
+                                "timesheet retract")
+    timesheet_retract.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    timesheet_retract.set_defaults(readers=values)
 
-    declare(commands, "ingest", "help_ingest", "ingest")
+    declared_words = commands_of(declare(commands, "declared", "help_declared", "declared"))
+    kinds = commands_of(declare(declared_words, "add", "help_declared_add", "declared add"))
+    values = {}
+    annotation = declare(kinds, "annotation", "help_declared_add_annotation",
+                         "declared add annotation")
+    annotation.add_argument("--tool", default=argparse.SUPPRESS,
+                            metavar=_metavar("tool", output_language),
+                            help=help_text("help_option_tool", output_language))
+    about = annotation.add_mutually_exclusive_group(required=True)
+    about.add_argument("--session", default=argparse.SUPPRESS,
+                       metavar=_metavar("session", output_language),
+                       help=help_text("help_option_session", output_language))
+    about.add_argument("--from", default=argparse.SUPPRESS,
+                       metavar=_metavar("instant", output_language),
+                       help=help_text("help_option_from_instant", output_language))
+    values["from"] = ("--from", read_instant)
+    # `--to` ends the interval that `--from` begins (command-line.md › Commands), so only
+    # `--session` and `--from` exclude each other; the action of the command checks that
+    # an interval holds both ends and that a session takes no interval.
+    annotation.add_argument("--to", default=argparse.SUPPRESS,
+                            metavar=_metavar("instant", output_language),
+                            help=help_text("help_option_to_instant", output_language))
+    values["to"] = ("--to", read_instant)
+    annotation.add_argument("--project", default=argparse.SUPPRESS,
+                            metavar=_metavar("project", output_language),
+                            help=help_text("help_option_project", output_language))
+    annotation.add_argument("--work-item", default=argparse.SUPPRESS,
+                            metavar=_metavar("work_item", output_language),
+                            help=help_text("help_option_work_item", output_language))
+    annotation.add_argument("--note", default=argparse.SUPPRESS,
+                            metavar=_metavar("text", output_language),
+                            help=help_text("help_option_note", output_language))
+    annotation.set_defaults(readers=values)
+    values = {}
+    manual_entry = declare(kinds, "manual-entry", "help_declared_add_manual_entry",
+                           "declared add manual-entry")
+    manual_entry.add_argument("--from", required=True, default=argparse.SUPPRESS,
+                              metavar=_metavar("instant", output_language),
+                              help=help_text("help_option_from_instant", output_language))
+    values["from"] = ("--from", read_instant)
+    manual_entry.add_argument("--to", required=True, default=argparse.SUPPRESS,
+                              metavar=_metavar("instant", output_language),
+                              help=help_text("help_option_to_instant", output_language))
+    values["to"] = ("--to", read_instant)
+    manual_entry.add_argument("--mode", choices=("overlapping", "additional"), required=True,
+                              default=argparse.SUPPRESS,
+                              help=help_text("help_option_mode", output_language))
+    manual_entry.add_argument("--project", default=argparse.SUPPRESS,
+                              metavar=_metavar("project", output_language),
+                              help=help_text("help_option_project", output_language))
+    manual_entry.add_argument("--work-item", default=argparse.SUPPRESS,
+                              metavar=_metavar("work_item", output_language),
+                              help=help_text("help_option_work_item", output_language))
+    manual_entry.add_argument("--note", default=argparse.SUPPRESS,
+                              metavar=_metavar("text", output_language),
+                              help=help_text("help_option_note", output_language))
+    manual_entry.set_defaults(readers=values)
+    values = {}
+    declared_list = declare(declared_words, "list", "help_declared_list", "declared list")
+    declared_list.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    declared_list.set_defaults(readers=values)
+    declare(declared_words, "retract", "help_declared_retract", "declared retract").add_argument(
+        "event_uid", metavar=_metavar("event", output_language))
 
-    machine = declare(commands, "machine", "help_machine", "machine")
-    machine_words = machine.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=machine.prog)
-    machine_label = declare(machine_words, "label", "help_machine_label",
-                            "machine label")
-    machine_label.add_argument("text", metavar=_metavar("text", output_language))
+    report_words = commands_of(declare(commands, "report", "help_report", "report"))
+    values = {}
+    report_timesheet = declare(report_words, "timesheet", "help_report_timesheet",
+                               "report timesheet")
+    report_timesheet.add_argument("--from", required=True, default=argparse.SUPPRESS,
+                                  metavar=_metavar("day", output_language),
+                                  help=help_text("help_option_from_period", output_language))
+    values["from"] = ("--from", read_day)
+    report_timesheet.add_argument("--to", required=True, default=argparse.SUPPRESS,
+                                  metavar=_metavar("day", output_language),
+                                  help=help_text("help_option_to_day", output_language))
+    values["to"] = ("--to", read_day)
+    report_timesheet.add_argument("--freeze", action="store_true", default=argparse.SUPPRESS,
+                                  help=help_text("help_option_freeze", output_language))
+    report_timesheet.add_argument("--note", default=argparse.SUPPRESS,
+                                  metavar=_metavar("text", output_language),
+                                  help=help_text("help_option_note", output_language))
+    _report_parameters(report_timesheet, output_language, values)
+    report_timesheet.set_defaults(readers=values)
 
-    config = declare(commands, "config", "help_config", "config")
-    config_words = config.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=config.prog)
+    values = {}
+    report_day = declare(report_words, "day", "help_report_day", "report day")
+    report_day.add_argument("day", metavar=_metavar("day", output_language))
+    values["day"] = (_PLACEHOLDERS["day"], read_day)
+    report_day.add_argument("--freeze", action="store_true", default=argparse.SUPPRESS,
+                            help=help_text("help_option_freeze", output_language))
+    report_day.add_argument("--note", default=argparse.SUPPRESS,
+                            metavar=_metavar("text", output_language),
+                            help=help_text("help_option_note", output_language))
+    _report_parameters(report_day, output_language, values)
+    report_day.set_defaults(readers=values)
+
+    frozen_words = commands_of(declare(commands, "frozen", "help_frozen", "frozen"))
+    declare(frozen_words, "list", "help_frozen_list", "frozen list")
+    declare(frozen_words, "show", "help_frozen_show", "frozen show").add_argument(
+        "id", metavar=_metavar("id", output_language))
+    values = {}
+    removal = declare(frozen_words, "remove", "help_frozen_remove", "frozen remove")
+    removal.add_argument("id", metavar=_metavar("id", output_language))
+    values["id"] = (_PLACEHOLDERS["id"], read_frozen_id)
+    removal.set_defaults(readers=values)
+
+    config_words = commands_of(declare(commands, "config", "help_config", "config"))
     declare(config_words, "show", "help_config_show", "config show")
     values = {}
     add = declare(config_words, "add", "help_config_add", "config add")
@@ -920,102 +953,40 @@ def build_arguments(output_language: str = "en") -> argparse.ArgumentParser:
                      help=help_text("help_option_category", output_language))
     add.set_defaults(readers=values)
 
-    values = {}
-    sessions = declare(commands, "sessions", "help_sessions", "sessions")
-    sessions.add_argument("day", metavar=_metavar("day", output_language))
-    values["day"] = (_PLACEHOLDERS["day"], read_day)
-    _report_parameters(sessions, output_language, values)
-    sessions.set_defaults(readers=values)
+    declare(commands, "ingest", "help_ingest", "ingest")
 
     values = {}
-    annotate = declare(commands, "annotate", "help_annotate", "annotate")
-    annotate.add_argument("--tool", default=argparse.SUPPRESS,
-                          metavar=_metavar("tool", output_language),
-                          help=help_text("help_option_tool", output_language))
-    about = annotate.add_mutually_exclusive_group(required=True)
-    about.add_argument("--session", default=argparse.SUPPRESS,
-                       metavar=_metavar("session", output_language),
-                       help=help_text("help_option_session", output_language))
-    about.add_argument("--from", default=argparse.SUPPRESS,
-                       metavar=_metavar("instant", output_language),
-                       help=help_text("help_option_from_instant", output_language))
-    values["from"] = ("--from", read_instant)
-    # `--to` ends the interval that `--from` begins (command-line.md › Commands), so only
-    # `--session` and `--from` exclude each other; the action of the command checks that
-    # an interval holds both ends and that a session takes no interval.
-    annotate.add_argument("--to", default=argparse.SUPPRESS,
-                          metavar=_metavar("instant", output_language),
-                          help=help_text("help_option_to_instant", output_language))
-    values["to"] = ("--to", read_instant)
-    annotate.add_argument("--project", default=argparse.SUPPRESS,
-                          metavar=_metavar("project", output_language),
-                          help=help_text("help_option_project", output_language))
-    annotate.add_argument("--work-item", default=argparse.SUPPRESS,
-                          metavar=_metavar("work_item", output_language),
-                          help=help_text("help_option_work_item", output_language))
-    annotate.add_argument("--note", default=argparse.SUPPRESS,
-                          metavar=_metavar("text", output_language),
-                          help=help_text("help_option_note", output_language))
-    annotate.set_defaults(readers=values)
+    setup = declare(commands, "setup", "help_setup", "setup")
+    setup.add_argument("--label", default=argparse.SUPPRESS,
+                       metavar=_metavar("text", output_language),
+                       help=help_text("help_option_label", output_language))
+    setup.add_argument("--schedule", choices=("yes", "no"), default=argparse.SUPPRESS,
+                       help=help_text("help_option_schedule", output_language))
+    setup.add_argument("--native-logs", action="append", default=argparse.SUPPRESS,
+                       metavar=_Metavar(f"{_metavar('tool', output_language)}="
+                                        f"{_metavar('folder', output_language)}",
+                                        "<agent tool>=<folder>"),
+                       help=help_text("help_option_native_logs", output_language))
+    setup.add_argument("--time", default="12:00", metavar=_metavar("hour", output_language),
+                       help=help_text("help_option_time", output_language))
+    values["native_logs"] = ("--native-logs", read_native_logs)
+    values["time"] = ("--time", read_hour)
+    setup.set_defaults(readers=values)
 
-    entry = declare(commands, "entry", "help_entry", "entry")
-    entry_words = entry.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=entry.prog)
+    schedule_words = commands_of(declare(commands, "schedule", "help_schedule", "schedule"))
+    declare(schedule_words, "show", "help_schedule_show", "schedule show")
     values = {}
-    add_entry = declare(entry_words, "add", "help_entry_add", "entry add")
-    add_entry.add_argument("--from", required=True, default=argparse.SUPPRESS,
-                           metavar=_metavar("instant", output_language),
-                           help=help_text("help_option_from_instant", output_language))
-    values["from"] = ("--from", read_instant)
-    add_entry.add_argument("--to", required=True, default=argparse.SUPPRESS,
-                           metavar=_metavar("instant", output_language),
-                           help=help_text("help_option_to_instant", output_language))
-    values["to"] = ("--to", read_instant)
-    add_entry.add_argument("--mode", choices=("overlapping", "additional"), required=True,
-                           default=argparse.SUPPRESS,
-                           help=help_text("help_option_mode", output_language))
-    add_entry.add_argument("--project", default=argparse.SUPPRESS,
-                           metavar=_metavar("project", output_language),
-                           help=help_text("help_option_project", output_language))
-    add_entry.add_argument("--work-item", default=argparse.SUPPRESS,
-                           metavar=_metavar("work_item", output_language),
-                           help=help_text("help_option_work_item", output_language))
-    add_entry.add_argument("--note", default=argparse.SUPPRESS,
-                           metavar=_metavar("text", output_language),
-                           help=help_text("help_option_note", output_language))
-    add_entry.set_defaults(readers=values)
+    create = declare(schedule_words, "create", "help_schedule_create", "schedule create")
+    create.add_argument("--time", default="12:00", metavar=_metavar("hour", output_language),
+                        help=help_text("help_option_time", output_language))
+    values["time"] = ("--time", read_hour)
+    create.set_defaults(readers=values)
+    declare(schedule_words, "remove", "help_schedule_remove", "schedule remove")
 
-    values = {}
-    timesheet = declare(commands, "timesheet", "help_timesheet", "timesheet")
-    timesheet.add_argument(
-        "subcommand", nargs="?", default=argparse.SUPPRESS,
-        metavar=_metavar("subcommand", output_language),
-        help=help_text("help_timesheet_action", output_language))
-    timesheet.add_argument("day", nargs="?", default=argparse.SUPPRESS,
-                           metavar=_metavar("day", output_language))
-    values["day"] = (_PLACEHOLDERS["day"], read_day)
-    timesheet.add_argument("--total", default=argparse.SUPPRESS,
-                           metavar=_metavar("duration", output_language),
-                           help=help_text("help_option_total", output_language))
-    values["total"] = ("--total", read_duration)
-    timesheet.add_argument("--set", action="append", default=argparse.SUPPRESS,
-                           metavar=_metavar("value", output_language),
-                           help=help_text("help_option_set", output_language))
-    timesheet.add_argument("--note", default=argparse.SUPPRESS,
-                           metavar=_metavar("text", output_language),
-                           help=help_text("help_option_note", output_language))
-    _report_parameters(timesheet, output_language, values)
-    timesheet.set_defaults(readers=values)
-
-    values = {}
-    entries = declare(commands, "entries", "help_entries", "entries")
-    entries.add_argument("day", metavar=_metavar("day", output_language))
-    values["day"] = (_PLACEHOLDERS["day"], read_day)
-    entries.set_defaults(readers=values)
-
-    declare(commands, "retract", "help_retract", "retract").add_argument(
-        "event_uid", metavar=_metavar("event", output_language))
+    machine_words = commands_of(declare(commands, "machine", "help_machine", "machine"))
+    machine_label = declare(machine_words, "label", "help_machine_label",
+                            "machine label")
+    machine_label.add_argument("text", metavar=_metavar("text", output_language))
 
     values = {}
     purge = declare(commands, "purge", "help_purge", "purge")
@@ -1041,58 +1012,7 @@ def build_arguments(output_language: str = "en") -> argparse.ArgumentParser:
                        help=help_text("help_option_yes", output_language))
     purge.set_defaults(readers=values)
 
-    report = declare(commands, "report", "help_report", "report")
-    report_words = report.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=report.prog)
-    values = {}
-    report_timesheet = declare(report_words, "timesheet", "help_report_timesheet",
-                               "report timesheet")
-    report_timesheet.add_argument("--from", required=True, default=argparse.SUPPRESS,
-                                  metavar=_metavar("day", output_language),
-                                  help=help_text("help_option_from_period", output_language))
-    values["from"] = ("--from", read_day)
-    report_timesheet.add_argument("--to", required=True, default=argparse.SUPPRESS,
-                                  metavar=_metavar("day", output_language),
-                                  help=help_text("help_option_to_day", output_language))
-    values["to"] = ("--to", read_day)
-    report_timesheet.add_argument("--freeze", action="store_true", default=argparse.SUPPRESS,
-                                  help=help_text("help_option_freeze", output_language))
-    report_timesheet.add_argument("--note", default=argparse.SUPPRESS,
-                                  metavar=_metavar("text", output_language),
-                                  help=help_text("help_option_note", output_language))
-    _report_parameters(report_timesheet, output_language, values)
-    report_timesheet.set_defaults(readers=values)
-
-    values = {}
-    report_day = declare(report_words, "day", "help_report_day", "report day")
-    report_day.add_argument("day", metavar=_metavar("day", output_language))
-    values["day"] = (_PLACEHOLDERS["day"], read_day)
-    report_day.add_argument("--freeze", action="store_true", default=argparse.SUPPRESS,
-                            help=help_text("help_option_freeze", output_language))
-    report_day.add_argument("--note", default=argparse.SUPPRESS,
-                            metavar=_metavar("text", output_language),
-                            help=help_text("help_option_note", output_language))
-    _report_parameters(report_day, output_language, values)
-    report_day.set_defaults(readers=values)
-
-    frozen = declare(commands, "frozen", "help_frozen", "frozen")
-    frozen_words = frozen.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=frozen.prog)
-    declare(frozen_words, "list", "help_frozen_list", "frozen list")
-    declare(frozen_words, "show", "help_frozen_show", "frozen show").add_argument(
-        "id", metavar=_metavar("id", output_language))
-    values = {}
-    removal = declare(frozen_words, "remove", "help_frozen_remove", "frozen remove")
-    removal.add_argument("id", metavar=_metavar("id", output_language))
-    values["id"] = (_PLACEHOLDERS["id"], read_frozen_id)
-    removal.set_defaults(readers=values)
-
-    index = declare(commands, "index", "help_index", "index")
-    index_words = index.add_subparsers(
-        title=help_text("commands", output_language), dest="action", required=True,
-        parser_class=_Reader, prog=index.prog)
+    index_words = commands_of(declare(commands, "index", "help_index", "index"))
     declare(index_words, "rebuild", "help_index_rebuild", "index rebuild")
 
     declare(commands, "version", "help_version", "version")

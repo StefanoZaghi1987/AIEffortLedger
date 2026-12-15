@@ -1,14 +1,12 @@
-uso: ai-effort-ledger timesheet [--store CARTELLA] [--json] [--language {en,it}] [-h]
-                                [--total DURATA] [--set VALORE] [--note TESTO]
-                                [--idle-gap DURATA] [--minimum-attention DURATA]
-                                [--stale-limit DURATA] [--headless-prompts {yes,no}]
-                                [--timesheet-granularity DURATA] [SOTTOCOMANDO] [GIORNO]
+uso: ai-effort-ledger timesheet confirm [--store CARTELLA] [--json] [--language {en,it}] [-h]
+                                        [--total DURATA] [--set VALORE] [--note TESTO]
+                                        [--idle-gap DURATA] [--minimum-attention DURATA]
+                                        [--stale-limit DURATA] [--headless-prompts {yes,no}]
+                                        [--timesheet-granularity DURATA] GIORNO
 
-mostrare il registro attività di un giorno, o confermarlo o ritirarlo
+scrivere una conferma del registro attività di un giorno
 
 argomenti:
-  SOTTOCOMANDO                    confermare la proposta del giorno, o ritirare l'ultima
-                                  conferma
   GIORNO
 
 opzioni:

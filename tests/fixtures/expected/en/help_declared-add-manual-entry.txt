@@ -1,6 +1,8 @@
-usage: ai-effort-ledger entry add [--store FOLDER] [--json] [--language {en,it}] [-h]
-                                  --from INSTANT --to INSTANT --mode {overlapping,additional}
-                                  [--project PROJECT] [--work-item WORK ITEM] [--note TEXT]
+usage: ai-effort-ledger declared add manual-entry [--store FOLDER] [--json] [--language {en,it}]
+                                                  [-h] --from INSTANT --to INSTANT
+                                                  --mode {overlapping,additional}
+                                                  [--project PROJECT] [--work-item WORK ITEM]
+                                                  [--note TEXT]
 
 write a manual entry
 

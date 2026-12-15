@@ -1,9 +1,10 @@
-"""The actions of the declared events: `annotate`, `entry add`, `entries`, `retract`,
-`timesheet confirm`, and `timesheet retract`, and the action of `purge`, which removes
-events from the store (command-line.md › Commands, › JSON documents, › Timesheet, ›
-Purge). Every action that writes calls `before_write` first and holds the lock of the
-machine and the store while it reads its target and appends the event; `entries` reads
-the index alone and takes no lock, and `purge` asks the person before it takes it."""
+"""The actions of the declared events: `declared add annotation`, `declared add
+manual-entry`, `declared list`, `declared retract`, `timesheet confirm`, and `timesheet
+retract`, and the action of `purge`, which removes events from the store (command-line.md
+› Commands, › JSON documents, › Timesheet, › Purge). Every action that writes calls
+`before_write` first and holds the lock of the machine and the store while it reads its
+target and appends the event; `declared list` reads the index alone and takes no lock,
+and `purge` asks the person before it takes it."""
 
 import argparse
 import json
@@ -50,17 +51,17 @@ from .output import Outcome, write_lines
 
 RETRACTABLE_KINDS = frozenset(
     {"manual_entry", "annotation", "timesheet_confirmation", "retraction"})
-"""The kinds of the events that `retract` acts on (command-line.md › Commands); the
-`event_uid` of an event of another kind stops the command with `wrong_kind`."""
+"""The kinds of the events that `declared retract` acts on (command-line.md › Commands);
+the `event_uid` of an event of another kind stops the command with `wrong_kind`."""
 
 LISTED_KINDS = frozenset({"manual_entry", "annotation", "retraction"})
-"""The kinds that `entries` lists among the events whose timestamp is in the day; a purge
-is not listed (command-line.md › Commands)."""
+"""The kinds that `declared list` lists among the events whose timestamp is in the day; a
+purge is not listed (command-line.md › Commands)."""
 
 
 class AmbiguousSession(Exception):
-    """The stop error of a session identifier that two agent tools hold, which `annotate
-    --session` names with `--tool` to write (command-line.md › Commands).
+    """The stop error of a session identifier that two agent tools hold, which `declared
+    add annotation --session` names with `--tool` to write (command-line.md › Commands).
 
     A stop error carries a code, values, and an exit code; the output language holds the
     text.
@@ -92,8 +93,8 @@ class AmbiguousName(Exception):
 
 class WrongKind(Exception):
     """The stop error of an event of a kind that the command cannot act on
-    (command-line.md › Exit codes): an `event_uid` of `retract` whose event is of a kind
-    that it does not retract, and a `--key` of `purge` whose event is a purge.
+    (command-line.md › Exit codes): an `event_uid` of `declared retract` whose event is of
+    a kind that it does not retract, and a `--key` of `purge` whose event is a purge.
 
     A stop error carries a code, values, and an exit code; the output language holds the
     text.
@@ -121,11 +122,11 @@ class DayAfterToday(Exception):
         super().__init__(day)
 
 
-def annotate(context: Context, options: argparse.Namespace) -> Outcome:
-    """The action of `annotate`: one annotation of a session or of an interval, with at
-    least one of `--project` and `--work-item` (command-line.md › Commands). A work item
-    without `--project` keeps the project that attribution gives to the event
-    (metrics.md › Attribution), so the annotation holds no project then."""
+def declared_add_annotation(context: Context, options: argparse.Namespace) -> Outcome:
+    """The action of `declared add annotation`: one annotation of a session or of an
+    interval, with at least one of `--project` and `--work-item` (command-line.md ›
+    Commands). A work item without `--project` keeps the project that attribution gives to
+    the event (metrics.md › Attribution), so the annotation holds no project then."""
     _, person, store = context.require_setup(options.store)
     project = _project(getattr(options, "project", None), "--project", person)
     work_item = _work_item(getattr(options, "work_item", None), project, "--work-item",
@@ -148,10 +149,10 @@ def annotate(context: Context, options: argparse.Namespace) -> Outcome:
     return _outcome(event, options)
 
 
-def entry_add(context: Context, options: argparse.Namespace) -> Outcome:
-    """The action of `entry add`: one manual entry between two instants, in the mode that
-    `--mode` names; without `--project`, or with `--project -`, the entry declares the
-    unattributed time, which has no work item (command-line.md › Commands)."""
+def declared_add_manual_entry(context: Context, options: argparse.Namespace) -> Outcome:
+    """The action of `declared add manual-entry`: one manual entry between two instants,
+    in the mode that `--mode` names; without `--project`, or with `--project -`, the entry
+    declares the unattributed time, which has no work item (command-line.md › Commands)."""
     _, person, store = context.require_setup(options.store)
     project = _project(getattr(options, "project", None), "--project", person)
     work_item = _work_item(getattr(options, "work_item", None), project, "--work-item",
@@ -183,8 +184,8 @@ def entry_add(context: Context, options: argparse.Namespace) -> Outcome:
     return _outcome(event, options)
 
 
-def entries(context: Context, options: argparse.Namespace) -> Outcome:
-    """The action of `entries`: the manual entries, annotations, and retractions whose
+def declared_list(context: Context, options: argparse.Namespace) -> Outcome:
+    """The action of `declared list`: the manual entries, annotations, and retractions whose
     timestamp is in the local day, and the timesheet confirmations whose day is the day,
     with their `event_uid` (command-line.md › Commands). A purge is not listed. The text
     shows the machine of an event by the machine label that the store holds for it, and by
@@ -213,12 +214,12 @@ def entries(context: Context, options: argparse.Namespace) -> Outcome:
     return Outcome(document, warnings, [], False)
 
 
-def retract(context: Context, options: argparse.Namespace) -> Outcome:
-    """The action of `retract`: one retraction of a manual entry, an annotation, a
-    timesheet confirmation, or a retraction, by the `event_uid` that `entries` shows; a
-    retraction of a retraction brings the event back (command-line.md › Commands). An
-    `event_uid` that the store does not hold names the target and stops; one of another
-    kind, such as a purge, stops with `wrong_kind`."""
+def declared_retract(context: Context, options: argparse.Namespace) -> Outcome:
+    """The action of `declared retract`: one retraction of a manual entry, an annotation,
+    a timesheet confirmation, or a retraction, by the `event_uid` that `declared list`
+    shows; a retraction of a retraction brings the event back (command-line.md ›
+    Commands). An `event_uid` that the store does not hold names the target and stops; one
+    of another kind, such as a purge, stops with `wrong_kind`."""
     _, _, store = context.require_setup(options.store)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
@@ -247,7 +248,7 @@ def retract(context: Context, options: argparse.Namespace) -> Outcome:
 
 def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `timesheet confirm`: one timesheet confirmation of the day, with
-    all the entries of the day, which confirms the proposal that `timesheet <day>`
+    all the entries of the day, which confirms the proposal that `timesheet show <day>`
     shows, or the entries of a declared day (command-line.md › Timesheet). Without
     `--total` and `--set`, the command confirms those values as they are; `--set` gives
     the value of one entry, and `--total` gives the total human time of the day, which
@@ -257,7 +258,7 @@ def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
     has, and holds the lock of the machine and the store while it reads the day through
     the figures and appends the event; the held-back events of the day keep no figure
     incomplete, because its entries are the declaration of the person. It shows the
-    identifier of the confirmation and the entries of the day as `timesheet <day>` shows
+    identifier of the confirmation and the entries of the day as `timesheet show` shows
     them once the confirmation is written, through the same document and the same
     proposed values, and writes its warning lines before them (command-line.md › JSON
     documents, › Reports)."""
@@ -299,7 +300,7 @@ def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
     document = {"event_uid": event["event_uid"], "entries": shown["entries"]}
     warnings = report_warnings(figures, [after])
     errors = figures.attribution.configuration_errors
-    if not options.json:  # the lines before the table, as `timesheet <day>` writes them
+    if not options.json:  # the lines before the table, as `timesheet show` writes them
         write_lines(warnings, errors, options.language, sys.stderr)
         print(render(document, options.language))
     return Outcome(document, warnings, errors, False, not options.json)
@@ -428,11 +429,11 @@ def _outcome(event: Event, options: argparse.Namespace) -> Outcome:
 
 
 def _check_shape(options: argparse.Namespace) -> None:
-    """The about of `annotate`: a session alone, with `--tool` when two agent tools hold
-    it, or an interval with both its ends (command-line.md › Commands). A session with an
-    interval end, and an interval with `--tool`, stop with `ConflictingArguments`, and an
-    interval without its end with `MissingArgument`; the parser stops a line without
-    `--session` and without `--from`."""
+    """The about of `declared add annotation`: a session alone, with `--tool` when two
+    agent tools hold it, or an interval with both its ends (command-line.md › Commands). A
+    session with an interval end, and an interval with `--tool`, stop with
+    `ConflictingArguments`, and an interval without its end with `MissingArgument`; the
+    parser stops a line without `--session` and without `--from`."""
     ends = [flag for flag, dest in (("--from", "from"), ("--to", "to"))
             if getattr(options, dest, None) is not None]
     if getattr(options, "session", None) is not None:
@@ -446,10 +447,11 @@ def _check_shape(options: argparse.Namespace) -> None:
 
 
 def _check_interval(local: days.LocalDays, options: argparse.Namespace) -> None:
-    """The ends of an interval of `annotate` or of `entry add`: an interval whose start
-    does not come before its end holds no time, so the command stops with a wrong value
-    that names `--to` and the value, instead of writing an interval that the metrics
-    would silently drop (command-line.md › Commands)."""
+    """The ends of an interval of `declared add annotation` or of `declared add
+    manual-entry`: an interval whose start does not come before its end holds no time, so
+    the command stops with a wrong value that names `--to` and the value, instead of
+    writing an interval that the metrics would silently drop (command-line.md ›
+    Commands)."""
     if _instant(local, getattr(options, "from")) >= _instant(local, options.to):
         raise WrongValue("--to", options.to)
 
@@ -460,7 +462,9 @@ def _given(options: argparse.Namespace, person: PersonConfiguration) -> dict[Buc
     the parser holds the values as text, so the action checks their shape, and a value
     of another shape stops with a wrong value that names `--set` and the value. A project
     is its identifier, or its name when no identifier matches, and `-` is the unattributed
-    time."""
+    time. A value whose project and work item, once their names resolve to identifiers,
+    are those of an earlier value gives one entry twice and stops the same way, naming
+    the second value."""
     given: dict[Bucket, int] = {}
     for text in getattr(options, "set", None) or []:
         target, mark, seconds_text = text.rpartition("=")
@@ -470,7 +474,10 @@ def _given(options: argparse.Namespace, person: PersonConfiguration) -> dict[Buc
             seconds = parse_duration(seconds_text, clock=True)
         except ValueError:
             raise WrongValue("--set", text) from None
-        given[_bucket(target, text, person)] = seconds
+        bucket = _bucket(target, text, person)
+        if bucket in given:
+            raise WrongValue("--set", text)
+        given[bucket] = seconds
     return given
 
 

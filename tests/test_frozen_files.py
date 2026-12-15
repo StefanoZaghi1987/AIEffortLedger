@@ -690,7 +690,7 @@ class FrozenFileTests(unittest.TestCase):
 
     def test_the_proposed_value_and_the_context_are_read_and_shown(self) -> None:
         """The keys that no report command writes and that the text shows when a frozen
-        document holds them, as `timesheet <day>` writes them: a proposed value on an
+        document holds them, as `timesheet show` writes them: a proposed value on an
         entry that is a duration or null, and a context on a day whose agent time is a
         duration and whose presence span is a duration or null. The reader reads the
         document; `frozen show` shows both in its text, in English and in Italian, a null

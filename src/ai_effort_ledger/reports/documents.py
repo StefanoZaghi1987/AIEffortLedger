@@ -57,7 +57,7 @@ def timesheet_day_document(
     proposal: Mapping[Bucket, int] | None,
     names: Names,
 ) -> dict:
-    """The document of `timesheet <day>` (command-line.md › JSON documents): the day of
+    """The document of `timesheet show` (command-line.md › JSON documents): the day of
     `report timesheet`, each entry also with `proposed` — the proposed value in whole
     seconds, or null when the proposal holds none — and the `context` of the day, its
     agent time and its presence span."""
@@ -94,7 +94,7 @@ def sessions_document(day: date, sessions: list[dict]) -> dict:
 
 
 def entries_document(day: date, events: list[Event]) -> dict:
-    """The document of `entries` (command-line.md › JSON documents): the day and, for
+    """The document of `declared list` (command-line.md › JSON documents): the day and, for
     each event, `event_uid`, `kind`, and `timestamp` first, then its other fields by
     name."""
     ordered = []
@@ -112,7 +112,7 @@ def _timesheet_of(
     names: Names,
     proposed: bool,
 ) -> dict:
-    """The document of one day of `report timesheet` or of `timesheet <day>`: its state,
+    """The document of one day of `report timesheet` or of `timesheet show`: its state,
     its totals, the idle gaps of a measured day, the share of unknown invocation, and
     its entries (command-line.md › JSON documents)."""
     sheet = figures.timesheet

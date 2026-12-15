@@ -1,0 +1,15 @@
+uso: ai-effort-ledger declared add [--store CARTELLA] [--json] [--language {en,it}] [-h]
+                                   {annotation,manual-entry} ...
+
+scrivere un evento dichiarato
+
+opzioni:
+  --store CARTELLA           usare un'altra cartella dell'archivio solo per questo comando
+  --json                     scrivere il risultato come un documento JSON
+  --language {en,it}         la lingua dell'output
+  -h, --help                 mostra questo aiuto ed esce
+
+comandi:
+  {annotation,manual-entry}
+    annotation               scrivere un'annotazione
+    manual-entry             scrivere una registrazione manuale

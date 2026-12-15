@@ -51,13 +51,20 @@ ingestion at the time of `--time` (12:00 by default).
 ai-effort-ledger setup --store D:\Work\Store --schedule yes
 ```
 
-The daily timesheet: `timesheet <day>` shows the timesheet proposal of a measured day — the human time per project,
-work item, and unattributed time — and `timesheet confirm <day>` writes the timesheet confirmation.
+The daily timesheet: `timesheet show <day>` shows the timesheet proposal of a measured day — the human time per
+project, work item, and unattributed time — and `timesheet confirm <day>` writes the timesheet confirmation.
 
 ```text
-ai-effort-ledger timesheet today
+ai-effort-ledger timesheet show today
 ai-effort-ledger timesheet confirm today
 ```
+
+The declared events have one group of commands, `declared`: `declared add <kind>` writes one, `declared list <day>`
+lists those of a day, and `declared retract <event_uid>` retracts one. Version 0.1.2 renames five commands of 0.1.1,
+with no alias ([ADR 0032](docs/adr/0032-the-commands-of-the-declared-events-are-one-group.md)): `annotate` is
+`declared add annotation`, `entry add` is `declared add manual-entry`, `entries <day>` is `declared list <day>`,
+`retract <event_uid>` is `declared retract <event_uid>`, and `timesheet <day>` is `timesheet show <day>`. A script that
+calls a name of 0.1.1 stops with exit code 2.
 
 `report timesheet` shows, for each day, the state of the day (measured or declared), its total human time, and
 the human time of each project, work item, and the unattributed time:

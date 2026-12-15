@@ -1,6 +1,7 @@
-usage: ai-effort-ledger entries [--store FOLDER] [--json] [--language {en,it}] [-h] DAY
+usage: ai-effort-ledger timesheet retract [--store FOLDER] [--json] [--language {en,it}] [-h]
+                                          DAY
 
-list the declared events of a local day
+retract the latest timesheet confirmation of a day
 
 arguments:
   DAY

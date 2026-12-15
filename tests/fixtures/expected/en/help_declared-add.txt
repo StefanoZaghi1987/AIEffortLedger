@@ -1,0 +1,15 @@
+usage: ai-effort-ledger declared add [--store FOLDER] [--json] [--language {en,it}] [-h]
+                                     {annotation,manual-entry} ...
+
+write a declared event
+
+options:
+  --store FOLDER             use another store folder for this command only
+  --json                     write the result as one JSON document
+  --language {en,it}         the language of the output
+  -h, --help                 show this help message and exit
+
+commands:
+  {annotation,manual-entry}
+    annotation               write an annotation
+    manual-entry             write a manual entry

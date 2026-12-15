@@ -1,7 +1,8 @@
-uso: ai-effort-ledger entry add [--store CARTELLA] [--json] [--language {en,it}] [-h]
-                                --from ISTANTE --to ISTANTE --mode {overlapping,additional}
-                                [--project PROGETTO] [--work-item UNITÀ DI LAVORO]
-                                [--note TESTO]
+uso: ai-effort-ledger declared add manual-entry [--store CARTELLA] [--json] [--language {en,it}]
+                                                [-h] --from ISTANTE --to ISTANTE
+                                                --mode {overlapping,additional}
+                                                [--project PROGETTO]
+                                                [--work-item UNITÀ DI LAVORO] [--note TESTO]
 
 scrivere una registrazione manuale
 

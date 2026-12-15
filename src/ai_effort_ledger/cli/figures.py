@@ -165,7 +165,7 @@ def proposed_values(day: DayFigures, granularity: int) -> dict[Bucket, int]:
     Timesheet; metrics.md › Declared values): the proposal of a measured day, each entry
     the measured human time with manual entries of its bucket rounded up to the timesheet
     granularity; the timesheet entries of a declared day. A bucket without a proposed value
-    holds none. `timesheet <day>` shows them, and `timesheet confirm` confirms them when no
+    holds none. `timesheet show` shows them, and `timesheet confirm` confirms them when no
     option changes them."""
     sheet = day.timesheet
     if sheet.state == DECLARED_DAY:

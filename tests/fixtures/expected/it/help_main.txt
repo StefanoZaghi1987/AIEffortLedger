@@ -11,20 +11,17 @@ opzioni:
 
 comandi:
   <comando>
-    setup             preparare il ledger su una macchina
-    schedule          mostrare, creare o rimuovere l'acquisizione pianificata
-    ingest            eseguire un'acquisizione
-    machine           l'etichetta della macchina nei metadati dell'archivio
-    config            mostrare le configurazioni, o aggiungere una voce alla configurazione
-                      personale
     sessions          elencare le sessioni di un giorno locale
-    annotate          scrivere un'annotazione
-    entry             scrivere una registrazione manuale
     timesheet         mostrare il registro attività di un giorno, o confermarlo o ritirarlo
-    entries           elencare gli eventi dichiarati di un giorno locale
-    retract           ritirare un evento per l'identificativo dell'evento
-    purge             rimuovere eventi dall'archivio
+    declared          scrivere, elencare o ritirare gli eventi dichiarati
     report            i report del ledger
     frozen            i report congelati
+    config            mostrare le configurazioni, o aggiungere una voce alla configurazione
+                      personale
+    ingest            eseguire un'acquisizione
+    setup             preparare il ledger su una macchina
+    schedule          mostrare, creare o rimuovere l'acquisizione pianificata
+    machine           l'etichetta della macchina nei metadati dell'archivio
+    purge             rimuovere eventi dall'archivio
     index             l'indice locale dell'archivio
     version           mostrare la versione del ledger e di tzdata
