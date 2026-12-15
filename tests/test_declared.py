@@ -479,6 +479,39 @@ class DayFiguresTests(unittest.TestCase):
                          [TimesheetLine((_ALPHA, None), 900, 900, 900)])
         self.assertEqual(figures.timesheet.warnings, [])
 
+    def test_the_comparison_sums_the_values_that_the_report_shows(self) -> None:
+        """Two projects of two work items, four intervals of 100.6 s of human time that
+        do not overlap: the person shows 402 s and the buckets 101, 101, 100, 100, so the
+        first project shows 202 and the second 200. A declared value of 201 warns for the
+        first project and not for the second (metrics.md › Declared values)."""
+        person = _person([ProjectName(_ALPHA, "Alpha"), ProjectName(_BETA, "Beta")])
+        starts = ("10:00", "10:05", "10:10", "10:15")
+        repos = (_ALPHA, _ALPHA, _BETA, _BETA)
+        signals = [_signal(_at(start), f"uid-{number}", repo_hint=repo, session_id=f"s-{number}")
+                   for number, (start, repo) in enumerate(zip(starts, repos))]
+        metrics = Metrics([HumanInterval(_ms(start), _ms(start) + 100_600, signal, "signal_gap")
+                           for start, signal in zip(starts, signals)], [], [], [], [])
+        # four annotations give the sessions their work items, `w1` and `w2` of each project
+        notes = [{"schema_version": events.SCHEMA_VERSION, "source": "ledger",
+                  "event_uid": f"note-{number}", "timestamp": _at("12:00"),
+                  "writer_version": "0.1.0", "actor": "human", "kind": "annotation",
+                  "machine": _MACHINE, "work_item": item,
+                  "annotates": {"tool": _TOOL, "session_id": f"s-{number}"}}
+                 for number, item in enumerate(("w1", "w2", "w1", "w2"))]
+        confirmation = _confirmation("uid-one", _at("18:00"), [_entry(_ALPHA, 201),
+                                                               _entry(_BETA, 201)])
+        local_days = support.scenario_days()
+        report = split.attribute(signals, notes, [], metrics, person, local_days, [confirmation])
+        figures = day_figures(_DAY, report, stream_of(signals), [confirmation], set(),
+                              local_days, _PARAMETERS)
+        # the four work items, then the two projects without a work item, which measure 0
+        self.assertEqual([line.measured for line in figures.timesheet.lines],
+                         [101, 101, 100, 100, 0, 0])
+        self.assertEqual(figures.timesheet.measured_total, 402)
+        self.assertEqual(figures.timesheet.warnings,
+                         [{"code": "declared_value_below_measured",
+                           "values": {"project": _ALPHA}}])
+
     def test_entry_without_work_item_stays_in_project(self) -> None:
         """An entry without a work item stays in the part of the project that has no
         work item, and the ledger does not divide it among work items (metrics.md ›

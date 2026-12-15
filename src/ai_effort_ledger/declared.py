@@ -196,9 +196,7 @@ def _divided_whole(
     order: Callable[[Any], tuple],
 ) -> dict[Any, int]:
     """The whole seconds of the parts, divided by the largest-remainder method with ties
-    in the order that `order` gives: the keys of
-    the `parts` are buckets, or the project identifiers that the comparison of the
-    declared values divides."""
+    in the order that `order` gives."""
     return largest_remainder(sum(parts.values()) // 1000, parts, order)
 
 
@@ -308,7 +306,7 @@ def day_figures(
                                   key=lambda held: bucket_order(held, with_manual))]
     warnings = list(declaration.warnings)
     if declaration.latest is not None:
-        warnings.extend(_below_measured(projects, declared))
+        warnings.extend(_below_measured(projects, lines))
     warnings.extend(_unknown_of(declaration.latest, attribution))
     return DayFigures(DayTimesheet(
         day,
@@ -372,22 +370,23 @@ def _declared_of(latest: Event | None) -> dict[Bucket, int]:
 
 def _below_measured(
     projects: dict[str | None, BucketFigures],
-    declared: Mapping[Bucket, int],
+    lines: Sequence[TimesheetLine],
 ) -> list[dict]:
     """One `declared_value_below_measured` warning for each project of the day whose
-    declared value is lower than its measured human time in the whole seconds that the
-    report shows, also when the project has no entry; the comparison is for each
-    project, never for each work item, and the unattributed time is no project
-    (metrics.md › Declared values, ADR 0014)."""
-    measured = _divided_whole(
-        {project: held.human_time for project, held in projects.items()},
-        lambda project: (project is None, project or ""))
+    declared value is lower than its measured human time, also when the project has no
+    entry: each side is the sum of the lines of the project in the timesheet, the whole
+    seconds that the report shows; the comparison is for each project, never for each
+    work item, and the unattributed time is no project (metrics.md › Declared values,
+    ADR 0014)."""
+    measured: dict[str, int] = {}
     declared_of: dict[str, int] = {}
-    for bucket, value in declared.items():
-        if bucket[0] is not None:
-            declared_of[bucket[0]] = declared_of.get(bucket[0], 0) + value
+    for line in lines:
+        project = line.bucket[0]
+        if project is not None:
+            measured[project] = measured.get(project, 0) + line.measured
+            declared_of[project] = declared_of.get(project, 0) + (line.declared or 0)
     return [{"code": "declared_value_below_measured", "values": {"project": project}}
-            for project, held in projects.items()
+            for project in projects
             if project is not None
             and declared_of.get(project, 0) < measured.get(project, 0)]
 

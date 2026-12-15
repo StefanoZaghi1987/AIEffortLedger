@@ -3,9 +3,10 @@ id: TASK-95
 title: >-
   T0.19: declared — declared_value_below_measured compares with the values that
   the report shows
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:28'
+updated_date: '2026-12-15 11:49'
 labels: []
 milestone: m-10
 dependencies: []
@@ -34,3 +35,9 @@ Execute Task T0.19 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-24; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.19: ...' (squash of 2 commit(s)). Review: APPROVED round 1, no findings; an unused loop variable removed on a note. After the merge: suite 1020 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
