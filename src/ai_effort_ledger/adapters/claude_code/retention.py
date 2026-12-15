@@ -45,9 +45,11 @@ def retention(
     `cleanupPeriodDays` in effect among the managed and person settings files and the shared
     and local project settings files of the folders that the sessions of the machine name as
     `cwd`, with the default of 30 days when none sets it; for `claude-desktop`, the managed
-    `cleanupPeriodDays` alone when the managed settings set it, otherwise no age limit while
-    `desktopSessionCleanupPeriodDays` is 0 or absent and, when it is set, the longer of the
-    desktop setting and the `claude-code` value of the same call.
+    `cleanupPeriodDays` alone when the managed settings set it, otherwise the
+    `desktopSessionCleanupPeriodDays` of the managed file when it sets it, also 0, or else the
+    shortest value above 0 of the person files; no age limit when that value is 0 or absent and,
+    when it is set, the longer of the desktop setting and the `claude-code` value of the same
+    call.
 
     The environment and the home folder take no part, although the signature holds them: the
     person settings file is the one beside each recorded `projects/` folder of the machine
@@ -59,7 +61,8 @@ def retention(
     managed_cleanup = _whole(managed, _CLEANUP, 1)
     person = _person_files(native_logs)
     person_cleanup = _shortest_days(person, _CLEANUP, 1)
-    person_desktop = _shortest_days(person, _DESKTOP, 0)
+    # A 0 in a person file sets no age limit, so it is no candidate for the shortest value.
+    person_desktop = _shortest_days(person, _DESKTOP, 1)
     folders = [
         _in_effect(
             managed_cleanup,

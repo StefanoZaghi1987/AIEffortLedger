@@ -1626,6 +1626,18 @@ class TestMapping(unittest.TestCase):
                 for event in found.events:
                     self.assertNotIn(marker, json.dumps(event), (name, marker))
 
+    def test_tool_result_with_an_interruption_text_gives_no_interruption(self) -> None:
+        record = {"type": "user", "timestamp": "2026-11-19T08:30:00.000Z",
+                  "uuid": "5f5f0000-0000-4000-8000-00000000005f", "sessionId": "session-1",
+                  "message": {"content": [
+                      {"type": "tool_result", "tool_use_id": "call-1",
+                       "content": "invented result"},
+                      {"type": "text", "text": "[Request interrupted by user]"}]}}
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+        self.assertEqual([event["kind"] for event in events], ["tool_result"])
+        self.assertEqual(warnings, [])
+
 
 class TestSubagents(unittest.TestCase):
     """The subagents of a session: the agent that each event belongs to, the copy of one
@@ -2560,3 +2572,34 @@ class TestRetention(unittest.TestCase):
                     {"claude-code": [str(recorded / "projects")]},
                     environ={"CLAUDE_CONFIG_DIR": str(other)}),
                 adapters.Retention("cleanupPeriodDays", 60))
+
+    def test_desktop_limit_is_the_shortest_value_above_zero(self) -> None:
+        # 0 and 90 -> 90; 0 and 7 -> 30 (the longer of the desktop limit and the cleanup wins);
+        # 60 and 90 -> 60; 0 in every file -> no age limit
+        with support.TemporaryFolder() as folder:
+            recorded = []
+            for name, value in (("a", 0), ("b", 90)):
+                projects = folder / name / "projects"
+                projects.mkdir(parents=True)
+                _write_settings(folder / name / "settings.json",
+                                {"desktopSessionCleanupPeriodDays": value})
+                recorded.append(str(projects))
+            desktop = adapters.Retention("desktopSessionCleanupPeriodDays", 90)
+            self.assertEqual(_retention_of("claude-desktop", folder,
+                                           {"claude-code": recorded}), desktop)
+            _write_settings(folder / "b" / "settings.json", {"desktopSessionCleanupPeriodDays": 7})
+            # the cleanup of 30 wins
+            desktop = adapters.Retention("desktopSessionCleanupPeriodDays", 30)
+            self.assertEqual(_retention_of("claude-desktop", folder,
+                                           {"claude-code": recorded}), desktop)
+            _write_settings(folder / "b" / "settings.json", {"desktopSessionCleanupPeriodDays": 0})
+            desktop = adapters.Retention("desktopSessionCleanupPeriodDays", None)
+            self.assertEqual(_retention_of("claude-desktop", folder,
+                                           {"claude-code": recorded}), desktop)
+            # two values above 0: the shorter, which beats the default cleanup of 30
+            for name, value in (("a", 60), ("b", 90)):
+                _write_settings(folder / name / "settings.json",
+                                {"desktopSessionCleanupPeriodDays": value})
+            desktop = adapters.Retention("desktopSessionCleanupPeriodDays", 60)
+            self.assertEqual(_retention_of("claude-desktop", folder,
+                                           {"claude-code": recorded}), desktop)
