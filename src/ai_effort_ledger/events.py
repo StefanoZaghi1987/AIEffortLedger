@@ -94,9 +94,24 @@ def _whole_number(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+@lru_cache(maxsize=None)
+def _calendar_holds(text: str) -> bool:
+    """Whether the calendar holds the date and the time of an instant text of the schema form.
+
+    The answer for a text is remembered, as the parse of `parse_instant` is: a segment holds
+    many events with one instant."""
+    try:
+        datetime.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def _is_instant(value: Any) -> bool:
-    """Whether the value is the text of an instant of the schema."""
-    return isinstance(value, str) and INSTANT_TEXT.fullmatch(value) is not None
+    """Whether the value is the text of an instant of the schema, at a date and a time that the
+    calendar holds (`event-schema.md` › Encoding)."""
+    return (isinstance(value, str) and INSTANT_TEXT.fullmatch(value) is not None
+            and _calendar_holds(value))
 
 
 def _is_version(value: Any) -> bool:
@@ -155,16 +170,20 @@ def _event_keys_of(value: Any) -> bool:
 
 
 def _entries_of(value: Any) -> bool:
-    """Whether the value is an array of the objects of a timesheet, the `duration` of each
-    in whole seconds when it holds one (`event-schema.md` › Encoding)."""
+    """Whether the value is an array of the objects of a timesheet, each with its `duration` in
+    whole seconds (`event-schema.md` › Encoding)."""
     return isinstance(value, list) and all(
-        isinstance(one, dict) and ("duration" not in one or _whole_number(one["duration"]))
-        for one in value)
+        isinstance(one, dict) and _whole_number(one.get("duration")) for one in value)
 
 
 def _sessions_of(value: Any) -> bool:
-    """Whether the value is an array of the objects of sessions."""
-    return isinstance(value, list) and all(isinstance(one, dict) for one in value)
+    """Whether the value is an array of the objects of sessions, each with `tool` and
+    `session_id` as text (`event-schema.md` › Encoding)."""
+    return isinstance(value, list) and all(
+        isinstance(one, dict)
+        and isinstance(one.get("tool"), str)
+        and isinstance(one.get("session_id"), str)
+        for one in value)
 
 
 ENCODINGS: dict[str, Callable[[Any], bool]] = {
@@ -190,6 +209,7 @@ ENCODINGS: dict[str, Callable[[Any], bool]] = {
     "purged_sessions": _sessions_of,
     "annotates": lambda value: isinstance(value, dict),
     "machine": lambda value: isinstance(value, str),
+    "event_uid": lambda value: isinstance(value, str),
     "repo_hint": lambda value: isinstance(value, str),
     "writer_version": _is_version,
     "corrected_version": _is_version,
@@ -288,10 +308,11 @@ def decode_line(data: bytes) -> Decoded:
     holds an unknown kind or an unknown value of a field with a fixed set of values is broken. So
     is a line whose field the table of the encoding gives in another shape — a version that is not
     a text of whole numbers separated by dots, an instant that is not an RFC 3339 text with `Z`
-    and milliseconds, a count that is not a whole number — because a new schema version never
-    changes the encoding of a field, so no schema version reads such a line. An event of a newer
-    schema version keeps the fields this schema knows and drops the others; an unknown kind or
-    fixed value leaves it out, and the line marks itself newer (ADR 0023).
+    and milliseconds at a date and a time that the calendar holds, a count that is not a whole
+    number — because a new schema version never changes the encoding of a field, so no schema
+    version reads such a line. An event of a newer schema version keeps the fields this schema
+    knows and drops the others; an unknown kind or fixed value leaves it out, and the line marks
+    itself newer (ADR 0023).
     """
     try:
         parsed = json.loads(data)

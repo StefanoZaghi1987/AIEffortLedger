@@ -247,6 +247,33 @@ class TestEvents(unittest.TestCase):
         self.assertTrue(decoded.newer)
         self.assertIsNone(decoded.event)
 
+    def test_event_uid_that_is_not_text_is_broken(self) -> None:
+        for value in (7, ["u-1"], {"u": 1}):
+            self._broken_of(event_uid=value)
+        decoded = events.decode_line(
+            events.encode_event(sample_event(event_uid="tool_call:toolu_w1")))
+        self.assertEqual((decoded.state, decoded.event["event_uid"]),
+                         ("event", "tool_call:toolu_w1"))
+
+    def test_instant_that_the_calendar_does_not_hold_is_broken(self) -> None:
+        for instant in ("2026-02-30T10:00:00.000Z", "2026-04-31T10:00:00.000Z",
+                        "2025-02-29T10:00:00.000Z"):
+            with self.subTest(instant=instant):
+                self._broken_of(timestamp=instant)
+        leap = events.decode_line(
+            events.encode_event(sample_event(timestamp="2024-02-29T10:00:00.000Z")))
+        self.assertEqual(leap.state, "event")
+
+    def test_an_entry_without_duration_is_broken(self) -> None:
+        self._broken_of(kind="timesheet_confirmation", day="2026-11-19",
+                        entries=[{"project": "alpha", "note": "invented"}])
+
+    def test_a_purged_session_without_tool_or_session_id_is_broken(self) -> None:
+        for item in ({"tool": "claude-code"}, {"session_id": "s-1"},
+                     {"tool": 5, "session_id": "s-1"}):
+            with self.subTest(item=item):
+                self._broken_of(kind="purge", purge_reason="content", purged_sessions=[item])
+
     def test_key_with_native_identifier(self) -> None:
         event = sample_event(native_id="m1", session_id="s-1", event_uid="u-1")
         self.assertEqual(events.event_key(event), events.EventKey("claude-code-jsonl", "m1"))
