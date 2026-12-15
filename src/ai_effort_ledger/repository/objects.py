@@ -1,12 +1,12 @@
 """The root commit of a repository, read from the object store of git with `zlib`.
 
-The reader walks from the `HEAD` of the git folder itself — of the worktree, when the
-folder is that of a linked worktree — through the loose reference files and `packed-refs`
-of the common git directory, and reads each commit as a loose object or from a pack file
-of format number 2 with its index, whole or as an `OFS_DELTA` or a `REF_DELTA` delta. It
-covers the `files` reference backend and object names of 20 bytes (SHA-1); a `shallow`
-file, an unborn branch, a name outside that scope, and an object it cannot read all give
-None, and the caller warns (ingestion.md › Repository identity).
+The reader walks from the `HEAD` of the common git directory, never the `HEAD` of a linked
+worktree, so every worktree of a repository takes one root commit. It resolves that `HEAD`
+through the loose reference files and `packed-refs`, and reads each commit as a loose object
+or from a pack file of format number 2 with its index, whole or as an `OFS_DELTA` or a
+`REF_DELTA` delta. It covers the `files` reference backend and object names of 20 bytes
+(SHA-1); a `shallow` file, an unborn branch, a name outside that scope, and an object it
+cannot read all give None, and the caller warns (ingestion.md › Repository identity).
 """
 
 import zlib
@@ -20,20 +20,19 @@ _DEPTH = 100
 _HEX = "0123456789abcdef"
 
 
-def root_commit(git_folder: Path, common_dir: Path) -> str | None:
-    """The root commit of the repository of this git folder with this common git directory,
-    or None.
+def root_commit(common_dir: Path) -> str | None:
+    """The root commit of the repository with this common git directory, or None.
 
-    The walk starts at the commit that the `HEAD` of the git folder itself holds — the
-    worktree's `HEAD` when the folder is that of a linked worktree — and follows the first
-    parent of each commit until a commit has no parent; the references and the objects it
-    reads are the common git directory's. A `shallow` file marks a clone whose history
-    stops before its root; a cycle among the parents ends the walk as well. None in every
-    such case, and the caller warns.
+    The walk starts at the commit that the `HEAD` of the common git directory holds, so
+    every worktree of the repository takes one root, whatever the order of reading and
+    whatever branch a linked worktree is on; it follows the first parent of each commit
+    until a commit has no parent. A `shallow` file marks a clone whose history stops
+    before its root; an unborn `HEAD` and a cycle among the parents end the walk as well.
+    None in every such case, and the caller warns.
     """
     if (common_dir / "shallow").is_file():
         return None
-    current = _head_commit(git_folder, common_dir)
+    current = _head_commit(common_dir)
     seen: set[str] = set()
     while current is not None and current not in seen:
         seen.add(current)
@@ -49,10 +48,10 @@ def root_commit(git_folder: Path, common_dir: Path) -> str | None:
     return None
 
 
-def _head_commit(git_folder: Path, common_dir: Path) -> str | None:
-    """The commit that the `HEAD` of the git folder holds, through the symbolic references
-    of the files backend; the references it names are the common git directory's."""
-    text = _read_text(git_folder / "HEAD")
+def _head_commit(common_dir: Path) -> str | None:
+    """The commit that the `HEAD` of the common git directory holds, through the symbolic
+    references of the files backend."""
+    text = _read_text(common_dir / "HEAD")
     for _ in range(_HOPS):
         if text is None:
             return None

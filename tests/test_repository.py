@@ -466,7 +466,7 @@ class TestRootCommit(unittest.TestCase):
             contents, names = build_chain(["first", "second", "third"])
             write_chain(git_folder, contents)
             point_head(git_folder, names[2])
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
     def test_head_through_packed_refs(self) -> None:
@@ -477,7 +477,7 @@ class TestRootCommit(unittest.TestCase):
             write_chain(git_folder, contents)
             support.write_packed_refs(git_folder, [("refs/heads/main", names[2])])
             support.write_head(git_folder, "refs/heads/main")
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
     def test_root_commit_in_pack(self) -> None:
@@ -488,7 +488,7 @@ class TestRootCommit(unittest.TestCase):
             support.write_pack(
                 git_folder, [support.Whole("commit", content) for content in contents])
             point_head(git_folder, names[2])
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
     def test_ofs_delta_commit(self) -> None:
@@ -504,7 +504,7 @@ class TestRootCommit(unittest.TestCase):
                                  "commit", contents[2]),
             ])
             point_head(git_folder, names[2])
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
     def test_ref_delta_commit(self) -> None:
@@ -518,7 +518,7 @@ class TestRootCommit(unittest.TestCase):
                                  "commit", contents[1]),
             ])
             point_head(git_folder, names[1])
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
     def test_first_parent_is_followed(self) -> None:
@@ -531,22 +531,47 @@ class TestRootCommit(unittest.TestCase):
             merge = support.commit_object(TREE, [names[1], TREE], "merge")
             merge_name = support.write_loose_object(git_folder, "commit", merge)
             point_head(git_folder, merge_name)
-            found = objects.root_commit(git_folder, git_folder)
+            found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
 
 
 class TestResolveRootCommit(unittest.TestCase):
     """resolve_folder without a usable remote: the identity, the warning, and the store."""
 
+    def test_every_worktree_takes_the_root_of_the_common_head(self) -> None:
+        """Two chains with no parent in common, the main branch in the main folder and a
+        topic branch in a linked worktree: both folders take the root commit that the
+        `HEAD` of the common git directory reaches, in either order of reading
+        (ingestion.md › Repository identity)."""
+        with support.TemporaryFolder() as folder:
+            common = folder / "main" / ".git"
+            common.mkdir(parents=True)
+            (common / "config").write_text(CONFIG_NO_REMOTE, encoding="utf-8")
+            main_chain, main_names = build_chain(["main-first", "main-second"])
+            topic_chain, topic_names = build_chain(["topic-first", "topic-second"])
+            write_chain(common, main_chain + topic_chain)
+            support.write_loose_ref(common, "refs/heads/main", main_names[1])
+            support.write_loose_ref(common, "refs/heads/topic", topic_names[1])
+            support.write_head(common, "refs/heads/main")
+            worktree_git = common / "worktrees" / "topic"
+            worktree_git.mkdir(parents=True)
+            (worktree_git / "commondir").write_text("../..\n", encoding="utf-8")
+            support.write_head(worktree_git, "refs/heads/topic")
+            worktree = folder / "topic-worktree"
+            worktree.mkdir()
+            (worktree / ".git").write_text(f"gitdir: {worktree_git}\n", encoding="utf-8")
+            expected = repository.RepositoryIdentity("root-commit:" + main_names[0], "observed")
+            for order in ((folder / "main", worktree), (worktree, folder / "main")):
+                self.assertEqual([resolve(place, ["origin"]) for place in order],
+                                 [(expected, [])] * 2)
+
     def test_worktree_head_when_the_main_head_is_unborn(self) -> None:
-        """The root commit walk starts at the `HEAD` of the git folder itself — the
-        worktree's, when the folder is that of a worktree — while the references and the
-        objects are the common git directory's: a linked worktree whose main `HEAD` names
-        a branch that no reference holds resolves the root commit that its own `HEAD`
-        reaches, where the common `HEAD` reaches none, and no `shallow_clone` warning
-        lies about a clone the repository does not have (ingestion.md › Repository
-        identity). The repository is the one `git init -b main` and `git worktree add`
-        leave, with the first commit made in the worktree alone."""
+        """The root commit walk starts at the `HEAD` of the common git directory, also for
+        a linked worktree: when the common `HEAD` names a branch that no reference holds,
+        the worktree gives no identity and the warning `shallow_clone`, though its own
+        `HEAD` reaches a commit (ingestion.md › Repository identity). The repository is the
+        one `git init -b main` and `git worktree add` leave, with the first commit made in
+        the worktree alone."""
         with support.TemporaryFolder() as folder:
             common = folder / "main" / ".git"
             common.mkdir(parents=True)
@@ -565,13 +590,10 @@ class TestResolveRootCommit(unittest.TestCase):
             identity, warnings = repository.resolve_folder(
                 str(worktree), SYSTEM, search_home(folder), ["origin"],
                 repository.RootCommits())
-            self.assertEqual(identity, repository.RepositoryIdentity(
-                "root-commit:" + names[0], "observed"))
-            self.assertEqual(warnings, [])
-            from_common = objects.root_commit(common, common)
-            from_worktree = objects.root_commit(worktree_git, common)
+            from_common = objects.root_commit(common)
+        self.assertIsNone(identity)
+        self.assertEqual(warnings, shallow_warning(worktree))
         self.assertIsNone(from_common)
-        self.assertEqual(from_worktree, names[0])
 
     def test_shallow_clone_gives_warning(self) -> None:
         """A `shallow` file: no root commit, and the warning `shallow_clone` with the folder."""
@@ -581,7 +603,7 @@ class TestResolveRootCommit(unittest.TestCase):
             write_chain(git_folder, contents)
             point_head(git_folder, names[1])
             (git_folder / "shallow").write_text(f"{names[1]}\n", encoding="utf-8")
-            direct = objects.root_commit(git_folder, git_folder)
+            direct = objects.root_commit(git_folder)
             identity, warnings = resolve(folder, ["origin"])
         self.assertIsNone(direct)
         self.assertIsNone(identity)

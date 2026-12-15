@@ -3,7 +3,8 @@
 The search finds `.git`, a folder or a pointer file of a worktree, follows `commondir` to the
 common git directory, and reads the remote URL from its `config`, without `include` files and
 without `insteadOf` rewrites; when no usable remote exists, it reads the root commit from the
-object store (ingestion.md › Repository identity, ADR 0004).
+object store, starting at the `HEAD` of the common git directory, so every worktree of a
+repository takes one root commit (ingestion.md › Repository identity, ADR 0004).
 """
 
 import json
@@ -325,11 +326,12 @@ def resolve_folder(
     warning (ingestion.md › Repository identity). A folder that no longer exists resolves
     through its nearest existing parent folder, and the identity is inferred, not observed
     (ADR 0018). Without a usable remote the root commit decides: the reader follows the
-    `HEAD` of the git folder — of the worktree, when the folder is one — through the
-    reference files and `packed-refs` of the common git directory to the first commit with
-    no parent, and the identity is `root-commit:` with its hash. A shallow clone and a
-    history the reader cannot reach give no identity and the warning `shallow_clone`. The
-    root commit of each repository is kept in `root_commits`, so its objects are read once.
+    `HEAD` of the common git directory, also for a folder of a linked worktree, through the
+    reference files and `packed-refs` to the first commit with no parent, and the identity
+    is `root-commit:` with its hash, one for every worktree of the repository. A shallow
+    clone, an unborn common `HEAD`, and a history the reader cannot reach give no identity
+    and the warning `shallow_clone`. The root commit of each repository is kept in
+    `root_commits`, so its objects are read once.
     """
     path_class = SYSTEM_PATHS.get(system)
     if path_class is None or not path_class(cwd).is_absolute():
@@ -349,7 +351,7 @@ def resolve_folder(
         common = str(found[1])
         commit = root_commits.get(common)
         if commit is None:
-            commit = root_commit(found[0], found[1])
+            commit = root_commit(found[1])
             if commit is None:
                 return None, [{"code": "shallow_clone", "values": {"folder": cwd}}]
             root_commits.put(common, commit)

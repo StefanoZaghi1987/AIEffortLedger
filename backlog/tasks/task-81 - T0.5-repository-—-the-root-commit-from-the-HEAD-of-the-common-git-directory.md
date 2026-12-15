@@ -1,9 +1,10 @@
 ---
 id: TASK-81
 title: 'T0.5: repository — the root commit from the HEAD of the common git directory'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:21'
+updated_date: '2026-12-15 10:58'
 labels: []
 milestone: m-10
 dependencies: []
@@ -36,3 +37,9 @@ Execute Task T0.5 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-32; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.5: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; two deviations judged justified. After the merge: suite 1014 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
