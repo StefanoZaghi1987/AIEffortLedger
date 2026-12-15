@@ -1,7 +1,10 @@
 # Command line
 
 The commands with which a person, a scheduler, or a hook uses the ledger. Terms follow
-[GLOSSARY.md](../../GLOSSARY.md); the command line and its JSON output are a stable contract (ADR 0005).
+[GLOSSARY.md](../../GLOSSARY.md); the command line and its JSON output are a stable contract (ADR 0005). A command with
+one action is one word, such as `ingest`; a command that is one of several actions on one object is the noun of the
+object, then the verb, such as `frozen show`; and a verb that writes one of several kinds names the kind next, such as
+`config add time-zone` and `declared add manual-entry` (ADR 0032).
 
 ## Form
 
@@ -37,17 +40,19 @@ Values in options:
 - an instant is `YYYY-MM-DDTHH:MM`, a local time of the person, or an RFC 3339 instant with an offset or `Z`; the
   `--from` of a time-zone entry is always an RFC 3339 instant;
 - a project is its project identifier, or, when no identifier matches, the name that an entry of the person
-  configuration gives to one project; a value that no entry holds is the project identifier of the event, as the person
-  wrote it, and the report warns `declared_project_unknown` when nothing resolves it; `-` is the unattributed time,
-  which has no work item;
+  configuration gives to one project, or, when no entry gives that name, the name that a report shows for a project:
+  the last part, or the last parts, of the path of one repository identity of the store, or the first 12 characters of
+  the hash of one root commit; a name that two projects give or show stops the command with `ambiguous_name`, which
+  names the option; a value that nothing resolves is the project identifier of the event, as the person wrote it, and
+  the report warns `declared_project_unknown`; `-` is the unattributed time, which has no work item;
 - a work item is its work item identifier, or, when no identifier matches, its name, among the work items of the project
   of the command when it names one; a name that two projects or two work items give stops the command with
   `ambiguous_name`, which names the option;
 - the value of a timesheet entry is `<project>=<duration>`, or `<project>#<work item>=<duration>`;
 - a month (Phase 2) is `YYYY-MM`, the local days of that month of the calendar;
 - a decimal (Phase 2) is digits with an optional `.` and more digits, such as `12.50`, with at most six decimals for a
-  fee and for a cost that declared usage declares, because their parts are in units of 0.000001; a currency is an ISO
-  4217 code;
+  fee and for a cost that declared usage declares, because their parts are in units of 0.000001; a currency is three
+  capital letters `A`–`Z`, the form of an ISO 4217 code, which the ledger checks by its form only;
 - a label (Phase 2) is `<label key>=<text>`, with a label key of the allow-list of the person configuration
   ([configuration.md](configuration.md) › Format); another key, or an empty text, stops the command with a wrong value;
 - the token usage of declared usage (Phase 2) is `<token category>=<whole number>`;
@@ -58,7 +63,12 @@ Values in options:
 - a period and every range of days in an option includes both end days;
 - a value of the form `<left>=<right>` splits at its first `=` when its right part is free text, such as the folder of
   `--native-logs` and the text of a label (Phase 2). It splits at its last `=` when its left part is free text, such as
-  the project of a timesheet entry.
+  the project of a timesheet entry;
+- a repeatable option that gives one value for each key stops the command with a wrong value, which names the option and
+  the second value, when it gives one key twice: `--set` (its project and work item, after names resolve to
+  identifiers), and, from Phase 2, `--label` (its label key), `--tokens` and `--token-price` (the token category),
+  `--request-price` (the request type), and `--multiplier` (the price factor and its value). `--native-logs` and the
+  `--key` of `purge` give lists, not keys: one agent tool can have two folders of native logs.
 
 The standard output and the standard error of every command are UTF-8, strict on the output and with `backslashreplace`
 on the error, so a redirected run never dies of an output character.
@@ -121,6 +131,7 @@ items joined by `, ` in the line. The stop errors of the ledger:
 |---|---|---|
 | `lock_unavailable` | `path` | 1 |
 | `scheduler_failed` | `program`, `exit_code` | 1 |
+| `installed_command_not_found` | `program` | 1 |
 | `detach_failed` (Phase 3) | `program`, `error` | 1 |
 | `configuration_unreadable` | `path`, `line` | 1 |
 | `setup_required` | — | 1 |
@@ -145,59 +156,62 @@ items joined by `, ` in the line. The stop errors of the ledger:
 | `wrong_kind` | `command`, `event_uid`, `kind` | 2 |
 
 `scheduler_failed` is the stop form in `schedule create` and `schedule remove`; in `setup` the same event is the
-warning `scheduler_failed` (see JSON documents).
+warning `scheduler_failed` (see JSON documents). `installed_command_not_found` is the stop form in `schedule create`
+when the ledger finds no absolute path of the installed command, before it runs the scheduler, and in `schedule show`
+where only cron exists, because its only output there is the line to add, which needs that path; its `program` is the
+word of the command that the ledger has; in `setup` the same event is the warning `installed_command_not_found`.
 
 ## Commands
 
 | Command | Use |
 |---|---|
-| `setup` | prepare the ledger on a machine (see Setup) |
-| `schedule show\|create\|remove` | show, create (with `--time <HH:MM>` in the local time of the operating system, default 12:00), or remove the scheduled ingestion ([ingestion.md](ingestion.md) › Frequency); `schedule create` replaces an entry of the ledger that already exists, and `schedule remove` without an entry completes with the warning `no_schedule_entry`; where only cron exists, `schedule show` shows the line to add to the table of cron, and stops with the code of a wrong value for an install folder that cron cannot carry, `schedule create` shows the line as `schedule show` does and creates nothing, and `schedule remove` completes with the warning `no_schedule_entry` ([ingestion.md](ingestion.md) › Frequency); a store folder with a word that the scheduler of the operating system cannot carry makes `schedule create` stop with the code of a wrong value; when the scheduler of the operating system ends with an error, `schedule create` and `schedule remove` stop with exit code 1 and name the scheduler program and its exit code |
-| `ingest` with `--detach` | run an ingestion; show the number of new events of each folder of native logs; with `--detach` (Phase 3), start a copy of the command without `--detach` that is fully detached with the means of the standard library — a new process session on macOS and Linux, a detached process on Windows — with the machine-local data folder as its working folder, and return at once, showing that the ingestion runs in the background; with `--detach`, the JSON document of the command and that of its copy go to the file `last_detached.json` of the folder of the store in the machine-local data folder, each in place of the last; a copy that the operating system refuses to start stops the command with exit code 1 and names the error; the command checks, before it starts the copy, what every command that writes checks, so a machine without setup or a development version stops with `setup_required` or `development_version` and no copy starts; the copy takes the lock as every ingestion does, and the hook of the plugin runs it ([ingestion.md](ingestion.md) › Frequency) |
-| `machine label <text>` | change the label of the machine in its store metadata; a blank `<text>` stops the command with the exit code for wrong use |
-| `config show` | show the value of each parameter and dated fact with the layer that gives it, and every configuration error that the person configuration gives alone; a rule conflict needs an event that the two rules match, so the reports show it |
-| `config add <entry> <options>` | append an entry to the person configuration (see Configuration entries) |
 | `sessions <day>` | list the sessions of a local day: identifier, agent tool, start and end (its first and last event in the day), folder, branch (of its last event in the day), and, on one line for each project and work item of the session, the human time that the split rule gives to its human signals and its agent time |
-| `annotate [--tool <agent tool>] --session <id> \| --from <instant> --to <instant>` with at least one of `--project`, `--work-item`, and `--label <label>` (repeatable; Phase 2), and an optional `--note` | write an annotation; `--session` takes the identifier that `sessions` shows, and `--tool` names the agent tool when two of them hold the same identifier; a work item without `--project` belongs to the project that attribution gives to the event ([metrics.md](metrics.md) › Attribution) |
-| `entry add --from <instant> --to <instant> [--project <project>] --mode overlapping\|additional` with `--work-item`, `--label <label>` (repeatable; Phase 2), `--note`; without `--project`, or with `--project -`, the entry declares the unattributed time; `--work-item` without `--project`, or with `--project -`, stops the command with a missing argument that names `--project` | write a manual entry |
-| `usage add --project <project> --tool <agent tool>` with `--work-item`, `--from <instant> --to <instant>` or `--day <day>`, `--duration <duration>`, `--model <model identifier>`, `--tokens <token usage>` (repeatable; only with `--model`), `--cost <decimal> --currency <currency>`, `--label <label>` (repeatable), and `--note`, and at least one of `--duration`, `--tokens`, and `--cost` (Phase 2) | write declared usage; `--tokens` without `--model`, and `--cost` or `--currency` without the other, stop the command with a wrong value; `--day` gives the interval from the start of that local day to the start of the next one, and without an interval the usage belongs to the local day of its writing ([metrics.md](metrics.md) › Declared values); with `--project -`, the usage belongs to the unattributed bucket, and `--work-item` with `--project -` stops the command with a missing argument that names `--project` |
-| `estimate add --project <project> --work-item <work item>` with at least one of `--human-time <duration>`, `--agent-time <duration>`, and `--list-price-cost <decimal> --currency <currency>`, and `--work-item-type <work-item type>`, `--size-class <size class>`, `--ai-mode <AI mode>`, `--note` (Phase 4) | write an estimate, whose instant of recording is the instant at which the command writes it (ADR 0029); `--project -` stops the command with a missing argument that names `--project`, because an estimate needs a project and a work item |
-| `timesheet <day>` | show the timesheet proposal of a measured day, or the timesheet entries of a declared day, with the measured values next to them |
+| `timesheet show <day>` | show the timesheet proposal of a measured day, or the timesheet entries of a declared day, with the measured values next to them |
 | `timesheet confirm <day>` with `--total <duration>`, `--set <value of a timesheet entry>` (repeatable), `--note <text>`, and the report parameters (see Form) | write a timesheet confirmation (see Timesheet) |
 | `timesheet retract <day>` | retract the latest timesheet confirmation of the day |
-| `entries <day>` | list the manual entries, annotations, declared usage (Phase 2), estimates (Phase 4), and retractions whose `timestamp` is in that local day, and the timesheet confirmations whose `day` is that day, with their `event_uid` |
-| `retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), an estimate (Phase 4), or a retraction, by the `event_uid` that `entries` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
-| `purge` (see Purge) | remove events from the store |
+| `declared add annotation [--tool <agent tool>] --session <id> \| --from <instant> --to <instant>` with at least one of `--project`, `--work-item`, and `--label <label>` (repeatable; Phase 2), and an optional `--note` | write an annotation; `--session` takes the identifier that `sessions` shows, and `--tool` names the agent tool when two of them hold the same identifier; a work item without `--project` belongs to the project that attribution gives to the event ([metrics.md](metrics.md) › Attribution) |
+| `declared add manual-entry --from <instant> --to <instant> [--project <project>] --mode overlapping\|additional`, or `declared add manual-entry --day <day> --duration <duration> [--project <project>]` (Phase 2), with `--work-item`, `--label <label>` (repeatable; Phase 2), `--note`; without `--project`, or with `--project -`, the entry declares the unattributed time; `--work-item` without `--project`, or with `--project -`, stops the command with a missing argument that names `--project` | write a manual entry: the first form an entry with an interval, the second an entry without an interval that declares that duration of that local day ([metrics.md](metrics.md) › Declared values); `--day` without `--duration`, or `--duration` without `--day`, stops the command with a missing argument, `--day` or `--duration` with `--from`, `--to`, or `--mode` stops it with arguments that do not go together, and neither form stops it with a missing argument that names the arguments of the first form; arguments that do not go together are checked before a missing argument; a `--duration` of zero, or longer than its local day, stops it with a wrong value that names `--duration`, and a `--day` after today with `day_after_today` |
+| `declared add usage --project <project> --tool <agent tool>` with `--work-item`, `--from <instant> --to <instant>` or `--day <day>`, `--duration <duration>`, `--model <model identifier>`, `--tokens <token usage>` (repeatable; only with `--model`), `--cost <decimal> --currency <currency>`, `--label <label>` (repeatable), and `--note`, and at least one of `--duration`, `--tokens`, and `--cost` (Phase 2) | write declared usage; `--tokens` without `--model`, and `--cost` or `--currency` without the other, stop the command with a wrong value; `--day` gives the interval from the start of that local day to the start of the next one, and without an interval the usage belongs to the local day of its writing ([metrics.md](metrics.md) › Declared values); with `--project -`, the usage belongs to the unattributed bucket, and `--work-item` with `--project -` stops the command with a missing argument that names `--project` |
+| `declared add estimate --project <project> --work-item <work item>` with at least one of `--human-time <duration>`, `--agent-time <duration>`, and `--list-price-cost <decimal> --currency <currency>`, and `--work-item-type <work-item type>`, `--size-class <size class>`, `--ai-mode <AI mode>`, `--note` (Phase 4) | write an estimate, whose instant of recording is the instant at which the command writes it (ADR 0029); `--project -` stops the command with a missing argument that names `--project`, because an estimate needs a project and a work item |
+| `declared list <day>` | list the manual entries with an interval, annotations, declared usage (Phase 2), estimates (Phase 4), and retractions whose `timestamp` is in that local day, and the timesheet confirmations and the manual entries without an interval (Phase 2) whose `day` is that day, with their `event_uid`; declared usage stays under the day of its writing, also when `--day` gives its interval |
+| `declared retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), an estimate (Phase 4), or a retraction, by the `event_uid` that `declared list` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
 | `report timesheet --from <day> --to <day>` with `--freeze` and `--note` | the daily timesheet of a period (see Reports); with `--freeze`, also keep it as a frozen report (see Frozen reports) |
 | `report day <day>` with `--freeze` and `--note` | human time, agent time and its parallel ratio, blocked time, and activity classes of a day, for the person, each project, and each work item; with `--freeze`, also keep it as a frozen report |
 | `report period --from <day> --to <day> \| --week <day> \| --month <month>` with `--by-label <label key>`, `--freeze`, and `--note` (Phase 2) | the totals of a period for the person, each project, and each work item (see Reports); `--by-label` takes a label key of the allow-list of the person configuration as it is now, and another key stops the command with a wrong value; `--week` gives the week that holds the day, from the first day of the week; with `--freeze`, also keep it as a frozen report |
 | `frozen list`, `frozen show <id>`, `frozen remove <id>` | list the frozen reports; show one with its differences against a report of now; remove one (see Frozen reports) |
+| `config show` | show the value of each parameter and dated fact with the layer that gives it, and every configuration error that the person configuration gives alone; a rule conflict needs an event that the two rules match, so the reports show it |
+| `config add <entry> <options>` | append an entry to the person configuration (see Configuration entries) |
+| `ingest` with `--detach` | run an ingestion; show the number of new events of each folder of native logs; with `--detach` (Phase 3), start a copy of the command without `--detach` that is fully detached with the means of the standard library — a new process session on macOS and Linux, a detached process on Windows — with the machine-local data folder as its working folder, and return at once, showing that the ingestion runs in the background; with `--detach`, the JSON document of the command and that of its copy go to the file `last_detached.json` of the folder of the store in the machine-local data folder, each in place of the last; a copy that the operating system refuses to start stops the command with exit code 1 and names the error; the command checks, before it starts the copy, what every command that writes checks, so a machine without setup or a development version stops with `setup_required` or `development_version` and no copy starts; the copy takes the lock as every ingestion does, and the hook of the plugin runs it ([ingestion.md](ingestion.md) › Frequency) |
+| `setup` | prepare the ledger on a machine (see Setup) |
+| `schedule show\|create\|remove` | show, create (with `--time <HH:MM>` in the local time of the operating system, default 12:00), or remove the scheduled ingestion ([ingestion.md](ingestion.md) › Frequency); `schedule create` replaces an entry of the ledger that already exists, and `schedule remove` without an entry completes with the warning `no_schedule_entry`; where only cron exists, `schedule show` shows the line to add to the table of cron, and stops with the code of a wrong value for an install folder that cron cannot carry, `schedule create` shows the line as `schedule show` does and creates nothing, and `schedule remove` completes with the warning `no_schedule_entry` ([ingestion.md](ingestion.md) › Frequency); a store folder with a word that the scheduler of the operating system cannot carry makes `schedule create` stop with the code of a wrong value; when the ledger finds no absolute path of the installed command, `schedule create` stops with `installed_command_not_found`, and so does `schedule show` where only cron exists (see Exit codes); when the scheduler of the operating system ends with an error, `schedule create` and `schedule remove` stop with exit code 1 and name the scheduler program and its exit code |
+| `machine label <text>` | change the label of the machine in its store metadata; a blank `<text>` stops the command with the exit code for wrong use |
+| `purge` (see Purge) | remove events from the store |
 | `index rebuild` | build the local index again from the segments |
 | `version` | show the version of the ledger and of `tzdata` |
 | `--help`, `<command> --help` | show the commands, or the options of one command |
 
-`usage add` (Phase 2) and `estimate add` (Phase 4) warn nothing for a machine of the store whose ledger does not use
-their event: that machine does not stop, and its reports warn `newer_schema_version` ([event-schema.md](event-schema.md)
-› Encoding).
+`declared add usage` and `declared add manual-entry --day` (Phase 2), and `declared add estimate` (Phase 4), warn
+nothing for a machine of the store whose ledger does not use their event: that machine does not stop, and its reports
+warn `newer_schema_version` ([event-schema.md](event-schema.md) › Encoding).
 
 `schedule show` and step 6 of `setup` ask the Task Scheduler on Windows for the entry, and on macOS and Linux read the
 files that `setup` or `schedule create` wrote: the plist of the launchd agent, and the timer and the service of the
 systemd user timer. A file that is absent, that cannot be read, or that holds no complete entry of the ledger is no
 entry; where only cron exists, the ledger holds no entry.
 
-A command that names a target that the store does not hold — `annotate --session`, `retract`, `timesheet retract`,
-`frozen show`, and `frozen remove` — stops with exit code 1 and names the target; `annotate --session` without
-`--tool` does the same when two agent tools hold the identifier.
+A command that names a target that the store does not hold — `declared add annotation --session`, `declared retract`,
+`timesheet retract`, `frozen show`, and `frozen remove` — stops with exit code 1 and names the target; `declared add
+annotation --session` without `--tool` does the same when two agent tools hold the identifier.
 
-An interval whose start does not come before its end stops `annotate`, `entry add`, and `usage add` with a wrong value
-that names `--to`; a period of `--from <day> --to <day>` whose first day comes after its last day stops
-`report timesheet` and `report period` in the same way.
+An interval whose start does not come before its end stops `declared add annotation`, `declared add manual-entry`, and
+`declared add usage` with a wrong value that names `--to`; a period of `--from <day> --to <day>` whose first day comes
+after its last day stops `report timesheet` and `report period` in the same way.
 
-The help is 96 columns wide, whatever the terminal. The usage of a command starts with the name of the program
-and the words of the command; when it does not fit on one line, the next lines start under the first part, and a
-line breaks between two parts, never inside one. A part is an option, with its value when it takes one, a positional
-value, or one of the options that the usage joins with `|`; the options come before the positional values. The usage of
-`--help` is the form above.
+The help is 96 columns wide, whatever the terminal, and lists the commands in the order of the table above, the daily
+ones first. The usage of a command starts with the name of the program and the words of the command; when it does not
+fit on one line, the next lines start under the first part, and a line breaks between two parts, never inside one. A
+part is an option, with its value when it takes one, a positional value, or one of the options that the usage joins with
+`|`; the options come before the positional values. The usage of `--help` is the form above.
 
 ## Setup
 
@@ -223,9 +237,12 @@ change.
    wrong value, which names the folder and the machine configuration file to fix, before the entry is created. A
    version with a development mark shows the entry and never creates it, because the scheduler does not pass the
    variable that lets such a version write; `schedule create` stops with exit code 1 for such a version. When the
-   scheduler ends with an error, setup warns (`scheduler_failed`) and goes on with step 7. Where only cron exists,
-   setup shows the line to add to the table of cron and creates nothing; an install folder that cron cannot carry stops
-   setup with the code of a wrong value that names the install folder ([ingestion.md](ingestion.md) › Frequency).
+   scheduler ends with an error, setup warns (`scheduler_failed`) and goes on with step 7; when the ledger finds no
+   absolute path of the installed command, setup warns (`installed_command_not_found`), creates no entry, and goes on
+   with step 7. Where only cron exists, setup shows the line to add to the table of cron and creates nothing, or, when
+   the ledger finds no absolute path of the installed command, gives `cron_line` `null` with the warning; an install
+   folder that cron cannot carry stops setup with the code of a wrong value that names the install folder
+   ([ingestion.md](ingestion.md) › Frequency).
 7. First ingestion: run `ingest`.
 
 From the release that ends Phase 2, which ships the plugin (Phase 3), step 6 also shows the two commands of Claude Code
@@ -254,6 +271,7 @@ warns `machine_cannot_read_entry` (Phase 2) for each machine of the store whose 
 | `work-item` | `--project <project identifier> --id <work item identifier> --name <name>` |
 | `identity-rule` | `--project <project identifier>` and at least one of `--repository`, `--folder`, `--branch`, `--from`, `--to` |
 | `category-rule` | `--tool <pattern> --category <tool category>` |
+| `work-item-rule` (Phase 2) | at least one of `--repository`, `--folder`, `--branch`, `--from`, `--to`, and an optional `--work-item <work item identifier>`; without `--work-item`, the rule gives the branch of the event ([configuration.md](configuration.md) › Matching) |
 | `label-key` (Phase 2) | `--key <label key>`; a key that holds `=` stops the command with a wrong value |
 | `cost-source` (Phase 2) | `--name <name> --type <subscription\|metered> --provider <provider> --from <day>`, an optional `--to <day>` and `--tool <agent tool>`, and, for `--type subscription`, also `--fee <decimal> --currency <currency> --billing-period <month\|year>` and an optional `--renewal-day <day>`; a `metered` cost source takes none of those four. The command does not take the type `imported` while its keys are open ([configuration.md](configuration.md) › To be confirmed) |
 | `price` (Phase 2) | `--provider <provider> --model <model identifier> --currency <currency> --from <day>`, an optional `--input-length-above <whole number>`, and at least one of `--token-price <token category>=<decimal>`, `--request-price <request type>=<decimal>`, and `--multiplier <price factor>=<value>:<decimal>`, each repeatable: a `--token-price` gives the price of a token category per million tokens, in `tokens`; a `--request-price` the price of a request type per request, in `requests`; and a `--multiplier` the price multiplier of one value of a price factor, whose decimal follows the last `:`, in `price_factors` (ADR 0028) |
@@ -263,7 +281,7 @@ warns `machine_cannot_read_entry` (Phase 2) for each machine of the store whose 
 ## Timesheet
 
 `timesheet confirm <day>` without options confirms the timesheet proposal of a measured day, or the timesheet entries of
-a declared day, as `timesheet <day>` shows them. `--set` gives the value of one entry; the other entries keep their
+a declared day, as `timesheet show <day>` shows them. `--set` gives the value of one entry; the other entries keep their
 values, and an entry of zero is left out of the confirmation. `--total` gives the total human time of the day, which
 divides among the entries that `--set` does not give ([metrics.md](metrics.md) › Declared values). The command writes
 one timesheet confirmation with all the entries of the day, shows them, and warns about each project whose declared
@@ -305,12 +323,12 @@ identifiers of their project and of their work item as text, the part of a proje
 items — the order in which the division of a total ranks them ([metrics.md](metrics.md) › Declared values); the JSON
 document lists them in the same order. The totals row of a day shows the measured human time of the day, its measured
 human time with manual entries, and its total human time, which is the declared total on a declared day; in `timesheet
-<day>` it also shows the sum of the proposed values, which is what `timesheet confirm` without options writes. Every
-command that shows the human time of a day — `report timesheet`, `report day`, `timesheet <day>` — also shows the share
-of human signals of unknown invocation and, for a measured day, the human time at idle gaps of 5, 10, and 15 minutes and
-at the idle gap in use ([metrics.md](metrics.md) › Uncertainty); each project and work item shows the share of its human
-time and of its agent time that rests on an inferred repository identity. The command writes its warnings and
-configuration errors before it writes the table.
+show <day>` it also shows the sum of the proposed values, which is what `timesheet confirm` without options writes.
+Every command that shows the human time of a day — `report timesheet`, `report day`, `timesheet show <day>` — also shows
+the share of human signals of unknown invocation and, for a measured day, the human time at idle gaps of 5, 10, and 15
+minutes and at the idle gap in use ([metrics.md](metrics.md) › Uncertainty); each project and work item shows the share
+of its human time and of its agent time that rests on an inferred repository identity. The command writes its warnings
+and configuration errors before it writes the table.
 
 `report day` shows, for the person, for each project, and for each work item, the measured human time with manual
 entries, on a measured day and on a declared day alike: on a measured day it is the human time of the day, and on a
@@ -322,15 +340,17 @@ text, the unattributed time last, and the work items in the order of the rows of
 lists them in the same order. The activity classes of the person, of each project, and of each work item come from that
 human time, so the classes of the projects do not always add up to those of the person, which the text of `report day`
 says ([metrics.md](metrics.md) › Activity classes). In the JSON document, the classes person only and supervised of the
-person, of each project, and of each work item add up to its `human_time`, and the five classes of the person add up to
-the length of its day. When the milliseconds do not divide into whole seconds, the report divides the whole seconds of
-the human time between supervised and person only, and for the person the whole seconds that remain of the day among
-unattended, blocked, and idle, with the largest-remainder method ([metrics.md](metrics.md) › Declared values), between
-equal remainders to the class that comes first in the table of the activity classes; the unattended and the blocked of a
-project or work item are rounded each alone.
+person, of each project, and of each work item add up to its `human_time`, less the durations of its manual entries
+without an interval (Phase 2; [metrics.md](metrics.md) › Activity classes), which the text of `report day` says on a day
+that holds one, and the five classes of the person add up to the length of its day. When the milliseconds do not divide
+into whole seconds, the report divides the whole seconds of that human time, less those durations, between supervised
+and person only, and for the person the whole seconds that remain of the day among unattended, blocked, and idle, with
+the largest-remainder method ([metrics.md](metrics.md) › Declared values), between equal remainders to the class that
+comes first in the table of the activity classes; the unattended and the blocked of a project or work item are rounded
+each alone.
 
 Beside the agent time of the person, of each project, and of each work item, `report day` shows its parallel ratio
-([metrics.md](metrics.md) › Agent time), and `timesheet <day>` shows the parallel ratio of the day beside its
+([metrics.md](metrics.md) › Agent time), and `timesheet show <day>` shows the parallel ratio of the day beside its
 agent time; the text shows it with two decimals, and no value where the holder has no agent time.
 
 `report period` (Phase 2) shows the totals of its period for the person, for each project, for each work item with its
@@ -376,7 +396,7 @@ English and `Senza testo` in Italian.
 A report of a period that a frozen report holds also shows the difference against the frozen figures — for each day,
 project, and work item, and, in `report period`, for the totals of the period — and the report parameters, rules, and
 dated facts that changed (see Frozen reports). Only `report timesheet`, `report day`, and `report period` show the
-differences; `timesheet <day>` shows the proposal and the entries of the day and no differences.
+differences; `timesheet show <day>` shows the proposal and the entries of the day and no differences.
 
 In Italian, the titles, the states, and the warnings use the Italian terms of [GLOSSARY.md](../../GLOSSARY.md);
 project names, work items, and notes stay as the person wrote them.
@@ -401,7 +421,9 @@ compare with a frozen `report period`. `frozen show` of a frozen `report period`
 stops with a wrong value that names `label_key` and the key. The differences of a work item are keyed by its project and
 its identifier; a work item of a frozen report that holds no `project` matches the work item of now with the same
 identifier when only one project holds that identifier in that day. `changed` also shows the version of the ledger when
-the two report records differ in it, and leaves out the language, which changes no figure. `frozen remove <id>` deletes
+the two report records differ in it, and leaves out the language, which changes no figure. `changed` compares only the
+members that both report records hold: a member that the report record of an earlier version does not hold, such as the
+first day of the week in a frozen report of 0.1.1, is not a change. `frozen remove <id>` deletes
 the file of a frozen report. The identifier of a frozen report is one file name below the frozen folder of a machine —
 text that holds no `/` and no `\` and is neither empty nor `.` nor `..` — so a word of another shape stops `frozen
 remove` as a wrong value. Only the machine that wrote the file removes it, because each file of the store has one
@@ -417,12 +439,13 @@ of the ledger does not know. A version reads as one the frozen report of a comma
 
 ## JSON documents
 
-With `--json`, every command writes one JSON object with `command` (the command and its subcommand, such as
-`report timesheet`), `warnings`, and `configuration_errors`. Each warning and each configuration error is an object
-with `code`, a stable name such as `lost_events`; `values`, an object with the values that it names, never translated;
-and `message`, its text in the language of the output. Every warning and every configuration error has a code: a stable
-name in lower case with underscores, the same in every version and every language; the codes are part of the contract,
-the program holds an English and an Italian text for each, and the codes of Phase 1 are:
+With `--json`, every command writes one JSON object with `command` (the words of the command before its options and
+values, such as `report timesheet` or `declared add manual-entry`), `warnings`, and `configuration_errors`. Each warning
+and each configuration error is an object with `code`, a stable name such as `lost_events`; `values`, an object with the
+values that it names, never translated; and `message`, its text in the language of the output. Every warning and every
+configuration error has a code: a stable name in lower case with underscores, the same in every version and every
+language; the codes are part of the contract, the program holds an English and an Italian text for each, and the codes
+of Phase 1 are:
 
 | Code | Condition |
 |---|---|
@@ -454,6 +477,7 @@ the program holds an English and an Italian text for each, and the codes of Phas
 | `no_schedule_entry` | `schedule remove` finds no entry of the ledger |
 | `no_key_selected` | a selection of `purge` by writer version holds no key |
 | `scheduler_failed` | in `setup`, the scheduler of the operating system ends with an error and creates no scheduled ingestion: its program and exit code; `setup` goes on |
+| `installed_command_not_found` | in `setup`, the ledger finds no absolute path of the installed command and creates no scheduled ingestion: the word of the command that it has; `setup` goes on |
 | `machine_label_unreadable` | the store metadata of a machine that the command names cannot be read, or its `label` is not text: its path in the store folder; the output shows the machine identifier |
 | `native_log_gone` | a file of a session that the agent tool deleted between the selection and the read; it gives no event |
 | `ambiguous_folder` | the machine configuration records one folder of native logs for a second agent tool of one adapter, or a second time for the same tool; the ledger reads it once, for the first of the recordings |
@@ -465,9 +489,10 @@ The codes of Phase 2, and of the parts of later phases that are built beside it,
 | Code | Condition |
 |---|---|
 | `cost_source_conflict` | two cost sources match an agent output or declared usage (configuration error) |
-| `model_without_price` | a model in use has no valid price for a token category, a request type, or a value of a price factor of an agent output; its cost is unknown; one warning for each model names the model and each token category, request type, or value of a price factor that has no price |
+| `work_item_rule_conflict` | two work-item rules match an event and neither is more specific; the event takes no work item from a rule (configuration error) |
+| `model_without_price` | a model in use has no valid price for a token category, a request type, or a value of a price factor of an agent output; its cost is unknown; one warning for each model names the model and each token category, request type, or value of a price factor that has no price; a model with no provider has no valid price, so the report gives this warning with `model_without_provider` |
 | `model_without_provider` | a model identifier has no provider in the provider table; the warning names it |
-| `output_without_cost_source` | no cost source matches an agent output, or declared usage with a model that declares no cost; its actual cost is unknown; one warning for the report names the models of the outputs and their count |
+| `output_without_cost_source` | no cost source matches an agent output, or declared usage with a model that declares no cost, inside the period of the report; its actual cost is unknown; one warning for each model names the model, the number of those outputs and parts of declared usage, and the first and the last local day that holds one |
 | `billing_period_open` | a billing period of a subscription that the report covers has not ended at the instant of the report; its figures are provisional |
 | `billing_period_mixed_currency` | the usage of one billing period of a subscription has list-price costs in more than one currency; every allocated cost of that billing period is unknown; the warning names the cost source, the billing period, and the currencies |
 | `configuration_entry_unknown` | the person configuration holds a key that the version does not know or that the type of its entry does not take: an entry, a single value, a key of the `[report]` table, or a key inside an entry; the key is left out whole and the other keys apply ([configuration.md](configuration.md) › Format); the warning names the key, the file, and the line |
@@ -481,7 +506,7 @@ Only `report period` computes cost, so only it gives `cost_source_conflict`, `mo
 
 A code marked "(configuration error)" appears in `configuration_errors`; the others appear in `warnings`. The commands
 whose document holds `record`, the report record ([architecture.md](architecture.md) › Report record), are
-`report timesheet`, `report day`, `report period`, `timesheet <day>`, and `sessions <day>`; `frozen show` shows the
+`report timesheet`, `report day`, `report period`, `timesheet show <day>`, and `sessions <day>`; `frozen show` shows the
 record kept at freeze time. Durations are whole seconds, instants are RFC 3339 text in UTC as in
 [event-schema.md](event-schema.md) › Encoding, days are `YYYY-MM-DD`, a key whose name ends in `_share` is a number from
 0 to 1, the parallel ratio is a number from 1 up, a cost is decimal text as in [event-schema.md](event-schema.md) ›
@@ -490,16 +515,16 @@ the unattributed time and for no work item.
 
 | Command | Other keys |
 |---|---|
-| `setup` | `machine`, `machine_label` (when the store holds one), `store`, `configuration_created` (true or false), `schedule` and `cron_line` (as in `schedule show`), and `ingest` (as in `ingest`) |
-| `schedule show\|create\|remove` | `schedule`: `name`, `command`, and `time`, or `null` when there is no entry; `schedule show` also `cron_line`, the line to add to the table of cron where only cron exists, otherwise `null` |
+| `setup` | `machine`, `machine_label` (when the store holds one), `store`, `configuration_created` (true or false), `schedule` and `cron_line` (as in `schedule show`; `cron_line` is `null` with the warning `installed_command_not_found` where the ledger finds no absolute path of the installed command), and `ingest` (as in `ingest`) |
+| `schedule show\|create\|remove` | `schedule`: `name`, `command`, and `time`, or `null` when there is no entry; `schedule show` also `cron_line`, the line to add to the table of cron where only cron exists, otherwise `null`; where the ledger finds no absolute path of the installed command, `schedule show` stops with `installed_command_not_found` (see Exit codes) |
 | `ingest` | `sources`: for each folder of native logs, `source`, `folder`, `new_events`, and `sessions_held_back`; with `--detach`, `detached`, true, and no `sources` |
 | `machine label` | `machine` and `label` |
 | `config show` | `parameters`, each with `name`, `value`, and `layer`; `entries`, each with `entry` (such as `time_zone`), its keys, and `layer` |
 | `config add` | `entry` and its keys as appended |
 | `sessions` | `day` and `sessions`, each with `session_id`, `tool`, `start`, `end`, `cwd` and `branch` (those of its last event in the day, when that event holds them), and `parts`, each with `project`, `work_item`, `human_time`, and `agent_time` |
-| `annotate`, `entry add`, `usage add` (Phase 2), `estimate add` (Phase 4), `timesheet confirm`, `timesheet retract`, `retract` | `event_uid` of the event that the command wrote; `timesheet confirm` also `entries` as in `timesheet` |
-| `timesheet` | `day`, `state`, `total`, `measured_total`, `with_manual_entries_total` (as in `report timesheet`), `human_time_at_idle_gaps` (measured days only), `unknown_invocation_share`, `proposed_total`, the sum of the proposed values, `entries` as in `report timesheet`, each also with `proposed`, the proposed value in whole seconds, and `context` with `agent_time`, `parallel_ratio` (when the day has agent time), and `presence_span` |
-| `entries` | `day` and `entries`, each with `event_uid`, `kind`, `timestamp`, and the other fields of the event ([event-schema.md](event-schema.md) › Fields) |
+| `declared add annotation`, `declared add manual-entry`, `declared add usage` (Phase 2), `declared add estimate` (Phase 4), `declared retract`, `timesheet confirm`, `timesheet retract` | `event_uid` of the event that the command wrote; `timesheet confirm` also `entries` as in `timesheet show` |
+| `timesheet show` | `day`, `state`, `total`, `measured_total`, `with_manual_entries_total` (as in `report timesheet`), `human_time_at_idle_gaps` (measured days only), `unknown_invocation_share`, `proposed_total`, the sum of the proposed values, `entries` as in `report timesheet`, each also with `proposed`, the proposed value in whole seconds, and `context` with `agent_time`, `parallel_ratio` (when the day has agent time), and `presence_span` |
+| `declared list` | `day` and `entries`, each with `event_uid`, `kind`, `timestamp`, and the other fields of the event ([event-schema.md](event-schema.md) › Fields) |
 | `purge` | `keys`, `keys_without_source`, and `written` (true when the command wrote the purge) |
 | `report timesheet` | `days`, each with `day`, `state`, `total`, `measured_total` (the measured human time of the day in whole seconds; equals `total` on a day without manual entries), `with_manual_entries_total` (the measured human time with manual entries of a declared day; `null` on a measured day, where it equals `total`), `human_time_at_idle_gaps` (an object from the idle gap in seconds, as text, to the human time; measured days only), `unknown_invocation_share`, and `entries`, each with `project`, `work_item`, `measured`, `with_manual_entries`, `declared` (`null` on a measured day), `inferred_human_share`, and `inferred_agent_share` |
 | `report day` | `day`, `state`, `human_time_at_idle_gaps` (measured days only), `unknown_invocation_share`, `person`, `projects`, and `work_items`; `person`, each project of `projects`, and each work item of `work_items` with `human_time`, `agent_time`, `parallel_ratio` (when it has agent time), `blocked_time`, and `activity_classes` (an object from the activity class to its duration); each project also with `project`, each work item also with `project` and `work_item`, and each project and work item also with `inferred_human_share` and `inferred_agent_share`; on a declared day, `person`, each project, and each work item also with `declared`, the total of the day, the sum of the entries of the project, or the sum of the entries with the work item, and `null` on a measured day |
@@ -514,11 +539,11 @@ the unattributed time and for no work item.
 A report of a period that a frozen report holds also has `differences` and `changed`, as in `frozen show`.
 
 Where the text of a command names a machine, it shows the machine label that the store holds for that machine, and the
-machine identifier when the store holds none: the column Machine of `frozen list` and of `entries`, and the message of
-`frozen_other_machine`. `setup` and `machine label` show the machine identifier, and the label beside it when the store
-holds one. A document keeps the identifier under `machine`. A label that is blank counts as no label. Store metadata
-that the ledger cannot read counts as no label too, and the command warns `machine_label_unreadable` once for each such
-file; in that case, the stop error `frozen_other_machine` names the identifier and carries no warning.
+machine identifier when the store holds none: the column Machine of `frozen list` and of `declared list`, and the
+message of `frozen_other_machine`. `setup` and `machine label` show the machine identifier, and the label beside it when
+the store holds one. A document keeps the identifier under `machine`. A label that is blank counts as no label. Store
+metadata that the ledger cannot read counts as no label too, and the command warns `machine_label_unreadable` once for
+each such file; in that case, the stop error `frozen_other_machine` names the identifier and carries no warning.
 
 ## To be confirmed
 
@@ -528,12 +553,8 @@ file; in that case, the stop error `frozen_other_machine` names the identifier a
   reads the first, by the order of the launch folder names, and skips the later one with `ambiguous_session_folder`,
   whose text names the folder of native logs twice; when the files of one copy alone changed, that copy is read and no
   warning comes. To rule: the launch folder that wins, and how the warning names the two; the evidence is whether the
-  native logs of an agent tool hold such a pair.
-
-- Whether a command that takes `<project>` (see Form) takes also the name that a report shows for a project without an
-  entry of the person configuration, which by default is the last part of the path of its repository identity or the
-  first 12 characters of a root-commit hash ([metrics.md](metrics.md) › Attribution). Today such a name is a value that
-  no entry holds: it stays as the person wrote it, the command completes with no warning, and the next report warns
-  `declared_project_unknown` and shows a new project under that name, while the events that an annotation covers, or the
-  declared event of the command, belong to it instead of the real project. To rule: the code reads the names that a
-  report shows for the store to give the value its identifier, or the text stands as it is.
+  native logs of an agent tool hold such a pair. A third case is in neither part of the row of
+  `ambiguous_session_folder` (Warnings): two `.claude/projects/` folders below one recorded folder of Claude Desktop,
+  each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
+  configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
+  are compared, or one, whose copies give `ambiguous_session_folder`.

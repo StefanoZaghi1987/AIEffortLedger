@@ -25,6 +25,11 @@ _Italian_: Cowork
 The company that serves a model and bills its usage, which can differ from the company that trained the model.
 _Italian_: fornitore
 
+**Provider identifier**:
+The text that names a provider in the price table, the provider table, and a cost source: the registered domain of the
+API endpoint of the provider, in lower case, such as `anthropic.com` or `z.ai` (Phase 2).
+_Italian_: identificatore del fornitore
+
 **Agent**:
 One running instance of a model that executes work: the main agent of a session or a subagent.
 _Italian_: agente
@@ -127,8 +132,8 @@ of the events of a session.
 _Italian_: modalità di avvio
 
 **Machine**:
-The computer on which the work of a session happened; the ledger identifies it with a random identifier kept on the
-computer and shows its machine label.
+The computer, or a Linux environment on it, on which the work of a session happened; the ledger identifies it with a
+random identifier kept on the computer and shows its machine label.
 _Italian_: macchina
 
 **Machine identifier**:
@@ -148,6 +153,12 @@ _Italian_: etichetta della macchina
 The identifier that the operating system gives to its installation; the ledger keeps only a salted hash of it, to see
 when the machine-local data folder is on another installation.
 _Italian_: identificativo dell'installazione
+
+**Linux environment**:
+A Linux system that runs in a virtual machine on the computer of the person, such as WSL; it is a machine of the
+person, with its own install, its own machine configuration, and its own segments. The operating system of the computer
+is its host.
+_Italian_: ambiente Linux
 
 ## Signals and decisions
 
@@ -232,10 +243,10 @@ _Avoid_: lead time
 
 **Event of work**:
 An event attributed to a work item that records work, from any source: human signals, agent events, tool events,
-decisions, manual entries by the local days of their interval, timesheet entries by their day, and declared usage (Phase
-2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification is not work either,
-except a headless prompt that the report counts as a human signal. The first and the last event of work give the
-calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
+decisions, manual entries by the local days of their interval or by their day, timesheet entries by their day, and
+declared usage (Phase 2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification
+is not work either, except a headless prompt that the report counts as a human signal. The first and the last event of
+work give the calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
 _Italian_: evento di lavoro
 
 **Active day**:
@@ -327,8 +338,9 @@ behind it; 1 when no two agents work at the same instant.
 _Italian_: rapporto di parallelismo
 
 **Manual entry**:
-An interval of human time that a person declares because no source recorded it; it is either additional to or
-overlapping with measured human time.
+Human time that a person declares because no source recorded it: an interval, which is either additional to or
+overlapping with measured human time, or a duration of one local day with no interval (Phase 2), which adds to measured
+human time in full.
 _Italian_: registrazione manuale
 _Avoid_: estimated day, giorno stimato, fixed summary
 
@@ -351,8 +363,8 @@ that is not retracted gives all the timesheet entries of that day.
 _Italian_: conferma del registro attività
 
 **Measured day**:
-A day with no timesheet confirmation that is not retracted: its human time is the union of measured human time and
-manual entries.
+A day with no timesheet confirmation that is not retracted: its human time is the union of measured human time and the
+intervals of manual entries, plus the durations of the manual entries without an interval.
 _Italian_: giorno misurato
 
 **Declared day**:
@@ -537,6 +549,12 @@ An ingestion that a scheduler of the operating system starts every day, from an 
 `schedule create` creates with the consent of the person.
 _Italian_: acquisizione pianificata
 
+**GUI launcher**:
+The second launcher of the command, `ai-effort-ledgerw`, which installers write beside `ai-effort-ledger` from the table
+`[project.gui-scripts]`: it runs the same command without a console of its own, so on Windows the entry of the
+scheduled ingestion that runs it opens no console window.
+_Italian_: avviatore grafico
+
 **Setup**:
 The steps with which the ledger starts on a machine: the machine configuration, the person configuration when the store
 folder has none, and the scheduled ingestion with the consent of the person.
@@ -544,7 +562,7 @@ _Italian_: configurazione iniziale
 
 **Argument**:
 A word that a command line gives a command after the command's name: an option, with its value when it takes one, or
-a positional value such as the day of `timesheet`.
+a positional value such as the day of `timesheet show`.
 _Italian_: argomento
 _Avoid_: parameter (of the command line; a report parameter is a value that a report uses)
 
@@ -563,7 +581,8 @@ _Italian_: errore di arresto
 **Declared event**:
 An event that a person writes through a command and that declares an attribution or a value: a manual entry, a
 timesheet confirmation, declared usage, an annotation, or an estimate; it stores project identifiers and work item
-identifiers, never names.
+identifiers, never names; the command `declared` writes, lists, and retracts them, and `timesheet confirm` writes a
+timesheet confirmation.
 _Italian_: evento dichiarato
 
 **Label key**:
@@ -595,8 +614,8 @@ corrected version or a newer one wrote, and none when no corrected version is gi
 _Italian_: eliminazione definitiva
 
 **Writer version**:
-The version of the ledger program that wrote an event; a version between two releases has a development mark,
-`.dev` and a number, and comes before the release of the same number.
+The version of the ledger program that wrote an event or the local index; a version between two releases has a
+development mark, `.dev` and a number, and comes before the release of the same number.
 _Italian_: versione di scrittura
 
 **Corrected version**:
@@ -642,6 +661,12 @@ _Italian_: worktree
 A rule of the person configuration that resolves events to a project from their repository identity, folder, branch,
 and date.
 _Italian_: regola di identità
+
+**Work-item rule**:
+A rule of the person configuration that gives events a work item from their repository identity, folder, branch, and
+date: the work item that it names, or the branch of the event; the work item belongs to the project of the event, and an
+annotation wins over it (Phase 2).
+_Italian_: regola dell'unità di lavoro
 
 **Configuration error**:
 A rule or an entry of a configuration that the ledger cannot apply without a guess, such as two matching rules of
@@ -821,8 +846,8 @@ _Italian_: report
 
 **Report record**:
 The part of a report that tells how it was computed: the version of the ledger, the report parameters, the rules
-(identity rules, category rules), the dated facts, the configuration errors, and the state of the store that it read; a
-frozen report keeps it with the figures.
+(identity rules, category rules, work-item rules), the dated facts, the configuration errors, and the state of the
+store that it read; a frozen report keeps it with the figures.
 _Italian_: traccia del report
 
 **Effort**:

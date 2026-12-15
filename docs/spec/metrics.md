@@ -20,12 +20,12 @@ so agent time can be longer than the clock time in which it happens; activity cl
 
 Every quantity adds up over the parts that a report shows, because each thing that a quantity counts takes one
 attribution: each instant of measured human time goes to one human signal through the split rule, each instant of a
-manual entry takes its attribution where it applies, each part of a turn takes the attribution of the event that ends
-it, and each agent output and each part of declared usage (Phase 2) takes one. The blocked time does not always add up:
-a decision request keeps its whole interval, and the decision requests of two parts can cover the same instant, so the
-blocked time of the parts can add up to more than the blocked time of the person (see Blocked time). Calendar time
-(Phase 2), the parallel ratio, and the shares do not add up; the activity classes of the projects do not always add up
-(see Activity classes).
+manual entry takes its attribution where it applies, the duration of a manual entry without an interval (Phase 2) takes
+its own, each part of a turn takes the attribution of the event that ends it, and each agent output and each part of
+declared usage (Phase 2) takes one. The blocked time does not always add up: a decision request keeps its whole
+interval, and the decision requests of two parts can cover the same instant, so the blocked time of the parts can add up
+to more than the blocked time of the person (see Blocked time). Calendar time (Phase 2), the parallel ratio, and the
+shares do not add up; the activity classes of the projects do not always add up (see Activity classes).
 
 ## Human time
 
@@ -53,15 +53,22 @@ intervals, go to projects through the split rule. Reports show the share of huma
 
 ### Declared values
 
-A manual entry is an interval with a start, an end, a project, an optional work item, and a note; like every interval of
-a declared event, it includes its start instant and excludes its end instant. It is not a human signal. Its mode decides
-how it combines with measured human time:
+A manual entry with an interval has a start, an end, a project, an optional work item, and a note; like every interval
+of a declared event, the interval includes its start instant and excludes its end instant. A manual entry is not a human
+signal. The mode of an entry with an interval decides how it combines with measured human time:
 
 - `overlapping`: the entry merges with measured human time by union, and its attribution applies to the whole interval,
   less the part that another manual entry in mode `overlapping` takes (see Attribution); where it overlaps measured
   human time of another project or work item, the report warns about the change;
 - `additional`: the entry counts only where it does not overlap measured human time or another manual entry, and the
   report warns about every overlap it removed, also when another manual entry takes the time.
+
+A manual entry without an interval (Phase 2; ADR 0034) declares a duration of one local day, its `day`, with a project,
+an optional work item, and a note, and no start, end, or mode. It counts in full, in addition to measured human time and
+to the other manual entries: its duration enters the measured human time with manual entries of its project, of its work
+item, or of the unattributed time, and so the total human time of its day and the timesheet proposal. It has no
+instants, so the report warns about no overlap, and it takes no part in activity classes or in the split rule, as a
+timesheet entry does.
 
 A timesheet entry declares the human time of one day for one project, with an optional work item, or for the
 unattributed time of the day, which has no work item, with a duration and a note, and no start or end (ADR 0011). The
@@ -120,11 +127,12 @@ Reports show the state of each day, measured or declared, and for each project, 
 three values in separate columns: the measured human time after the split rule, without manual entries; the measured
 human time with manual entries, which is the basis of the timesheet proposal; and the timesheet entry of a declared day.
 Total human time of a declared day is the sum of its timesheet entries; total human time of a measured day is the union
-of measured human time and manual entries. The report warns when the declared value of a project in a declared day, the
-sum of its timesheet entries, is lower than its measured human time, also when the project has no entry; the comparison
-is for each project, never for each work item and never for the unattributed time. The comparison, and the division of
-the proposal, use the values in whole seconds that the report shows ([command-line.md](command-line.md) › Output).
-Measured human time is a lower bound: no source sees thinking, discussion, or reading away from the tools.
+of measured human time and the intervals of manual entries, plus the durations of the manual entries without an
+interval. The report warns when the declared value of a project in a declared day, the sum of its timesheet entries, is
+lower than its measured human time, also when the project has no entry; the comparison is for each project, never for
+each work item and never for the unattributed time. The comparison, and the division of the proposal, use the values in
+whole seconds that the report shows ([command-line.md](command-line.md) › Output). Measured human time is a lower bound:
+no source sees thinking, discussion, or reading away from the tools.
 
 ## Agent time
 
@@ -164,7 +172,7 @@ the instant of its tool result, so its blocked time includes the run time of the
 ## Activity classes
 
 Each instant of a person's day falls in exactly one activity class. The classes come from three unions: measured human
-time with manual entries, agent time, and blocked time.
+time with the intervals of manual entries, agent time, and blocked time.
 
 | Class | Human time | Agent time | Blocked time |
 |---|---|---|---|
@@ -174,19 +182,22 @@ time with manual entries, agent time, and blocked time.
 | Blocked | no | no | yes |
 | Idle | no | no | no |
 
-The Blocked class is therefore blocked time with no person present and no agent working. An instant in which the
-person is present and an agent is blocked is person only: the person is the one who must act.
+The Blocked class is therefore blocked time with no person present and no agent working. An instant in which the person
+is present and an agent is blocked is person only: the person is the one who must act. A manual entry without an
+interval (Phase 2) has no instants and takes no part in the classes: on a day that holds one, the classes person only
+and supervised add up to less than the human time with manual entries, by the durations of those entries.
 
 A project, a work item, or the unattributed time has its own activity classes: they use its measured human time with
-manual entries and the agent time and blocked time attributed to it, and they have no Idle class; as for the person,
-its classes person only and supervised add up to its human time with manual entries. While the person works on one
-project and an agent works on another, the first project is person only and the second is unattended. The classes of
-the projects therefore do not always add up to those of the person, and reports say so: the person counts each
-instant once, over every project, while a project or a work item counts an instant by its own human time, its own
-agent time, and its own blocked time. The agent time of one instant can belong to several projects, and an instant
-where the person is present on one project while an agent of another works is supervised for the person, person only
-for the first project, and unattended for the second. An instant of blocked time of one project where the person is
-present on another is blocked for the first project and person only for the second and for the person.
+manual entries and the agent time and blocked time attributed to it, and they have no Idle class; as for the person, its
+classes person only and supervised add up to its human time with manual entries, less the durations of its manual
+entries without an interval. While the person works on one project and an agent works on another, the first project is
+person only and the second is unattended. The classes of the projects therefore do not always add up to those of the
+person, and reports say so: the person counts each instant once, over every project, while a project or a work item
+counts an instant by its own human time, its own agent time, and its own blocked time. The agent time of one instant can
+belong to several projects, and an instant where the person is present on one project while an agent of another works is
+supervised for the person, person only for the first project, and unattended for the second. An instant of blocked time
+of one project where the person is present on another is blocked for the first project and person only for the second
+and for the person.
 
 ## Calendar time
 
@@ -195,53 +206,56 @@ local day of its last event of work, both included. Beside it, reports show the 
 days that hold at least one of its events of work — and its first and its last day. All three cover the whole history of
 the work item in the store, not only the period of the report, so a late event extends calendar time, and the active
 days show that it does. An event of work of a work item is an event attributed to it, from any source: human signals,
-agent events, tool events, decisions, manual entries by the local days of their interval, timesheet entries by their
-day, and declared usage by the local days of its interval or by the local day of its timestamp. Annotations, estimates,
-retractions, and purges record bookkeeping, not work, and do not count. A notification is not work either: the work that
-it starts counts from the events of the agent. A headless prompt is the exception: it is an event of work when the
-report counts it as a human signal (see Human time).
+agent events, tool events, decisions, manual entries by the local days of their interval or by their day, timesheet
+entries by their day, and declared usage by the local days of its interval or by the local day of its timestamp.
+Annotations, estimates, retractions, and purges record bookkeeping, not work, and do not count. A notification is not
+work either: the work that it starts counts from the events of the agent. A headless prompt is the exception: it is an
+event of work when the report counts it as a human signal (see Human time).
 
 ## Estimates
 
-An estimate (Phase 4) is an event that the person records with `estimate add` (ADR 0029). Every estimate of a work item
-stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the first
-event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from the
-start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
-timesheet entry and declared usage without an interval from the start of their day. An estimate whose `timestamp` equals
-the instant of the first event of work does not count and counts as after it for the warning. When a work item holds at
-least one estimate that is not retracted and every one of them comes after its first event of work, `report period`
-(Phase 2) warns when the period holds an active day of the work item; a work item with no estimate that is not
-retracted, or with no event of work, warns not. The size class and the AI mode of an estimate are forecasts on the
-scales that the actuals of Phase 4 share.
+An estimate (Phase 4) is an event that the person records with `declared add estimate` (ADR 0029). Every estimate of a
+work item stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the
+first event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from
+the start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
+timesheet entry, a manual entry without an interval, and declared usage without an interval from the start of their day.
+An estimate whose `timestamp` equals the instant of the first event of work does not count and counts as after it for
+the warning. When a work item holds at least one estimate that is not retracted and every one of them comes after its
+first event of work, `report period` (Phase 2) warns when the period holds an active day of the work item; a work item
+with no estimate that is not retracted, or with no event of work, warns not. The size class and the AI mode of an
+estimate are forecasts on the scales that the actuals of Phase 4 share.
 
 ## Attribution
 
 Each event is attributed to independent dimensions: person, machine, tool, model, project, and work item, and, from
-Phase 2, provider and labels. A report is a grouping over a period. Identity rules resolve the project of each
-event at report time from its repository identity, folder, branch, and date; by default one repository is one project
-(ADR 0009). A project is a project identifier with a name (ADR 0019): by default the identifier is the repository
-identity, and the name is the last part of its path, or the first 12 characters of a root-commit hash; a project
-identifier that is not a repository identity is its own name; an entry of the person configuration gives another name.
-When two project identifiers have the same default name, reports show as many parts of the path as make the names
-different; a name that the person configuration gives to two project identifiers is a configuration error, and the
-report shows both identifiers. Reports group by project identifier and show the name, and they warn about declared
-events whose project identifier no identity rule, no entry of the person configuration, and no repository identity gives
-(ADR 0019). A work item has a work item identifier and a name in the same way; without an entry of the person
-configuration, its name is its identifier. Work items come from annotations and the other declared events, and a work
-item always belongs to one project. An event without its own folder, branch, or repository identity takes those of the
-previous event of its session; events with the same `timestamp` take them in the order of their event keys. Annotations
-override the derived attribution of a session or an interval. An annotation that gives a work item and no project keeps
-the project that attribution gives to the event; an annotation that gives a project and no work item also removes the
-work item of earlier annotations, which belongs to the earlier project. When the event has no project, the work item of
-an annotation does not apply: the event stays unattributed, and the report warns and names the annotation. An interval
-annotation applies to the events whose `timestamp` is inside its interval. Where annotations overlap, they apply in the
-order of their `timestamp` with these rules, and equal instants resolve by event key. Where two manual entries of the
-same mode — `overlapping` or `additional` — overlap each other, the one with the latest `timestamp` applies, and equal
-instants resolve by event key; between the two modes, the one in mode `overlapping` applies. Events whose project cannot
-be resolved, also because of a configuration error ([configuration.md](configuration.md) › Matching), go to the
-unattributed bucket; an event with a project and no work item stays in the part of its project that has no work item.
-Blocked time takes the attribution of its decision request. Reports show the share of the human time and of the agent
-time of each project and work item that rests on an inferred repository identity (ADR 0018).
+Phase 2, provider and labels. A report is a grouping over a period. Identity rules resolve the project of each event at
+report time from its repository identity, folder, branch, and date; by default one repository is one project (ADR 0009).
+A project is a project identifier with a name (ADR 0019): by default the identifier is the repository identity, and the
+name is the last part of its path, or the first 12 characters of a root-commit hash; a project identifier that is not a
+repository identity is its own name; an entry of the person configuration gives another name. When two project
+identifiers have the same default name, reports show as many parts of the path as make the names different; a name that
+the person configuration gives to two project identifiers is a configuration error, and the report shows both
+identifiers. Reports group by project identifier and show the name, and they warn about declared events whose project
+identifier no identity rule, no entry of the person configuration, and no repository identity gives (ADR 0019). A work
+item has a work item identifier and a name in the same way; without an entry of the person configuration, its name is
+its identifier. Work items come from annotations and the other declared events, and, from Phase 2, from work-item rules,
+which give an event the work item that they name or its branch, in the project that attribution gives the event
+([configuration.md](configuration.md) › Matching; ADR 0033); a work item always belongs to one project. An event without
+its own folder, branch, or repository identity takes those of the previous event of its session; events with the same
+`timestamp` take them in the order of their event keys. Annotations override the derived attribution of a session or an
+interval, the work item of a work-item rule included. An annotation that gives a work item and no project keeps the
+project that attribution gives to the event; an annotation that gives a project and no work item also removes the work
+item of earlier annotations and of a work-item rule, which belongs to the earlier project. When the event has no
+project, the work item of an annotation does not apply: the event stays unattributed, and the report warns and names the
+annotation. An interval annotation applies to the events whose `timestamp` is inside its interval. Where annotations
+overlap, they apply in the order of their `timestamp` with these rules, and equal instants resolve by event key. Where
+two manual entries of the same mode — `overlapping` or `additional` — overlap each other, the one with the latest
+`timestamp` applies, and equal instants resolve by event key; between the two modes, the one in mode `overlapping`
+applies. Events whose project cannot be resolved, also because of a configuration error
+([configuration.md](configuration.md) › Matching), go to the unattributed bucket; an event with a project and no work
+item stays in the part of its project that has no work item. Blocked time takes the attribution of its decision request.
+Reports show the share of the human time and of the agent time of each project and work item that rests on an inferred
+repository identity (ADR 0018).
 
 Labels (Phase 2) attribute in the same way, key by key. An annotation, a manual entry, or declared usage can give
 labels, each a label key of the allow-list of the person configuration with a text. The ledger checks a label against
@@ -252,14 +266,15 @@ changes no figure of a report, and its only effect on a report is whether a repo
 labels of annotations apply as their projects do, in the order of their `timestamp`: for each label key, the latest
 annotation that gives that key sets its text, and an annotation that does not give a key leaves the text of that key as
 it was. A manual entry gives its labels to the human time that it attributes: in mode `overlapping` the whole interval,
-also the measured human time in it; in mode `additional` only the time that it adds. It gives no label to agent time. A
-timesheet entry carries no label: on a declared day, the human time of the timesheet entries stays in the group of no
-text, and a group with a text shows only the measured human time that carries its text, without and with manual entries;
-its total human time and its declared human time are 0. Declared usage gives its labels to its own values. In mode
-`overlapping`, a manual entry replaces, key by key, the labels that annotations give to that human time; a key that it
-does not give keeps its text. A report that groups by a label key divides human time by the split rule, agent time by
-the division of turns, blocked time by the text of its decision request, and cost output by output, as it does for
-projects; the events and values with no text for that key form a group of their own, so the groups add up to the totals.
+also the measured human time in it; in mode `additional` only the time that it adds; without an interval, its duration.
+It gives no label to agent time. A timesheet entry carries no label: on a declared day, the human time of the timesheet
+entries stays in the group of no text, and a group with a text shows only the measured human time that carries its text,
+without and with manual entries; its total human time and its declared human time are 0. Declared usage gives its labels
+to its own values. In mode `overlapping`, a manual entry replaces, key by key, the labels that annotations give to that
+human time; a key that it does not give keeps its text. A report that groups by a label key divides human time by the
+split rule, agent time by the division of turns, blocked time by the text of its decision request, and cost output by
+output, as it does for projects; the events and values with no text for that key form a group of their own, so the
+groups add up to the totals.
 
 The split rule gives each instant of measured human time to one human signal (ADR 0021). Each interval of human time
 belongs to the human signal that ends it: a signal gap to its later signal, a response interval and a minimum attention
@@ -314,7 +329,7 @@ by its exact identifier; the table follows the same layers, because the native l
 provider (ADR 0007). A token category, a request type, or a value of a price factor without a price makes the cost
 unknown, never zero and never a guess; a token category with a count of 0 needs no price; the report warns
 `model_without_price` for every model in use with no valid price and `model_without_provider` for every model identifier
-with no provider.
+with no provider. A model with no provider has no valid price, so the report gives both warnings for it.
 
 A row of the price table holds, for one provider and one model from a local date, the price of each token category per
 million tokens, the price of each request type per request, and a price multiplier for each value of a price factor that
@@ -340,10 +355,11 @@ model, whose interval of local days holds the local day of the output, and whose
 one, is the agent tool of the output (ADR 0027). Declared usage with a model and without a cost is paid in the same way,
 part by part, by the local day of each part; a cost that declared usage declares is its actual cost. When two cost
 sources match an output, that is a configuration error, and the actual cost of the output is unknown; when none matches,
-its actual cost is unknown too, and the report names the outputs. The actual cost of a `metered` cost source is the
-list-price cost of the outputs that it pays. An `imported` cost source matches as the others do; the actual cost of the
-outputs that it pays is unknown, and the report warns `imported_cost_unknown`, which names the cost source (ADR 0013;
-the open point of [configuration.md](configuration.md) › To be confirmed).
+its actual cost is unknown too, and the report names, for each model, the number of those outputs and parts of declared
+usage, and their first and last local day. The actual cost of a `metered` cost source is the list-price cost of the
+outputs that it pays. An `imported` cost source matches as the others do; the actual cost of the outputs that it pays
+is unknown, and the report warns `imported_cost_unknown`, which names the cost source (ADR 0013; the open point of
+[configuration.md](configuration.md) › To be confirmed).
 
 Actual cost of a `subscription` cost source divides the fee of each billing period over the measured and declared usage
 that it pays in that period and whose list-price cost is known (ADR 0013). The billing periods of a subscription follow
@@ -375,15 +391,15 @@ each part of the usage of known list-price cost is 0, the allocated costs of the
 no fee goes to the unattributed bucket. When the usage of one billing period has list-price costs in more than one
 currency, every allocated cost of that billing period is unknown, and the report warns `billing_period_mixed_currency`.
 A billing period with no usage, or only usage of known list-price cost 0, gives its whole fee to the unattributed
-bucket, divided over the local days of the billing period that are inside the interval of the cost source, in units of
-0.000001 with the largest-remainder method, between equal remainders to the earlier day, as declared usage divides: a
-fee of 20.000000 over a billing period of 31 days from 15 December gives 10.967746 to 15–31 December and 9.032254 to
-1–14 January. The allocated cost of a project or a work item in a report, and every other figure of allocated cost, adds
-the allocated costs of its usage inside the period of the report, so the reports of any periods that together cover a
-longer period add up to its report for every project. A billing period that has not ended at the instant of the report
-gives provisional figures, and the report warns `billing_period_open`. Under its table of actual cost, the report states
-that the unmeasured part of the fee is unknown and that the allocated cost of each project is an upper bound: a fixed
-note, not a warning.
+bucket, divided over the local days of the billing period that are inside the interval of the cost source, in proportion
+to the length of each day, as declared usage divides: in units of 0.000001 with the largest-remainder method, between
+equal remainders to the earlier day. A fee of 20.000000 over a billing period of 31 days from 15 December gives
+10.967746 to 15–31 December and 9.032254 to 1–14 January. The allocated cost of a project or a work item in a report,
+and every other figure of allocated cost, adds the allocated costs of its usage inside the period of the report, so the
+reports of any periods that together cover a longer period add up to its report for every project. A billing period that
+has not ended at the instant of the report gives provisional figures, and the report warns `billing_period_open`. Under
+its table of actual cost, the report states that the unmeasured part of the fee is unknown and that the allocated cost
+of each project is an upper bound: a fixed note, not a warning.
 
 A figure of cost — the cost of a model, of a project, of a work item, of the unattributed bucket, or of the person — is
 the sum of the costs and the allocated costs that it holds and that are known. It is unknown when it holds a cost or an
@@ -394,18 +410,19 @@ of the price table carries its currency, and the report shows a total for each c
 
 Every report records the report parameters, the rules, and the dated facts it used (idle gap, stale limit, minimum
 attention time, headless prompts, timesheet granularity, language, and, from Phase 2, the first day of the week;
-identity rules, category rules; time-zone history, day start hours; and, from Phase 2, price tables, provider tables,
-and cost sources), the version of the ledger and of the time-zone database, and the state of the store it read
-([architecture.md](architecture.md) › Report record). A person freezes a report when they give it to someone: the report
-keeps exactly the document that the person gives, and later reports of that period show their differences against it,
-instead of replacing it; the rule of the frozen reports is in [command-line.md](command-line.md) › Frozen reports.
+identity rules, category rules, work-item rules (Phase 2); time-zone history, day start hours; and, from Phase 2, price
+tables, provider tables, and cost sources), the version of the ledger and of the time-zone database, and the state of
+the store it read ([architecture.md](architecture.md) › Report record). A person freezes a report when they give it to
+someone: the report keeps exactly the document that the person gives, and later reports of that period show their
+differences against it, instead of replacing it; the rule of the frozen reports is in [command-line.md](command-line.md)
+› Frozen reports.
 
 ## Uncertainty
-
-Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet <day>`
+Every command that shows the human time of a day — `report timesheet`, `report day`, and `timesheet show <day>`
 ([command-line.md](command-line.md) › Reports) — also shows, for a measured day, the human time with manual entries at
-idle gaps of 5, 10, and 15 minutes and at the idle gap in use. Each manual entry combines with the measured human time
-by its mode at each idle gap. So the reader sees how much the figure depends on the parameter.
+idle gaps of 5, 10, and 15 minutes and at the idle gap in use. Each manual entry with an interval combines with the
+measured human time by its mode at each idle gap, and one without an interval (Phase 2) adds its duration at each. So
+the reader sees how much the figure depends on the parameter.
 
 ## To be confirmed
 

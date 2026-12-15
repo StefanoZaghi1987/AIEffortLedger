@@ -6,12 +6,13 @@ The parts of the ledger, how data goes through them, the files that they keep, a
 ## Runtime
 
 The ledger is one Python package, `ai-effort-ledger`, with the import name `ai_effort_ledger` and one command,
-`ai-effort-ledger` ([command-line.md](command-line.md)). A person installs a release, a tag `v<version>` of its git
-repository, with `uv tool install git+<repository URL>@v<version>` or `pipx`; it needs Python 3.11 or later, and
-publication on the package index is a later decision. It uses only the standard library and the time-zone database
-`tzdata` (ADR 0005). It reads time zones only from `tzdata` (`zoneinfo.reset_tzpath` with an empty path), on every
-operating system, so that all machines of a person compute the same local days, and every report records the version of
-`tzdata` (ADR 0022).
+`ai-effort-ledger` ([command-line.md](command-line.md)), with the GUI launcher `ai-effort-ledgerw` as the form of the
+same command that the scheduled ingestion runs on Windows ([ingestion.md](ingestion.md) › Frequency). A person installs
+a release, a tag `v<version>` of its git repository, with `uv tool install git+<repository URL>@v<version>` or `pipx`;
+it needs Python 3.11 or later, and publication on the package index is a later decision. It uses only the standard
+library and the time-zone database `tzdata` (ADR 0005). It reads time zones only from `tzdata` (`zoneinfo.reset_tzpath`
+with an empty path), on every operating system, so that all machines of a person compute the same local days, and every
+report records the version of `tzdata` (ADR 0022).
 
 Removing the package removes neither the entry of the scheduled ingestion nor the folders of a machine: `schedule
 remove` runs before it, and a person deletes the store folder and the machine-local data folder by hand.
@@ -50,8 +51,8 @@ is `1`; otherwise every command that writes stops with exit code 1. The tests se
 | `days` | local days from the time-zone history and the day start hours | `configuration` |
 | `ingestion` | the ingestion of all adapters into the store | `events`, `platform`, `repository`, `configuration`, `store`, `adapters`, `index` |
 | `selection` | the events of a report: its period with whole sessions, without the events that a purge blocks or that a retraction cancels | `events`, `configuration`, `store`, `index`, `days` |
-| `metrics` | turns, measured human time, manual entries and their union with measured human time, agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
-| `attribution` | matching of identity rules and category rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
+| `metrics` | turns, measured human time, manual entries, their union with measured human time, and the durations of the entries without an interval (Phase 2), agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
+| `attribution` | matching of identity rules, category rules, and work-item rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
 | `declared` | timesheet proposals, timesheet confirmations, declared days, declared usage and its division over local days (Phase 2), calendar time with active days (Phase 2), estimates and the check that they come before the work (Phase 4) | `events`, `days`, `metrics`, `attribution` |
 | `setup` | the setup steps and the scheduled ingestion | `platform`, `configuration`, `store`, `adapters`, `ingestion` |
 | `cost` (Phase 2) | list-price cost, the cost source that pays each agent output, actual cost and the division of a subscription; the shipped rows of the price table and of the provider table | `events`, `configuration`, `days`, `declared` |
@@ -90,20 +91,22 @@ An ingestion runs these steps:
 A report brings the local index up to date and selects: all the events of every session that has an event in its period,
 with a margin of the longer of the stale limit and the idle gap before its start and after its end, so that a decision
 request, a wait for a subagent, or the folder of an earlier event of the session counts the same in a report of one day
-and in a report of a longer period; the timesheet confirmations by their `day`; manual entries, interval annotations,
-and declared usage (Phase 2) with an interval when the interval intersects the period; declared usage without an
-interval by the local day of its `timestamp`; and retractions, purges, and annotations of a session at any instant.
-`report period` (Phase 2) is the only report that shows calendar time, token usage, list-price cost, actual cost, and
-the warning on estimates (Phase 4), and the only one that also selects: the estimates, at any instant; at any instant,
-for the calendar time (Phase 2) of each work item with an active day in the period and for the check that its estimates
-come before the work (Phase 4), the events of the sessions that a session annotation names with that work item, the
-events in the intervals of an interval annotation with that work item, and the manual entries, the declared usage, and
-the timesheet confirmations whose entries hold that work item, so that the first and the last event of work come from
-the whole history of the work item in the store; and, for the actual cost of a subscription (Phase 2), the agent outputs
-and the declared usage of every billing period that meets the period ([metrics.md](metrics.md) › Calendar time, › Cost).
-No other report reads the whole history of a work item or the outputs of a billing period. It leaves out the events that
-a purge blocks, that a retraction cancels, and that broken lines hold, and then computes in the order of the modules:
-`selection`, `metrics`, `attribution`, `declared`, `cost` for `report period` only, and `reports`.
+and in a report of a longer period; the timesheet confirmations, and the manual entries without an interval (Phase 2),
+by their `day`; manual entries with an interval, interval annotations, and declared usage (Phase 2) with an interval
+when the interval intersects the period; declared usage without an interval by the local day of its `timestamp`; and
+retractions, purges, and annotations of a session at any instant. `report period` (Phase 2) is the only report that
+shows calendar time, token usage, list-price cost, actual cost, and the warning on estimates (Phase 4), and the only one
+that also selects: the estimates, at any instant; at any instant, for the calendar time (Phase 2) of each work item with
+an active day in the period and for the check that its estimates come before the work (Phase 4), the events of the
+sessions that a session annotation names with that work item, the events in the intervals of an interval annotation with
+that work item, the events of the sessions whose events a work-item rule gives that work item, and the manual entries,
+the declared usage, and the timesheet confirmations whose entries hold that work item, so that the first and the last
+event of work come from the whole history of the work item in the store; and, for the actual cost of a subscription
+(Phase 2), the agent outputs and the declared usage of every billing period that meets the period
+([metrics.md](metrics.md) › Calendar time, › Cost). No other report reads the whole history of a work item or the
+outputs of a billing period. It leaves out the events that a purge blocks, that a retraction cancels, and that broken
+lines hold, and then computes in the order of the modules: `selection`, `metrics`, `attribution`, `declared`, `cost` for
+`report period` only, and `reports`.
 
 ## Files of a machine
 
@@ -144,12 +147,13 @@ line, and the chained hash of its indexed lines: the SHA-256 hash of the 32 byte
 before it followed by the bytes of the line with its line break, starting from the hash of no bytes; a report shows it
 as lowercase hexadecimal text. To bring it up to date, the ledger reads only the new bytes of a segment whose last
 indexed line is still at the same place, reads again a segment where it is not, such as after a purge, and removes the
-events of a segment that no longer exists. When the index was written by a version of the ledger with another index
-format, the ledger builds it again. It adds the lines of a segment in one transaction, keyed by segment and byte offset,
-so a report and an ingestion that bring it up to date at the same time add each line once. The index holds SQL indexes
-on the instant and on the session of each event: a report finds the sessions that meet its period through the instant,
-then the event keys of those sessions through the session, then the copies of those keys, so that what it reads follows
-its period and not the length of the history of the store. The database runs in WAL mode, every connection sets a busy
+events of a segment that no longer exists. When another version of the ledger wrote the index (Phase 2), or when its
+index format is another one, the ledger builds it again: each event is in the index as the reader of the version that
+wrote it decoded the event. It adds the lines of a segment in one transaction, keyed by segment and byte offset, so a
+report and an ingestion that bring it up to date at the same time add each line once. The index holds SQL indexes on the
+instant and on the session of each event: a report finds the sessions that meet its period through the instant, then the
+event keys of those sessions through the session, then the copies of those keys, so that what it reads follows its
+period and not the length of the history of the store. The database runs in WAL mode, every connection sets a busy
 timeout of 30 seconds, and a command that cannot write within the timeout stops with exit code 1. No result depends on
 the index: a report with an empty index gives the same figures.
 
@@ -164,16 +168,17 @@ lock — they read the lines that the segments hold, and ignore a last line with
 A machine writes each event as one complete line and flushes it. A purge writes the new segment to a new file and then
 replaces the old one in one operation of the file system; when another process holds the segment open, the purge tries
 again until the time limit of the lock. Two machines never write the same file; the person configuration is the only
-file that more than one machine can change, and ADR 0017 gives its conflicts to the person.
+file that more than one machine can change, and ADR 0017 gives its conflicts to the person. On one store folder with no
+file-sync service, the lock of one machine does not hold the other ([configuration.md](configuration.md) › Writes).
 
 ## Report record
 
-Every report records: the version of the ledger and of `tzdata`; the report parameters, the identity rules and category
-rules, and the dated facts that it used; its configuration errors; and the state of the store that it read: for each
-segment, its path, the number of bytes read, and the chained hash of those lines from the local index, and the broken
-lines that it skipped. A frozen report is kept as given in `frozen/<machine>/<id>.json` of the store folder, and only
-the machine that wrote it removes it with `frozen remove`; the rule of the frozen reports, and what a later report of
-the same period shows against them, is in [command-line.md](command-line.md) › Frozen reports.
+Every report records: the version of the ledger and of `tzdata`; the report parameters, the identity rules, category
+rules, and work-item rules, and the dated facts that it used; its configuration errors; and the state of the store that
+it read: for each segment, its path, the number of bytes read, and the chained hash of those lines from the local index,
+and the broken lines that it skipped. A frozen report is kept as given in `frozen/<machine>/<id>.json` of the store
+folder, and only the machine that wrote it removes it with `frozen remove`; the rule of the frozen reports, and what a
+later report of the same period shows against them, is in [command-line.md](command-line.md) › Frozen reports.
 
 ## Tests
 
@@ -185,15 +190,17 @@ does).
 - **Scenario tests**: the scenarios of the prototype ([validation-2026-11.md](../research/validation-2026-11.md)), with
   values computed by hand for the core in `tests/test_scenarios.py`, run on the core; every rule of
   [metrics.md](metrics.md) has at least one scenario from the phase that builds it, among them the two modes of manual
-  entries, the timesheet proposal and the division of a given total, a change of the day start hour, a day with a change
-  of daylight saving, a journey to another time zone, overlapping annotations, and work that crosses the start or the
-  end of a report period.
+  entries, a manual entry without an interval (Phase 2), the timesheet proposal and the division of a given total,
+  a change of the day start hour, a day with a change of daylight saving, a journey to another time zone, overlapping
+  annotations, and work that crosses the start or the end of a report period.
 - **Adapter fixtures**: small native logs written by hand, with the record types and keys of
   [claude-code-adapter.md](claude-code-adapter.md) and invented text; one fixture for each row of its table of records.
   No fixture holds text copied from a native log (CLAUDE.md › Privacy).
-- **Store tests**: store folders that act as two machines and a file-sync service with a delay: half-written last
-  lines, broken lines, purges with and without a corrected version, timesheet confirmations of the same day from two
-  machines.
+- **Store tests**: store folders that act as two machines and a file-sync service with a delay: half-written last lines,
+  broken lines, purges with and without a corrected version, timesheet confirmations of the same day from two machines;
+  and (Phase 2) a store that acts as two machines on one store folder, with no file-sync service, as a Linux environment
+  and its host use, where each machine reads whole what the other wrote: the segments, a purge, an append to the person
+  configuration from each machine in turn, and a frozen report.
 - **Order tests**: the same native logs in any order of files, and the same segments in any order, give the same store
   and the same reports; two stores are the same when they hold the same event keys, and each key with the same fields
   except `ingested_at`. The report of a day gives the same figures for that day as a report of a longer period that

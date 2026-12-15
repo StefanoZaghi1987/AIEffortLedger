@@ -74,6 +74,12 @@ characters, and the salted hash is the SHA-256 hash of the UTF-8 bytes of the sa
 identifier, as lowercase hexadecimal text. The person gives each machine a machine label, which the machine writes in
 its own file of store metadata and reports show; the label can change at any time.
 
+A Linux environment is a machine of the person: its install, its machine configuration, and its segments are its own.
+Its store can be the store folder of its host, reached through the folder where the environment mounts the disks of its
+host, with no file-sync service ([wsl-store-folder-2026-12.md](../research/wsl-store-folder-2026-12.md)). A copy of an
+environment, such as a distribution exported and imported again, is a clone of a virtual machine (see above). The
+scheduled ingestion of an environment runs only while the environment runs.
+
 The store folder has this layout, and every file has one writer (ADR 0010):
 
 | Path | Content | Writer |
@@ -136,12 +142,16 @@ the person does not agree, or the run cannot ask, such as a run without a termin
 The entry of the scheduled ingestion has the name `ai-effort-ledger-ingest`, by which `schedule show` and
 `schedule remove` find it. It runs the absolute path of the installed command `ai-effort-ledger` with
 `ingest --store <store folder>`, once a day at the time of `--time` of `setup` or `schedule create` (default 12:00),
-in the local time of the operating system of the machine, without a visible window where the scheduler allows it. It
-runs a missed start as soon as possible: the Task Scheduler
-with its setting to start a missed task when it can, a systemd timer with `Persistent=true`, and launchd when the
-computer wakes. The advice of a scheduled ingestion names the retention period of each agent tool; on Linux it also
-names `loginctl enable-linger`, because a systemd user timer runs only while the person is logged in, unless linger
-is on for the person.
+in the local time of the operating system of the machine, without a visible window where the scheduler allows it: on
+Windows the entry runs the GUI launcher `ai-effort-ledgerw`, when it is beside the command, and the command otherwise
+(ADR 0031). When the ledger finds no absolute path of the installed command, `schedule create` stops with
+`installed_command_not_found`, and setup warns with the same code, creates no entry, and goes on with its next step;
+where only cron exists, `schedule show` stops with the same code, and setup gives `cron_line` `null`
+([command-line.md](command-line.md) › Exit codes). It runs a missed start as soon as possible: the Task Scheduler with
+its setting to start a missed task when it can, a systemd timer with `Persistent=true`, and launchd when the computer
+wakes. The advice of a scheduled ingestion names the retention period of each agent tool; on Linux it also names
+`loginctl enable-linger`, because a systemd user timer runs only while the person is logged in, unless linger is on for
+the person.
 
 For each folder of native logs, every ingestion records its own instant. Before it reads a file, the ingestion records
 its size and its time of change; the next ingestion reads the file again when one of them changed. When the time since
@@ -203,7 +213,9 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   option `ledger_command`, and its default when the person gives none, into the `command` of the hook
   (`docs/research/claude-code-plugin-2026-11.md`). When the `git-subdir` source fails, the entry is a relative path, and
   the `version` of `plugin.json` changes only at a release, because Claude Code updates a plugin with a version only
-  when the version changes; when the default is not substituted, the option is required (Phase 3). The test install also
+  when the version changes; when the default is not substituted, the option is required (Phase 3). Until the first
+  release that ships the plugin, no release commit can be the pin, because release step 6 moves the pin after the tag
+  ([architecture.md](architecture.md) › Release): what the entry names until then is open. The test install also
   checks two limits: that Claude Code runs an async `SessionEnd` hook at the end of an interactive session, and that on
   Windows the copy that `ingest --detach` starts outlives Claude Code when a job object holds its processes. To confirm
   with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
