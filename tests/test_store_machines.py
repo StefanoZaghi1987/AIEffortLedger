@@ -18,6 +18,10 @@ between them; one test gives its two machines one store folder, as a synced fold
   declares the day and the other warns `confirmation_not_seen`, with the exit code 0; a
   confirmation that names the earlier one, as a copy lets it, warns nothing
   (metrics.md › Declared values, ADR 0014, command-line.md › Exit codes);
+- two machines on one store folder with no file-sync service, as a Linux environment and
+  its host use it, each read whole and at once what the other wrote: the segments, a purge,
+  an append to the person configuration from each machine in turn, and a frozen report
+  (ingestion.md › Store, architecture.md › Tests);
 - only the machine that wrote a frozen report removes it (command-line.md › Frozen
   reports);
 - an output that names a machine to a person shows its machine label when the store holds
@@ -514,6 +518,67 @@ class StoreTests(unittest.TestCase):
                                  (7200, 60))
                 self.assertEqual([(entry["project"]["id"], entry["declared"])
                                   for entry in document["entries"]], [(PROJECT, 7200)])
+
+    def test_two_machines_on_one_store_folder_read_whole_what_the_other_wrote(self) -> None:
+        """Two machines on one store folder with no file-sync service, as a Linux
+        environment and its host use it, each read whole and at once what the other wrote:
+        the segments, a purge, an append to the person configuration from each machine in
+        turn, and a frozen report (ingestion.md › Store, architecture.md › Tests)."""
+        with support.TemporaryFolder() as base:
+            uids = support.fixture_uids()
+            a = support.world(base / "a", MACHINE_A, new_uid=uids)
+            b = support.world(base / "b", MACHINE_B, store=a.store, new_uid=uids)
+            self.assertEqual(b.store, a.store)
+            # the segments: A ingests; B reads the segment of A whole, with no copy
+            self._ingest(a, MEASURED)
+            self.assertEqual({name for _, name in support.stored_events(a.store)},
+                             {SEGMENT_A})
+            records = []
+            for machine in (a, b):
+                self._assert_measured(machine, 60, 300)
+                code, document, error = self._json(machine, *DAY_REPORT)
+                self.assertEqual((code, error), (0, ""), machine.machine)
+                records.append(document["record"]["segments"])
+            self.assertEqual(records[0], records[1])  # the same size and chained hash
+            # a purge: B purges the answer that A wrote; both leave it out at once, and the
+            # next ingestion of A that appends removes its own blocked copy
+            code, document, error = self._json(b, "purge", "--key", ANSWER_JSON,
+                                               "--reason", "forget", "--yes")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual((document["keys"], document["written"]),
+                             ([ANSWER_KEY.to_json()], True))
+            self.assertEqual([name for _, name in _copies(a.store, ANSWER_KEY)], [SEGMENT_A])
+            for machine in (a, b):
+                self._assert_measured(machine, 60, 0)
+            self._ingest(a, [*MEASURED, _prompt(LATER_PROMPT_AT, UUID_LATER)])
+            self.assertEqual(_copies(a.store, ANSWER_KEY), [])
+            for machine in (a, b):
+                self._assert_measured(machine, 120, 0)
+            # the person configuration: each machine appends in turn; each reads both
+            for machine, identifier in ((a, "project-a"), (b, "project-b")):
+                code, _, error = support.run_main(
+                    machine.context, "config", "add", "project", "--id", identifier,
+                    "--name", f"Invented {identifier}")
+                self.assertEqual((code, error), (0, ""))
+            for machine in (a, b):
+                code, document, error = self._json(machine, "config", "show")
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual([(entry["id"], entry["name"]) for entry in document["entries"]
+                                  if entry["entry"] == "project"],
+                                 [("project-a", "Invented project-a"),
+                                  ("project-b", "Invented project-b")])
+            # a frozen report: B freezes the report of the day; A lists it and shows it
+            code, document, error = self._json(b, *DAY_REPORT, "--freeze", "--note", NOTE)
+            self.assertEqual((code, error), (0, ""))
+            frozen_id = document["frozen_id"]
+            self.assertTrue((a.store / "frozen" / MACHINE_B / f"{frozen_id}.json").is_file())
+            code, document, error = self._json(a, "frozen", "list")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual([(row["id"], row["machine"]) for row in document["frozen"]],
+                             [(frozen_id, MACHINE_B)])
+            code, document, error = self._json(a, "frozen", "show", frozen_id)
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(document["differences"], [])
 
     def test_frozen_remove_on_other_machine_exits_1(self) -> None:
         """Only the machine that wrote a frozen report removes it, because each file of

@@ -3,9 +3,10 @@ id: TASK-76
 title: >-
   T0.0b: tests, by the implementer — two machines on one store folder: the store
   test and a Linux environment
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:19'
+updated_date: '2026-12-15 12:48'
 labels: []
 milestone: m-10
 dependencies:
@@ -43,3 +44,9 @@ Execute Task T0.0b of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 - [ ] #4 Each step marked `[flag]` stopped the task until the owner ruled
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.0b: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; the check of a Linux environment and its host on one store folder: all eight clauses of Step 4 held, the world put back; no note, no flag. After the merge: suite 1032 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
