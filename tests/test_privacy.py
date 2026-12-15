@@ -269,9 +269,10 @@ class TestPrivacy(unittest.TestCase):
         self.assertEqual(classes, TEXT_CLASSES)
 
     def test_store_lines_hold_schema_fields_only(self) -> None:
-        """Every line of every segment of the store is an event of this schema version,
-        and no line holds a field outside `events.FIELDS`: the lines are read as the bytes
-        of the segments hold them, without the reading of the store module."""
+        """Every line of every segment of the store is an event of the lowest schema version
+        that holds its kind and its fields, and no line holds a field outside `events.FIELDS`:
+        the lines are read as the bytes of the segments hold them, without the reading of the
+        store module."""
         names = store.segment_names(self.world.store)
         self.assertTrue(names, "the store holds no segment")
         total = 0
@@ -282,7 +283,8 @@ class TestPrivacy(unittest.TestCase):
                 record = json.loads(line)
                 extra = sorted(set(record) - set(events.FIELDS))
                 self.assertEqual(extra, [], f"{name}, line {number}: fields outside FIELDS")
-                self.assertEqual(record.get("schema_version"), events.SCHEMA_VERSION,
+                self.assertEqual(record.get("schema_version"),
+                                 events.lowest_version(record["kind"], record),
                                  f"{name}, line {number}")
                 decoded = events.decode_line(line)
                 self.assertEqual(decoded.state, "event",

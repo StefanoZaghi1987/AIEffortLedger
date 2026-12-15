@@ -890,7 +890,7 @@ class TestMapping(unittest.TestCase):
             self.assertEqual(advisor["timestamp"], "2026-11-19T11:00:00.300Z")
             self.assertEqual(advisor["timestamp"], response["timestamp"])
             for field in ("session_id", "agent_id", "invocation", "tool", "machine", "cwd",
-                          "branch", "source", "source_format", "actor", "schema_version"):
+                          "branch", "source", "source_format", "actor"):
                 self.assertEqual(advisor[field], response[field], field)
             for field in ("requests", "price_factors", "token_parts"):
                 self.assertNotIn(field, advisor)
@@ -905,6 +905,15 @@ class TestMapping(unittest.TestCase):
                     if out["event_uid"] == "msg_advisor_01"][0]
         self.assertEqual(response["token_parts"], {"output": {"thinking": 3}})
         self.assertEqual(response["schema_version"], 2)
+
+    def test_each_event_takes_its_lowest_schema_version(self) -> None:
+        # an agent output with token parts takes 2, every other event 1, its advisor outputs too
+        mapped, _ = _mapped("advisor")
+        with_parts = [event for event in _of_kind(mapped, "agent_output")
+                      if "token_parts" in event]
+        self.assertEqual({event["schema_version"] for event in with_parts}, {2})
+        self.assertEqual(
+            {event["schema_version"] for event in mapped if "token_parts" not in event}, {1})
 
     def test_thinking_count_of_zero_is_not_written(self) -> None:
         record = support.output_record("Invented text.", _INSTANT, _UUID, "msg_think_01")
@@ -1211,7 +1220,7 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(result["call_id"], "toolu_w1")
         self.assertEqual(result["timestamp"], "2026-11-19T13:05:00.000Z")
         for event in found.events:
-            self.assertEqual(event["schema_version"], 2)
+            self.assertEqual(event["schema_version"], 1)
             self.assertEqual(event["source"], "claude-code-jsonl")
             self.assertEqual(event["invocation"], "interactive")
             self.assertEqual(event["agent_id"], "7d7d7d7d-7d7d-57d7-97d7-7d7d7d7d7d7d")

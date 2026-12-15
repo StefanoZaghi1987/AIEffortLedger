@@ -140,6 +140,15 @@ class TestEvents(unittest.TestCase):
         self.assertEqual((old.state, old.newer), ("event", False))
         self.assertEqual(old.event, sample_event(schema_version=1))
 
+    def test_lowest_version_follows_the_fields(self) -> None:
+        """An event takes the lowest schema version that holds its kind and its fields and
+        whose ledgers count it: 2 for token parts, 1 otherwise (`event-schema.md` ›
+        Encoding)."""
+        self.assertEqual(events.lowest_version("prompt", ()), 1)
+        self.assertEqual(events.lowest_version("agent_output", ("tokens", "token_parts")), 2)
+        # versions 1 and 2 hold it
+        self.assertEqual(events.lowest_version("declared_usage", ("duration",)), 1)
+
     def test_token_parts_pass_through_and_are_checked(self) -> None:
         """`token_parts` holds an object of parts for each token category, each part a whole
         number above zero; the part names are an open set, and another shape is a broken
@@ -345,7 +354,7 @@ class TestEvents(unittest.TestCase):
         event = events.ledger_event(
             "timesheet_confirmation", "human", "0d5b3f52-9d8a-4c1e-b6e7-2a4f8e1d3c90", moment,
             {"day": "2026-11-19", "entries": [{"project": "p-1", "duration": 3600}]})
-        self.assertEqual(event["schema_version"], 2)
+        self.assertEqual(event["schema_version"], 1)
         self.assertEqual(event["source"], "ledger")
         self.assertEqual(event["actor"], "human")
         self.assertEqual(event["kind"], "timesheet_confirmation")

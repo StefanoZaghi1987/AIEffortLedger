@@ -9,7 +9,7 @@ without a native identifier
 from collections.abc import Iterator, Sequence
 from typing import Any, NamedTuple
 
-from ...events import SCHEMA_VERSION, Event, format_instant, parse_instant
+from ...events import Event, format_instant, lowest_version, parse_instant
 from .size import size_counters
 from .tables import SOURCE, TOOL_CATEGORIES, invocation_of
 
@@ -118,7 +118,9 @@ def map_session(
     response that the source writes on several lines becomes one `agent_output` with the largest
     token counts, token parts, and request counts and the price factors of the last line that
     gives each, and one `agent_output` more for each advisor item of its usage, with the
-    timestamp and the invocation of the response.
+    timestamp and the invocation of the response. Once the usage of each response is merged,
+    every event takes the lowest schema version that holds its kind and its fields
+    (event-schema.md › Encoding).
 
     A record of the agent whose `message` is not an object gives no event and one `invalid_record`
     warning, which names the order of the file of the session instead of the file, because the
@@ -178,6 +180,7 @@ def map_session(
         for field in ("tokens", "token_parts", "requests", "price_factors"):
             if event.get(field) == {}:
                 del event[field]
+        event["schema_version"] = lowest_version(event["kind"], event)
     return events, warnings
 
 
@@ -554,7 +557,6 @@ def _skeleton(
     record does not give stays absent, never null."""
     record = row.record
     event: Event = {
-        "schema_version": SCHEMA_VERSION,
         "source": SOURCE,
         "kind": kind,
         "actor": actor,

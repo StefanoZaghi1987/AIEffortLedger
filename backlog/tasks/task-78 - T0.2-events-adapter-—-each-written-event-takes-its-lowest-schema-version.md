@@ -1,9 +1,10 @@
 ---
 id: TASK-78
 title: 'T0.2: events, adapter — each written event takes its lowest schema version'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:20'
+updated_date: '2026-12-15 12:39'
 labels: []
 milestone: m-10
 dependencies:
@@ -41,3 +42,9 @@ Execute Task T0.2 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-10; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.2: ...' (squash of 2 commit(s)). Review: APPROVED round 1, no findings; three deviations judged justified; FIELD_VERSIONS made private on a note. After the merge: suite 1031 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

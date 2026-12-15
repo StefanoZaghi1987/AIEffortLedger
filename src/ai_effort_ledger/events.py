@@ -12,14 +12,14 @@ import importlib.metadata
 import json
 import re
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
 
 SCHEMA_VERSION = 2
-"""The schema version that this ledger writes: version 2 adds `token_parts`."""
+"""The highest schema version that this ledger writes: version 2 adds `token_parts`."""
 
 Event = dict[str, Any]
 """An event in memory: a JSON-shaped object of the field names and their values."""
@@ -258,6 +258,21 @@ def version_key(text: str) -> tuple:
     return (*numbers, *mark)
 
 
+_FIELD_VERSIONS: dict[str, int] = {"token_parts": 2}
+"""The schema version that first holds each field that a version after 1 added."""
+
+
+def lowest_version(kind: str, fields: Iterable[str]) -> int:
+    """The lowest schema version that holds the kind and the fields of an event and whose
+    ledgers count it: 2 when the fields hold `token_parts`, 1 otherwise, because version 1 holds
+    every kind and every other field that this ledger writes (`event-schema.md` › Encoding).
+
+    A field that changes no figure of an older version, such as `labels`, does not raise the
+    version.
+    """
+    return max((_FIELD_VERSIONS.get(name, 1) for name in fields), default=1)
+
+
 def writer_version() -> str:
     """The version of the ledger program that writes: the version of this package (ADR 0015)."""
     return importlib.metadata.version("ai-effort-ledger")
@@ -444,7 +459,7 @@ def ledger_event(
     of the kind, such as the entries of a timesheet confirmation or the key of a retraction.
     """
     event: Event = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": lowest_version(kind, fields),
         "source": "ledger",
         "event_uid": new_uid(),
         "timestamp": format_instant(timestamp),
