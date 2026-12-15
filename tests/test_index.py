@@ -1,7 +1,8 @@
 """Tests of the local index: the update from the segments, the chained hash, the broken and
 newer lines, the winning copy among the copies that a purge leaves, the queries, the index on
-the key that the lookups of a key read and the scans that name no key do not read, and the
-session events of a period read from the winning copy of each key.
+the key that the lookups of a key read and the scans that name no key do not read, the indexes
+on the instant and on the session that the queries of a period read, and the session events of
+a period read from the winning copy of each key.
 
 Every store of the tests lives in a temporary folder and holds invented events, written by the
 real store writers or by hand; the index lives in a temporary file; no test reads the native
@@ -708,9 +709,8 @@ def _session_event(
 
 def _three_sessions(store_folder: Path) -> list[events.Event]:
     """A store of three sessions: two events of the first, whose first event has a copy that
-    another machine wrote, and five events of each of the two others, so that the rows of
-    the keys of the first session are fewer than a third of the rows of the store. The
-    events come in the order of their timestamps."""
+    another machine wrote, and five events of each of the two others. The events come in the
+    order of their timestamps."""
     first = _session_event("2026-11-30T10:00:00.000Z", "own-1", "session-1")
     second = _session_event("2026-11-30T10:10:00.000Z", "own-2", "session-1")
     copy = _session_event("2026-11-30T10:00:00.000Z", "own-1", "session-1", writer_version="0.2.0")
@@ -779,8 +779,7 @@ class TestSessionEvents(unittest.TestCase):
         # session that no event of the period names; the other copy is in the period, in a
         # wanted session. The key is read whole: its winning copy is of a session that is
         # not wanted, so nothing of the key is given. The events of a third session, all
-        # outside the period, hold enough rows of the store that the rows of the wanted
-        # keys are fewer than a third of them, so the query takes them by row identifier
+        # outside the period, are rows that the read of the keys of the session leaves out
         winner = _session_event("2026-11-28T10:00:00.000Z", "shared", "session-two")
         inside = _session_event("2026-11-30T10:00:00.000Z", "shared", "session-one",
                                 writer_version="0.2.0", cwd="/work/two")
@@ -1035,9 +1034,8 @@ class TestKeyIndex(unittest.TestCase):
             index.close()
 
     def test_a_scan_that_names_no_key_reads_the_table(self) -> None:
-        # the clause-less scan, the timestamp scan and the ledger scan constrain no key, so the
-        # index on the key gives them nothing: each reads the table once, not row by row in the
-        # order of the keys
+        # the timestamp scan and the ledger scan constrain no key, so the index on the key
+        # gives them nothing: neither reads row by row in the order of the keys
         with support.TemporaryFolder() as store_folder:
             store.append_events(store_folder, MACHINE, [
                 _event("2026-11-30T10:00:00.000Z", "uid-1",
@@ -1046,13 +1044,20 @@ class TestKeyIndex(unittest.TestCase):
                        tool="example_tool", session_id="session-1"),
                 _ledger_event("2026-11-30T11:00:00.000Z", "entry-uid",
                               start="2026-11-30T09:00:00.000Z",
-                              end="2026-11-30T09:30:00.000Z")], NOVEMBER)
+                              end="2026-11-30T09:30:00.000Z",
+                              manual_mode="additional")], NOVEMBER)
             index = _RecordingIndex(store_folder / "index.sqlite")
             index.update(store_folder)
             purges = store.PurgeSet.from_events([])
             ran = len(index.recorder.statements)
             self.assertEqual(
                 len(index.session_events([("example_tool", "session-1")], purges=purges)), 2)
+            # the statements of session_events, copied before the next call: each explanation
+            # runs through the recorder too
+            of_events = [(statement, parameters)
+                         for statement, parameters in index.recorder.statements[ran:]
+                         if statement.startswith("SELECT")]
+            ran = len(index.recorder.statements)
             self.assertEqual(index.sessions_between(DAY_START, DAY_END, purges=purges),
                              {("example_tool", "session-1")})
             self.assertEqual(len(index.ledger_events_between(
@@ -1060,12 +1065,83 @@ class TestKeyIndex(unittest.TestCase):
             scans = [(statement, parameters)
                      for statement, parameters in index.recorder.statements[ran:]
                      if statement.startswith("SELECT")]
-            # the narrow scan and the clause-less scan of session_events, the timestamp scan,
-            # the ledger scan
-            self.assertEqual(len(scans), 4)
+            # the timestamp scan, the ledger scan
+            self.assertEqual(len(scans), 2)
             for statement, parameters in scans:
                 explained = index.recorder.execute(
                     "EXPLAIN QUERY PLAN " + statement, parameters).fetchall()
                 with self.subTest(statement=statement):
                     self.assertNotIn("lines_key", " ".join(row[3] for row in explained))
+            details = [(statement, " ".join(row[3] for row in index.recorder.execute(
+                "EXPLAIN QUERY PLAN " + statement, parameters).fetchall()))
+                       for statement, parameters in of_events]
+            # session_events reads the index on the session, then the index on the key: no
+            # statement of it reads the table whole, and the read of the keys names the index
+            # on the key
+            self.assertFalse([detail for statement, detail in details if "SCAN" in detail],
+                             details)
+            through_key = [detail for statement, detail in details if "key IN (" in statement]
+            self.assertTrue(through_key, details)
+            self.assertIn("lines_key", through_key[0], details)
+            index.close()
+
+
+class TestPeriodIndexes(unittest.TestCase):
+    """A report finds the sessions that meet its period through the index on the instant,
+    and the events of those sessions through the index on the session (`architecture.md` ›
+    Local index)."""
+
+    def test_the_queries_of_a_period_read_the_indexes(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            _write_segment(store_folder, b"".join(
+                _line(f"2026-11-{day:02d}T10:00:00.000Z", f"uid-{day}", INGESTED,
+                      tool="example_tool", session_id=f"s-{day}", kind="prompt")
+                for day in range(1, 31)))
+            index = _RecordingIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            index.recorder.statements.clear()
+            index.sessions_and_events(support.utc("2026-11-10T00:00:00"),
+                                      support.utc("2026-11-11T00:00:00"),
+                                      purges=store.PurgeSet.from_events([]))
+            # the queries alone, as `_plans_of_key_lookups` filters them: `BEGIN` and `COMMIT`
+            # of the read transaction give no row of `EXPLAIN QUERY PLAN`
+            details = [" ".join(str(cell) for row in index.recorder.execute(
+                "EXPLAIN QUERY PLAN " + statement, parameters).fetchall() for cell in row)
+                       for statement, parameters in list(index.recorder.statements)
+                       if statement.lstrip().upper().startswith("SELECT")]
+            self.assertTrue(any("USING INDEX lines_timestamp" in detail for detail in details),
+                            details)
+            self.assertTrue(any("USING INDEX lines_session" in detail for detail in details),
+                            details)
+            # no read of the whole table
+            self.assertFalse([detail for detail in details if "SCAN" in detail], details)
+            index.close()
+
+    def test_an_older_file_gains_the_indexes_of_a_period(self) -> None:
+        # a file that the same version of the ledger wrote without the two indexes gains them
+        # at the next update, which reads no line and keeps every row
+        with support.TemporaryFolder() as store_folder:
+            store.append_events(store_folder, MACHINE, [
+                _event("2026-11-30T10:00:00.000Z", "uid-1",
+                       tool="example_tool", session_id="session-1")], NOVEMBER)
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            index.close()
+            older = sqlite3.connect(store_folder / "index.sqlite")
+            older.execute("DROP INDEX IF EXISTS lines_timestamp")
+            older.execute("DROP INDEX IF EXISTS lines_session")
+            older.commit()
+            older.close()
+            index = LocalIndex(store_folder / "index.sqlite")
+            read = index.update(store_folder)
+            self.assertEqual(read.lines_read, 0)
+            held = sqlite3.connect(store_folder / "index.sqlite")
+            names = {row[0] for row in held.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'")}
+            held.close()
+            self.assertLessEqual({"lines_timestamp", "lines_session"}, names)
+            self.assertEqual(index.counts(), (1, 1))
+            self.assertEqual(index.sessions_and_events(
+                DAY_START, DAY_END, purges=store.PurgeSet.from_events([]))[0],
+                {("example_tool", "session-1")})
             index.close()

@@ -78,6 +78,12 @@ _LINES_BROKEN_INDEX = (
 _LINES_NEWER_INDEX = (
     "CREATE INDEX IF NOT EXISTS lines_newer ON lines(newer) WHERE newer = 1")
 _LINES_KEY_INDEX = "CREATE INDEX IF NOT EXISTS lines_key ON lines(key)"
+_LINES_TIMESTAMP_INDEX = (
+    "CREATE INDEX IF NOT EXISTS lines_timestamp ON lines(timestamp) WHERE state = 'event'")
+_LINES_SESSION_INDEX = (
+    "CREATE INDEX IF NOT EXISTS lines_session ON lines(session_id) WHERE state = 'event'")
+_CHUNK = 500
+"""The most values that one statement takes in an `IN (...)` list."""
 
 _INSERT_SEGMENT = (
     "INSERT OR REPLACE INTO segments (name, size, last_offset, last_hash, chained)"
@@ -157,6 +163,15 @@ def _result_order(event: Event) -> tuple:
     """The order of an event in the results of the queries: by timestamp, then by the key order
     that the tie-breaks use (`event-schema.md` › Keys and invariants)."""
     return (event["timestamp"], event_order(event))
+
+
+def _chunks(opening: str, values: Sequence[str]) -> list[tuple[str, tuple[str, ...]]]:
+    """The clauses of a where clause that names the values in chunks of `_CHUNK`: each
+    clause is the opening, such as `" AND key IN ("`, its placeholders, and `")"`, with the
+    values of its chunk."""
+    return [(opening + ", ".join("?" * len(piece)) + ")", tuple(piece))
+            for piece in (values[first:first + _CHUNK]
+                          for first in range(0, len(values), _CHUNK))]
 
 
 def _winning(
@@ -299,34 +314,30 @@ class LocalIndex:
         decoded: dict[int, tuple[Event, str]] | None = None,
     ) -> list[Event]:
         """Every event of the sessions, in the order of their timestamps: an event is of the
-        session that its winning copy holds. The query keeps every key that has a copy whose
-        `session_id` is the identifier of one of the sessions, whatever its agent tool, because
-        one identifier can be held under two tools, and reads the rows of every copy of such
-        a key, in chunks by their row identifier when few are wanted,
-        or as one read of the table when most are; the winning copy decides whether the
-        event is of a session. `decoded` holds the rows that an earlier query of the same
-        index decoded, by their row identifier, so that none is decoded twice. The events the
-        query returns are the objects the table holds: a caller that keeps the table and
-        changes an event changes what a later call gives."""
+        session that its winning copy holds. The query finds, through the index on the
+        session, every key that has a copy whose `session_id` is the identifier of one of the
+        sessions, whatever its agent tool, because one identifier can be held under two
+        tools; it then reads, through the index on the key, the rows of every copy of those
+        keys, also a copy under another `session_id`, so the winning copy decides whether the
+        event is of a session. Both reads take their values in chunks of 500. `decoded`
+        holds the rows that an earlier query of the same index decoded, by their row
+        identifier, so that none is decoded twice. The events the query returns are the
+        objects the table holds: a caller that keeps the table and changes an event changes
+        what a later call gives."""
         wanted = set(sessions)
         if not wanted:
             return []
         connection = self._connect()
-        names = {session_id for _, session_id in wanted}
+        names = sorted({session_id for _, session_id in wanted})
         with self._read_transaction(connection):
-            narrow = connection.execute(
-                "SELECT rowid, key, session_id FROM lines WHERE state = 'event'").fetchall()
-            keys = {key for _rowid, key, session_id in narrow if session_id in names}
-            rowids = [rowid for rowid, key, _session_id in narrow if key in keys]
-            selections: list[tuple[str, tuple]] | None = None
-            if len(rowids) * 3 <= len(narrow):
-                selections = [
-                    (" AND rowid IN (" + ", ".join("?" * len(piece)) + ")", tuple(piece))
-                    for piece in (rowids[first:first + 500]
-                                  for first in range(0, len(rowids), 500))]
+            keys: set[str] = set()
+            for clause, values in _chunks(" AND session_id IN (", names):
+                keys.update(row[0] for row in connection.execute(
+                    "SELECT key FROM lines WHERE state = 'event'" + clause, values))
             given = [event
-                     for event in self._winning_events(purges, decoded=decoded,
-                                                       selections=selections)
+                     for event in self._winning_events(
+                         purges, decoded=decoded,
+                         selections=_chunks(" AND key IN (", sorted(keys)))
                      if (event.get("tool"), event.get("session_id")) in wanted]
         given.sort(key=_result_order)
         return given
@@ -463,12 +474,8 @@ class LocalIndex:
         wanted = [_key_text(key) for key in keys]
         if not wanted:
             return set()
-        selections = [
-            (" AND key IN (" + ", ".join("?" * len(piece)) + ")", tuple(piece))
-            for piece in (wanted[first:first + 500]
-                          for first in range(0, len(wanted), 500))]
         sessions: set[tuple[str, str]] = set()
-        for event in self._winning_events(purges, selections=selections):
+        for event in self._winning_events(purges, selections=_chunks(" AND key IN (", wanted)):
             held = (event.get("tool"), event.get("session_id"))
             if None not in held:
                 sessions.add(held)
@@ -505,10 +512,11 @@ class LocalIndex:
     def _ensure_schema(self, connection: sqlite3.Connection) -> bool:
         """Create the tables when they are missing, add the indexes of the lines that are
         missing — one on the kind, two partial ones, on the broken lines and on the lines of
-        a newer schema version, and one on the key of every row — and give whether the
-        stored format is another one, so that the caller builds the index again. A file that
-        an earlier version wrote gains the indexes here, without a build again: an index
-        holds no row, and the format describes the tables and their rows."""
+        a newer schema version, one on the key of every row, and two partial ones on the
+        events, on their instant and on their session — and give whether the stored format
+        is another one, so that the caller builds the index again. A file that an earlier
+        version wrote gains the indexes here, without a build again: an index holds no row,
+        and the format describes the tables and their rows."""
         connection.execute("CREATE TABLE IF NOT EXISTS meta (format INTEGER NOT NULL)")
         connection.execute(_SEGMENTS_TABLE)
         connection.execute(_LINES_TABLE)
@@ -516,6 +524,8 @@ class LocalIndex:
         connection.execute(_LINES_BROKEN_INDEX)
         connection.execute(_LINES_NEWER_INDEX)
         connection.execute(_LINES_KEY_INDEX)
+        connection.execute(_LINES_TIMESTAMP_INDEX)
+        connection.execute(_LINES_SESSION_INDEX)
         row = connection.execute("SELECT format FROM meta").fetchone()
         if row is None:
             connection.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))
@@ -545,7 +555,7 @@ class LocalIndex:
         such as its session, the caller reads from the events. `decoded` holds the rows that
         an earlier query of the same index decoded, by their row identifier; `selections`
         gives several clauses and their parameters in the place of the one clause, such as
-        the row identifiers of the wanted rows, in chunks that hold few parameters."""
+        the wanted keys, in chunks that hold few parameters."""
         copies: dict[str, list[tuple[Event, str]]] = {}
         for clause, values in ([(where, parameters)] if selections is None else selections):
             rows = self._connect().execute(
