@@ -1625,8 +1625,8 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(events[0]["event_uid"], "9a1b0000-0000-4000-8000-0000000000a1")
 
     def test_tags_of_list_content_without_origin(self) -> None:
-        # the tags of the version-without-origin rule read the list shape too: the
-        # notification tag gives a notification, the other tags give no event
+        # the tags of the rule of a `user` record that has no `origin` read the list shape
+        # too: the notification tag gives a notification, the other tags give no event
         events, warnings = _mapped("prompt_no_origin_blocks")
         self.assertEqual(warnings, [])
         self.assertEqual(sorted(event["kind"] for event in events),
@@ -1994,7 +1994,8 @@ class TestCompleteEvents(unittest.TestCase):
 
     def test_same_store_at_any_hour(self) -> None:
         # a read at t1 and a read at t2 > t1 store together the events that one settled read
-        # stores, so the same native log gives the same store at any hour of ingestion
+        # stores, so the same native log gives the same store at any hour of ingestion, once
+        # the settle time of each of its sessions passed
         adapter = claude_code.ClaudeCodeAdapter()
         first_now = support.utc(_MOMENT)
         later_now = support.utc("2026-03-01T16:00")

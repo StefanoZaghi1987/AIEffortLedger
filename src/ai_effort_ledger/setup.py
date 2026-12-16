@@ -205,9 +205,10 @@ def _person_configuration(
     store_path: Path, context: SetupContext
 ) -> tuple[list[dict[str, str]], bool, PersonConfiguration]:
     """The person configuration of step 3: when the store folder has none, create it with
-    one `[[time_zone]]` entry that holds the time zone of the operating system and one
-    `[[day_start]]` entry with 00:00, and give its entries for setup to show them; a store
-    folder that holds one stays as it is (configuration.md › Writes)."""
+    one `[[time_zone]]` entry that holds the time zone of the operating system, when the
+    system gives one, and one `[[day_start]]` entry with 00:00, and give its entries for
+    setup to show them; a store folder that holds one stays as it is (configuration.md ›
+    Writes)."""
     try:
         return [], False, read_person_configuration(store_path)
     except SetupRequired:
