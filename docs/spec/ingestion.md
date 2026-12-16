@@ -221,3 +221,8 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
 - How an adapter recognizes sessions that an orchestrator drives, and the session that started them: the native log
   of Claude Code shows no known sign. To specify with a real sample.
+- The new events of a session that two folders of the machine configuration record are counted for the last of the two
+  by the order of the list, although Adapters above and the row of `ambiguous_session_folder`
+  ([command-line.md](command-line.md) › JSON documents) say the first folder; the session is read from the first. To
+  rule with the first item of the To be confirmed of `command-line.md`: one rule for a session that two folders or
+  more hold.
