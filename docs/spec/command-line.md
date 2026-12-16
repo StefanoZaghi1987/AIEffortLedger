@@ -558,11 +558,3 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
   each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
   configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
   are compared, or one, whose copies give `ambiguous_session_folder`.
-- Whether `differences` holds `declared` of a report day. The row `frozen show` of JSON documents says that
-  `differences` holds, for each day, project and work item whose figures differ, the frozen value and the value of
-  now; the row `report day` says that on a declared day the person, each project and each work item have
-  `declared`. The ledger compares `declared` of an entry of `report timesheet`, and not for the person, a project
-  or a work item of `report day`. To rule: whether `declared` is one of the figures compared; when it is, a
-  declared day whose `declared` values differ gives a row for each, and a frozen report whose version of the
-  ledger does not compute `declared` gives no row, as Frozen reports says of a figure that the version of the
-  ledger of the frozen report does not compute.
