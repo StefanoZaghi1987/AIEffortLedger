@@ -871,7 +871,7 @@ wsl -d <distribution> -- env HOME=<wsl-home> XDG_STATE_HOME=<wsl-home>/state \
   Flip the assertions that pin the constant: `test_ledger_event_fields` (`tests/test_events.py:321`) gives 1;
   the loop of `tests/test_adapter_claude_code.py:1213-1214` gives 1 for every event without token parts; the store
   that `tests/test_privacy.py:285` builds asserts the lowest version of each record;
-  `test_entries_lists_the_manual_entries_and_the_retraction` (`tests/test_reports_output.py:704, :711`) gives 1.
+  `test_declared_list_lists_the_manual_entries_and_the_retraction` (`tests/test_reports_output.py:704, :711`) gives 1.
   `test_thinking_tokens_are_a_part_of_the_output` (`:907`) keeps 2. The four expected files `declared-list_*.json`
   hold `"schema_version": 1`.
 
@@ -2181,10 +2181,10 @@ WHERE state = 'event' AND json_extract(event, '$.repo_hint') IS NOT NULL
     def test_an_additional_entry_that_loses_twice_warns_once(self) -> None:
         person = _person(projects=[ProjectName("acme/older", "Invented Older"),
                                    ProjectName("acme/newer", "Invented Newer")])
-        signal = _signal(_at("10:00"), "uid-only", repo_hint=_REPO)    # measured 10:00-10:01
+        signal = _signal(_at("10:00"), "uid-only", repo_hint=_REPO)    # measured 09:59-10:00
         overlapping = _manual_entry(_at("10:10"), _at("10:15"), "entry-overlapping",
                                     timestamp=_at("09:00"), project="acme/older")
-        additional = _manual_entry(_at("10:00"), _at("10:20"), "entry-additional",
+        additional = _manual_entry(_at("09:50"), _at("10:20"), "entry-additional",
                                    timestamp=_at("09:05"), mode="additional",
                                    project="acme/newer")
         _, report = self.figures_of([signal], [overlapping, additional], person)
@@ -2292,15 +2292,17 @@ WHERE state = 'event' AND json_extract(event, '$.repo_hint') IS NOT NULL
         self.assertEqual((alpha["human_time"], beta["human_time"]), (1201, 1100))
         # the sum of the lines: on a measured day, the total
         self.assertEqual(document["person"]["human_time"], 2301)
-        # the whole seconds of the person (DayTimesheet.agent_time, 2101) divided over the
-        # buckets (largest_remainder): they add up to the total
-        self.assertEqual((alpha["agent_time"], beta["agent_time"]), (1432, 669))
-        self.assertEqual(document["person"]["agent_time"], 2101)
-        self.assertEqual((document["person"]["blocked_time"], beta["blocked_time"]), (101, 1401))
+        # the whole seconds of the person (DayTimesheet.agent_time, 2201) divided over the
+        # buckets (largest_remainder): they add up to the total, and the work item takes
+        # 1500 where its 1500.5 s rounded alone would give 1501
+        self.assertEqual((alpha["agent_time"], beta["agent_time"]), (1500, 701))
+        self.assertEqual(document["person"]["agent_time"], 2201)
+        self.assertEqual((document["person"]["blocked_time"], beta["blocked_time"]),
+                         (1401, 1401))
 ```
 
   The tests that read `_day_of_milliseconds()` today are updated to the seconds of the timesheet (the agent time of
-  the work item shows 1432; the human time of Beta is 1100 with its manual entry).
+  the work item shows 1500; the human time of Beta is 1100 with its manual entry).
 - [ ] **Step 2: Run and see it fail.**
 - [ ] **Step 3: One division, read at every level** (`metrics.md` › Declared values): the human time of a project is the
   sum of the `with_manual` of its lines, and that of the person the sum of the `with_manual` of every line (the total of
