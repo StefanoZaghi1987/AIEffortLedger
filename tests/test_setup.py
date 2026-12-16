@@ -742,7 +742,10 @@ class RunSetup(unittest.TestCase):
         stores the events of the native logs (command-line.md › Setup, › Exit codes;
         ingestion.md › Frequency). The Windows case runs its context as Windows on every
         runner, through the fake of the scheduler; the entry of launchd and of systemd is
-        planted in the files a create writes."""
+        planted in the files a create writes. On a runner that is not Windows the folder of
+        native logs of a `Windows` context is a pure path whose text reads as a relative
+        name, which exists nowhere: there the test gives the folder of the world to setup,
+        as `--native-logs` gives it."""
         not_found = {"code": "installed_command_not_found",
                      "values": {"program": "ai-effort-ledger"}}
         kinds = {"Windows": "windows", "Darwin": "launchd", "Linux": "systemd"}
@@ -764,9 +767,12 @@ class RunSetup(unittest.TestCase):
                             kind, EXECUTABLE, world.store, "09:30")
                         for name, text in definition.items():
                             (folder / name).write_text(text, encoding="utf-8")
+                    # A `Windows` context finds the default folder on Windows alone (the
+                    # docstring): on Windows the given folder is that one, recorded once.
+                    given = [("claude-code", str(world.logs))] if system == "Windows" else []
+                    options = options_for(world, schedule=True, native_logs=given)
                     context = build_context(world, run=run, system=system)
-                    result = setup.run_setup(options_for(world, schedule=True),
-                                             context._replace(executable=None))
+                    result = setup.run_setup(options, context._replace(executable=None))
                     self.assertEqual(result.schedule,
                                      existing_entry(world, "09:30") if held else None)
                     self.assertIsNone(result.cron_line)

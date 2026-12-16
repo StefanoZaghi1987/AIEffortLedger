@@ -6,7 +6,7 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-12-15 08:33'
-updated_date: '2026-12-16 14:16'
+updated_date: '2026-12-16 19:03'
 labels: []
 milestone: m-10
 dependencies:
@@ -49,4 +49,6 @@ Execute Task T0.26 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 
 <!-- SECTION:NOTES:BEGIN -->
 Landed on feat-phase-2-implementation by the commit 'Task T0.26: ...' (squash of 6 commit(s)). Review: APPROVED round 2, 2 findings fixed. After the merge: suite 1103 tests OK; style exit 0.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.26: ...' (squash of 1 commit(s)). Review: fix round of the red CI, APPROVED round 1, 0 findings; the reviewer ran tests/test_setup.py and the full suite in WSL too. After the merge: suite 1108 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->
