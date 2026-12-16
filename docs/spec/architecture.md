@@ -41,7 +41,7 @@ is `1`; otherwise every command that writes stops with exit code 1. The tests se
 | Module | Responsibility | Depends on |
 |---|---|---|
 | `events` | the event schema: fields, encoding, validation, event keys, the merge rule of two copies, reading of newer schema versions | — |
-| `platform` | folders of the operating system, installation identifier, file lock, scheduler entries | — |
+| `platform` | folders of the operating system, installation identifier, file lock, scheduler entries, the detached start of a command | — |
 | `repository` | repository identity from the files of a repository, without git | — |
 | `language` | the English and Italian texts of the output, by key: the titles and the labels of the tables, the states, the warnings and the errors by code, the help of the commands, the questions that a command asks the person, and the notes of the reports | — |
 | `configuration` | reading the machine configuration and the person configuration, appending entries, dated facts and rules as values | `platform`, `language` |

@@ -1,9 +1,10 @@
 ---
 id: TASK-106
 title: 'T0.30: platform — a fully detached start of a command'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
+updated_date: '2026-12-16 09:40'
 labels: []
 milestone: m-10
 dependencies: []
@@ -34,3 +35,9 @@ Execute Task T0.30 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2c-31; criteria C7
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.30: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 1 minor finding fixed (the entry Detached copy of GLOSSARY.md, a file outside the Files line by plan 278); round 1 ruled the constant name, the row of architecture.md and the ResourceWarning. After the merge: suite 1059 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

@@ -549,6 +549,13 @@ An ingestion that a scheduler of the operating system starts every day, from an 
 `schedule create` creates with the consent of the person.
 _Italian_: acquisizione pianificata
 
+**Detached copy**:
+The copy of the command that `ingest --detach` starts: the same installed command without `--detach`, fully detached
+from Claude Code with the means of the standard library, with the machine-local data folder as its working folder,
+never the folder of the hook; the command returns at once, so neither the end of the session nor the end of Claude
+Code waits for the ingestion or stops it (Phase 3).
+_Italian_: copia distaccata
+
 **GUI launcher**:
 The second launcher of the command, `ai-effort-ledgerw`, which installers write beside `ai-effort-ledger` from the table
 `[project.gui-scripts]`: it runs the same command without a console of its own, so on Windows the entry of the

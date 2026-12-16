@@ -1,6 +1,8 @@
 """The folders, the identifiers, the lock, the replace of one file by another, the
-scheduler entry, and the time zone that the operating system gives to one machine."""
+scheduler entry, the detached start of a command, and the time zone that the operating
+system gives to one machine."""
 
+from .detached import DetachFailed, start_detached
 from .folders import default_store_folder, machine_folder
 from .identity import (
     installation_identifier,
@@ -33,6 +35,7 @@ from .zones import (
 )
 
 __all__ = [
+    "DetachFailed",
     "ENTRY_NAME",
     "LockUnavailable",
     "SchedulerEntry",
@@ -55,6 +58,7 @@ __all__ = [
     "salted_hash",
     "scheduler_kind",
     "show_entry",
+    "start_detached",
     "store_identifier",
     "system_time_zone",
     "windows_zone_to_iana",
