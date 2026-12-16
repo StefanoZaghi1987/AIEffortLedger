@@ -59,6 +59,23 @@ class SchedulerFailed(Exception):
         super().__init__(f"{program} ended with exit code {exit_code}")
 
 
+class InstalledProgramNotFound(Exception):
+    """The stop error of a ledger that finds no absolute path of the installed command.
+
+    The entry of the scheduled ingestion runs that path, so `schedule create` stops before
+    anything is written and before the scheduler runs, and `schedule show` stops where only
+    cron exists, whose only output is the line that runs the path; in setup the same event is
+    the warning of the same code (command-line.md › Exit codes). A stop error carries a code,
+    values, and an exit code; the output language holds the text.
+    """
+
+    def __init__(self, program: str) -> None:
+        self.code = "installed_command_not_found"
+        self.values = {"program": program}
+        self.exit_code = 1
+        super().__init__(f"no absolute path of the installed command {program} was found")
+
+
 @dataclass
 class SchedulerEntry:
     """The entry of the scheduled ingestion as the scheduler holds it."""

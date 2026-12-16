@@ -376,6 +376,7 @@ class TestContext(unittest.TestCase):
             self.assertIs(built.new_uid, context.new_uid)
             self.assertIs(built.run, context.run)
             self.assertEqual(built.executable, context.executable)
+            self.assertEqual(built.program, PROGRAM)  # the word of the installed command
             self.assertEqual(built.installation, context.installation)
             self.assertIs(built.adapters, context.adapters)
             self.assertIs(built.time_zone, context.time_zone)
@@ -1722,8 +1723,9 @@ class TestRecordedStore(unittest.TestCase):
 class TestInstalledExecutable(unittest.TestCase):
     """The absolute path of the installed command that the entry of the scheduled
     ingestion carries (ingestion.md › Frequency): the command that the PATH of the
-    machine holds, else the path that started the process, resolved, when `sys.argv[0]`
-    is a path, else the bare name of the program."""
+    machine holds, when `which` answers an absolute path, else the path that started the
+    process, resolved, when `sys.argv[0]` is a path, else None, when neither gives a
+    path."""
 
     def test_a_scrubbed_path_leaves_the_path_of_the_start(self) -> None:
         with support.TemporaryFolder() as folder:
@@ -1741,8 +1743,23 @@ class TestInstalledExecutable(unittest.TestCase):
             self.assertEqual(done.stdout.decode("utf-8").strip(), str(started.resolve()))
 
     def test_the_executable_the_path_holds_wins(self) -> None:
-        found = Path("D:/Work/Product/ai-effort-ledger")
+        # The answer of `which` is absolute on the running system: a relative answer is
+        # no path (`test_a_relative_answer_of_which_is_no_path`).
+        found = (Path("D:/Work/Product/ai-effort-ledger") if SYSTEM == "Windows"
+                 else Path("/opt/product/ai-effort-ledger"))
         self.assertEqual(_installed_executable(lambda _: str(found), "-c"), found)
+
+    def test_a_relative_answer_of_which_is_no_path(self) -> None:
+        """`shutil.which` answers a relative path when the PATH holds a relative folder: the
+        entry of the scheduled ingestion runs an absolute path alone, so the ledger falls to
+        the word that started the process, and finds none when that word is no path
+        (ingestion.md › Frequency)."""
+        self.assertIsNone(_installed_executable(lambda _: "bin/probe-tool", "-c"))
+        with support.TemporaryFolder() as folder:  # the word of the start is a file
+            started = folder / "ai-effort-ledger"
+            started.write_text("", encoding="utf-8")
+            self.assertEqual(_installed_executable(lambda _: "bin/probe-tool", str(started)),
+                             started.resolve())
 
     def test_the_path_of_the_start_when_it_is_one(self) -> None:
         with support.TemporaryFolder() as folder:
@@ -1753,10 +1770,10 @@ class TestInstalledExecutable(unittest.TestCase):
 
     def test_the_bare_word_without_a_path_of_the_start(self) -> None:
         # The word that started the process is no path: the interpreter of `-c`, the
-        # bare name that no folder of the PATH holds, or no word at all.
+        # bare name that no folder of the PATH holds, or no word at all. Neither it nor
+        # `which` gives a path: the ledger finds no absolute path of the command.
         for started in (PROGRAM, "-c", ""):
-            self.assertEqual(_installed_executable(lambda _: None, started),
-                             Path(PROGRAM))
+            self.assertIsNone(_installed_executable(lambda _: None, started))
 
 
 class TestRunProgram(unittest.TestCase):
@@ -2024,6 +2041,13 @@ class TestStopErrors(unittest.TestCase):
             for lang in language.LANGUAGES:
                 self.assertTrue(language.message(code, AnyValues(), lang), f"{code}/{lang}")
 
+    def test_a_missing_absolute_path_is_one_stop_error(self) -> None:
+        """`InstalledProgramNotFound` carries the code, the value, and the exit code of its
+        row of the table of the stop errors (command-line.md › Exit codes)."""
+        error = platform.InstalledProgramNotFound("ai-effort-ledger")
+        self.assertEqual((error.code, error.values, error.exit_code),
+                         ("installed_command_not_found", {"program": "ai-effort-ledger"}, 1))
+
 
 class TestSetupAction(unittest.TestCase):
     """The action of `setup`: the seven steps through `main`, their JSON document and
@@ -2223,6 +2247,52 @@ class TestSetupAction(unittest.TestCase):
                     f"{language.label('scheduled_ingestion', chosen)}: "
                     f"{language.label('none', chosen)}\n"
                     f"{language.label('cron_line', chosen)}: {line}\n", shown)
+
+    def test_setup_where_only_cron_exists_and_no_absolute_path_exists_warns(self) -> None:
+        """Where only cron exists and the ledger finds no absolute path of the installed
+        command, `setup` completes with the exit code 0 and one warning,
+        `installed_command_not_found`: its document holds `schedule` null and `cron_line`
+        null, the first ingestion ran, and its text shows no entry and no line, in both
+        languages. The code comes alone: before the guard of its writes no install folder is
+        checked, and no line of cron is built (command-line.md › Setup, › Exit codes;
+        ingestion.md › Frequency). The context is the one of Linux, with `shutil.which`
+        finding no `systemctl`."""
+        values = {"program": PROGRAM}
+        with (mock.patch("shutil.which", return_value=None),
+              mock.patch("ai_effort_ledger.cli.setup_actions.check_install_folder") as guard,
+              mock.patch("ai_effort_ledger.setup.check_install_folder") as checked,
+              mock.patch("ai_effort_ledger.setup.cron_line") as line,
+              support.TemporaryFolder() as base):
+            world = build_world(base)
+            context = build_context(world, run=FakeRun())._replace(
+                system="Linux", executable=None)
+            for chosen in language.LANGUAGES:
+                spoken = () if chosen == "en" else ("--language", chosen)
+                warning = {"code": "installed_command_not_found", "values": values,
+                           "message": language.message("installed_command_not_found",
+                                                       values, chosen)}
+                code, shown, error = support.run_main(
+                    context, "setup", "--store", str(world.store), "--schedule", "yes",
+                    "--json", *spoken)
+                self.assertEqual((code, error), (0, f"warning: {warning['message']}\n"))
+                document = json.loads(shown)
+                self.assertEqual(list(document)[:6], [
+                    "machine", "store", "configuration_created", "schedule", "cron_line",
+                    "ingest"])
+                self.assertIsNone(document["schedule"])
+                self.assertIsNone(document["cron_line"])
+                self.assertEqual(document["warnings"], [warning])
+                self.assertEqual(document["ingest"], {"sources": []})
+                code, shown, error = support.run_main(
+                    context, "setup", "--store", str(world.store), "--schedule", "yes",
+                    *spoken)
+                self.assertEqual((code, error), (0, f"warning: {warning['message']}\n"))
+                self.assertIn(f"{language.label('scheduled_ingestion', chosen)}: "
+                              f"{language.label('none', chosen)}\n", shown)
+                self.assertNotIn(language.label("cron_line", chosen), shown)
+            guard.assert_not_called()    # before the guard of the writes
+            checked.assert_not_called()  # and inside the steps
+            line.assert_not_called()
 
     def test_an_install_folder_cron_cannot_carry_stops_setup_before_any_write(self) -> None:
         """An install folder whose path holds a `%` after an odd number of backslashes makes
@@ -2494,6 +2564,89 @@ class TestScheduleActions(unittest.TestCase):
                 self.assertEqual((code, stderr), (0, ""))
                 self.assertEqual(stdout, text("06:30", chosen))
             self.assertEqual(run.calls, [])  # no scheduler program runs
+
+    def test_schedule_create_stops_when_no_absolute_path_exists(self) -> None:
+        """When the ledger finds no absolute path of the installed command, `schedule create`
+        stops with the exit code 1 and `installed_command_not_found`, whose value `program`
+        is the word of the command, right after its check of the development mark: before
+        anything is written and before the scheduler runs, whatever the kind of the scheduler.
+        The code comes alone: no store word and no install folder is checked and no line of
+        cron is built (ingestion.md › Frequency; command-line.md › Exit codes)."""
+        not_found = language.message("installed_command_not_found", {"program": PROGRAM}, "en")
+        for system, program in (("Windows", None), ("Darwin", None),
+                                ("Linux", "/usr/bin/systemctl"), ("Linux", None)):
+            with (self.subTest(system=system, systemctl=program),
+                  mock.patch("shutil.which", return_value=program),
+                  mock.patch("ai_effort_ledger.cli.setup_actions.check_install_folder") as checked,
+                  mock.patch("ai_effort_ledger.cli.setup_actions.cron_line") as line,
+                  support.TemporaryFolder() as base, contextlib.chdir(base)):
+                world = build_world(base)
+                world = world._replace(
+                    machine=Path(platform.machine_folder(system, world.environ, world.home)))
+                set_up(world, world.store, recorded=str(world.store))
+                run = FakeRun()
+                context = build_context(world, run=run)._replace(
+                    system=system, executable=None)
+                code, shown, error = run_action(
+                    world, ["schedule", "create", "--json"], context)
+                self.assertEqual((code, error), (1, f"error: {not_found}\n"))
+                self.assertEqual(json.loads(shown)["error"], {
+                    "code": "installed_command_not_found",
+                    "values": {"program": PROGRAM}, "message": not_found})
+                code, shown, _ = run_action(world, ["schedule", "create"], context)
+                self.assertEqual((code, shown), (1, ""))  # no partial line
+                self.assertEqual(run.calls, [])  # the scheduler program never runs
+                line.assert_not_called()
+                checked.assert_not_called()
+                # alone: a store word that the scheduler cannot carry stops with another
+                # code, but only after this check
+                refused = ["schedule", "create", "--store", str(world.store / "Sto\x01re"),
+                           "--json"]
+                code, shown, _ = run_action(world, refused, context)
+                self.assertEqual((code, json.loads(shown)["error"]["code"]),
+                                 (1, "installed_command_not_found"))
+                # the check of the development mark comes first
+                developing = context._replace(version=DEV_VERSION)
+                code, shown, _ = run_action(
+                    world, ["schedule", "create", "--json"], developing)
+                self.assertEqual((code, json.loads(shown)["error"]["code"]),
+                                 (1, "development_version"))
+
+    def test_schedule_show_stops_where_only_cron_exists_and_no_absolute_path_exists(
+            self) -> None:
+        """Where only cron exists the only output of `schedule show` is the line to add to
+        the table of cron, which runs the absolute path of the installed command: when the
+        ledger finds none, the command stops with the exit code 1 and
+        `installed_command_not_found`, as `schedule create` does, and the code comes alone:
+        no install folder is checked and no line is built. Where another scheduler exists
+        the command needs no path: it shows the entry the scheduler holds, none here
+        (ingestion.md › Frequency; command-line.md › Exit codes)."""
+        not_found = language.message("installed_command_not_found", {"program": PROGRAM}, "en")
+        for program in (None, "/usr/bin/systemctl"):
+            with (self.subTest(systemctl=program),
+                  mock.patch("shutil.which", return_value=program),
+                  mock.patch("ai_effort_ledger.cli.setup_actions.check_install_folder") as checked,
+                  mock.patch("ai_effort_ledger.cli.setup_actions.cron_line") as line,
+                  support.TemporaryFolder() as base, contextlib.chdir(base)):
+                world = build_world(base)
+                world = world._replace(
+                    machine=Path(platform.machine_folder("Linux", world.environ, world.home)))
+                set_up(world, world.store, recorded=str(world.store))
+                context = build_context(world)._replace(system="Linux", executable=None)
+                code, shown, error = run_action(world, ["schedule", "show", "--json"], context)
+                if program is None:
+                    self.assertEqual((code, error), (1, f"error: {not_found}\n"))
+                    self.assertEqual(json.loads(shown)["error"], {
+                        "code": "installed_command_not_found",
+                        "values": {"program": PROGRAM}, "message": not_found})
+                    code, shown, _ = run_action(world, ["schedule", "show"], context)
+                    self.assertEqual((code, shown), (1, ""))  # no partial line
+                    line.assert_not_called()      # no line is built from no path
+                    checked.assert_not_called()   # and no install folder is checked
+                else:
+                    self.assertEqual((code, error), (0, ""))
+                    self.assertIsNone(json.loads(shown)["schedule"])
+                    self.assertIsNone(json.loads(shown)["cron_line"])
 
     def test_an_install_folder_cron_cannot_carry_stops_show_and_create(self) -> None:
         """An install folder whose path holds a `%` after an odd number of backslashes makes

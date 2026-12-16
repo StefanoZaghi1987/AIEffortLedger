@@ -143,6 +143,7 @@ def build_context(
         new_uid=new_uid if new_uid is not None else counting_uids(),
         version=version,
         uid=501,
+        program="ai-effort-ledger",
     )
 
 
@@ -692,6 +693,94 @@ class RunSetup(unittest.TestCase):
                         [str(executable), "ingest", "--store", str(world.store)], "12:00"))
                     self.assertIsNone(result.cron_line)
 
+    def test_setup_where_only_cron_exists_and_no_absolute_path_exists_warns(self) -> None:
+        """Where only cron exists and the ledger finds no absolute path of the installed
+        command, setup warns with `installed_command_not_found`, whose value `program` is the
+        word of the command, gives no entry and no line (`cron_line` None), with the consent
+        of the person and with a version with a development mark alike, and goes on with the
+        first ingestion, which stores the events of the native logs; the code comes alone: no
+        install folder is checked, no line of cron is built, and a store folder with a word
+        that the line could not carry is not refused, because no line is built to carry it
+        (command-line.md › Setup, › Exit codes; ingestion.md › Frequency). The context is the
+        one of Linux, with `shutil.which` finding no `systemctl`."""
+        not_found = {"code": "installed_command_not_found",
+                     "values": {"program": "ai-effort-ledger"}}
+        cases = [(version, consent, refused)
+                 for version, consent in ((VERSION, True), (VERSION, False),
+                                          (DEVELOPMENT_VERSION, True))
+                 for refused in (False, True)]
+        for version, consent, refused in cases:
+            with (self.subTest(version=version, schedule=consent, refused_store=refused),
+                  support.TemporaryFolder() as base,
+                  mock.patch("shutil.which", return_value=None),
+                  mock.patch("ai_effort_ledger.setup.check_install_folder") as checked,
+                  mock.patch("ai_effort_ledger.setup.cron_line") as line):
+                world = build_world(base, system="Linux")
+                write_prompt_session(world.logs, world.home, "session-one", UUID_ONE)
+                settle_logs(world.logs)
+                # a `%` in the store folder is a word the line of cron cannot carry
+                store = base / "100%" if refused else world.store
+                run = FakeRun()
+                context = build_context(world, run=run, version=version, system="Linux")
+                result = setup.run_setup(options_for(world, store=store, schedule=consent),
+                                         context._replace(executable=None))
+                self.assertEqual(result.store, store)
+                self.assertIsNone(result.schedule)
+                self.assertIsNone(result.cron_line)
+                self.assertEqual(result.warnings, [not_found])  # and no wrong value stops
+                self.assertEqual(run.calls, [])
+                self.assertEqual([source.new_events for source in result.ingest.sources], [1])
+                self.assertEqual(stored_event_keys(result.store), complete_event_keys(world))
+                checked.assert_not_called()  # no path: no install folder to check
+                line.assert_not_called()     # and no line of cron is built
+
+    def test_no_absolute_path_warns_and_creates_no_entry(self) -> None:
+        """A ledger that finds no absolute path of the installed command creates no entry,
+        with the consent of the person, on every scheduler that keeps one: setup shows the
+        entry the scheduler holds already, or none, gives no line of cron, warns with
+        `installed_command_not_found` alone, and goes on with the first ingestion, which
+        stores the events of the native logs (command-line.md › Setup, › Exit codes;
+        ingestion.md › Frequency). The Windows case runs its context as Windows on every
+        runner, through the fake of the scheduler; the entry of launchd and of systemd is
+        planted in the files a create writes."""
+        not_found = {"code": "installed_command_not_found",
+                     "values": {"program": "ai-effort-ledger"}}
+        kinds = {"Windows": "windows", "Darwin": "launchd", "Linux": "systemd"}
+        folders = {"launchd": ("Library", "LaunchAgents"),
+                   "systemd": (".config", "systemd", "user")}
+        for system, kind in kinds.items():
+            for held in (False, True):
+                with (self.subTest(system=system, held=held),
+                      support.TemporaryFolder() as base, contextlib.chdir(base),
+                      mock.patch("shutil.which", return_value="/usr/bin/systemctl")):
+                    world = build_world(base, system=system)
+                    write_prompt_session(world.logs, world.home, "session-one", UUID_ONE)
+                    settle_logs(world.logs)
+                    run = FakeRun(query=query_answer(world, "09:30") if held else "")
+                    if held and kind != "windows":
+                        folder = world.home.joinpath(*folders[kind])
+                        folder.mkdir(parents=True)
+                        definition = platform.entry_definition(
+                            kind, EXECUTABLE, world.store, "09:30")
+                        for name, text in definition.items():
+                            (folder / name).write_text(text, encoding="utf-8")
+                    context = build_context(world, run=run, system=system)
+                    result = setup.run_setup(options_for(world, schedule=True),
+                                             context._replace(executable=None))
+                    self.assertEqual(result.schedule,
+                                     existing_entry(world, "09:30") if held else None)
+                    self.assertIsNone(result.cron_line)
+                    self.assertEqual(result.warnings, [not_found])
+                    self.assertFalse(entry_created(world, run, system))
+                    if system == "Windows":  # the query of the entry the scheduler holds
+                        self.assertEqual([words[1] for words in run.calls], ["/Query"])
+                    else:
+                        self.assertEqual(run.calls, [])
+                    self.assertEqual([source.new_events for source in result.ingest.sources],
+                                     [1])
+                    self.assertEqual(stored_event_keys(world.store),
+                                     complete_event_keys(world))
+
     def test_setup_result_holds_cron_line_last(self) -> None:
         """`SetupResult` gains `cron_line` as its last field, None by default, so that a
         result built by position gains the line of cron only where only cron exists."""
@@ -702,6 +791,17 @@ class RunSetup(unittest.TestCase):
             result = setup.run_setup(options_for(world), build_context(world))
             if platform.scheduler_kind(SYSTEM, shutil.which) != "cron":
                 self.assertIsNone(result.cron_line)
+
+
+class SetupContextFields(unittest.TestCase):
+    """The fields of the context of setup, by their position."""
+
+    def test_setup_context_holds_program_last(self) -> None:
+        """`SetupContext` ends with `program`, the word of the installed command, with no
+        default: the value `program` of `installed_command_not_found`, which the caller
+        gives because `setup` cannot import `cli` (command-line.md › Exit codes)."""
+        self.assertEqual(setup.SetupContext._fields[-1], "program")
+        self.assertEqual(setup.SetupContext.__new__.__defaults__, ())
 
 
 class WindowsEntryXml(unittest.TestCase):

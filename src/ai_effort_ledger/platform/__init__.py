@@ -15,6 +15,7 @@ from .lock import LockUnavailable, StoreLock
 from .replacing import replace_file
 from .scheduler import (
     ENTRY_NAME,
+    InstalledProgramNotFound,
     SchedulerEntry,
     SchedulerFailed,
     carries_percent,
@@ -39,6 +40,7 @@ from .zones import (
 __all__ = [
     "DetachFailed",
     "ENTRY_NAME",
+    "InstalledProgramNotFound",
     "LockUnavailable",
     "SchedulerEntry",
     "SchedulerFailed",

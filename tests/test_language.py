@@ -86,6 +86,7 @@ class TestLanguage(unittest.TestCase):
                 "broken_line",
                 "fork_original_unknown",
                 "held_back_events",
+                "installed_command_not_found",
                 "invalid_record",
                 "invalid_records_summary",
                 "lost_events",
@@ -128,6 +129,7 @@ class TestLanguage(unittest.TestCase):
                 "conflicting_arguments",
                 "frozen_report_unreadable",
                 "index_busy",
+                "installed_command_not_found",
                 "lock_unavailable",
                 "missing_argument",
                 "no_command",
@@ -141,7 +143,8 @@ class TestLanguage(unittest.TestCase):
                 "wrong_kind",
                 "wrong_value",
             }))
-        self.assertEqual(WARNING_CODES & STOP_CODES, frozenset({"scheduler_failed"}))
+        self.assertEqual(WARNING_CODES & STOP_CODES,
+                         frozenset({"scheduler_failed", "installed_command_not_found"}))
         self.assertTrue(CONFIGURATION_ERROR_CODES.isdisjoint(WARNING_CODES))
 
     def test_work_item_warning_names_the_annotation(self) -> None:
@@ -185,6 +188,20 @@ class TestLanguage(unittest.TestCase):
             self.assertIn(code, STOP_CODES)
             self.assertEqual(message(code, named, "en"), english)
             self.assertEqual(message(code, named, "it"), italian)
+
+    def test_the_texts_of_a_missing_absolute_path(self) -> None:
+        """The stop error and the warning of a ledger that finds no absolute path of the
+        installed command name the word of that command, in both languages
+        (command-line.md › Exit codes)."""
+        values = {"program": "ai-effort-ledger"}
+        self.assertEqual(
+            message("installed_command_not_found", values, "en"),
+            "The ledger finds no absolute path of the installed command ai-effort-ledger;"
+            " the scheduled ingestion runs that path.")
+        self.assertEqual(
+            message("installed_command_not_found", values, "it"),
+            "Il ledger non trova un percorso assoluto del comando installato"
+            " ai-effort-ledger; l'acquisizione pianificata esegue quel percorso.")
 
     def test_a_list_value_is_written_as_its_items(self) -> None:
         values = {"command": "report timesheet", "arguments": ["--from", "--to"]}

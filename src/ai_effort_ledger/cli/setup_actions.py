@@ -14,6 +14,7 @@ from ..ingestion import is_development
 from ..ingestion.run import LOCK_FILE, DevelopmentVersion
 from ..language import label, note
 from ..platform import (
+    InstalledProgramNotFound,
     StoreLock,
     carries_word,
     create_entry,
@@ -34,7 +35,7 @@ from . import (
     sources_document,
     sources_text,
 )
-from .arguments import read_native_logs
+from .arguments import PROGRAM, read_native_logs
 from .output import Outcome
 
 
@@ -45,9 +46,11 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
     nested take of the same process (platform.lock › StoreLock). The machine label is read
     once, after the steps, for the document and its text. Where only cron exists, an
     install folder that cron cannot carry stops the command before the guard of its writes
-    (ingestion.md › Frequency)."""
+    (ingestion.md › Frequency); when the ledger finds no absolute path of the installed
+    command there is no folder to check, and step 6 warns."""
     store = resolved_store(context, options.store)
-    if scheduler_kind(context.system, shutil.which) == "cron":
+    if (scheduler_kind(context.system, shutil.which) == "cron"
+            and context.executable is not None):
         check_install_folder(context.executable)  # `before_write` makes the machine identifier
     context.before_write()
     inside = inside_folder(context, store)
@@ -75,7 +78,9 @@ def schedule_show(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `schedule show`: the entry as the scheduler of the operating system
     holds it, or no entry; where only cron exists, also the line to add to the table of
     cron, at the default time, since `show` takes no `--time` (command-line.md › Commands;
-    ingestion.md › Frequency)."""
+    ingestion.md › Frequency). Where only cron exists and the ledger finds no absolute path
+    of the installed command, the line needs that path: the command stops with
+    `installed_command_not_found` (command-line.md › Exit codes)."""
     _, _, store = context.require_setup(options.store)
     kind = scheduler_kind(context.system, shutil.which)
     entry = show_entry(kind, context.run, context.home, context.environ)
@@ -89,14 +94,17 @@ def schedule_show(context: Context, options: argparse.Namespace) -> Outcome:
 def schedule_create(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `schedule create`: the entry created, or the one of the ledger that
     exists replaced. A version with a development mark stops, because the scheduler does
-    not pass the variable that lets such a version write, and a store folder with a word
-    the scheduler cannot carry — the folder of `--store`, or the one the machine
-    configuration records — stops with the code of a wrong value, before anything is
+    not pass the variable that lets such a version write; a ledger that finds no absolute
+    path of the installed command stops with `installed_command_not_found`, and a store
+    folder with a word the scheduler cannot carry — the folder of `--store`, or the one the
+    machine configuration records — stops with the code of a wrong value, before anything is
     written. Where only cron exists nothing is created: the command shows the line to add
     as `schedule show` does and gives `schedule` null, with no `cron_line` in its document
-    (command-line.md › Commands, › JSON documents)."""
+    (command-line.md › Commands, › Exit codes, › JSON documents)."""
     if is_development(context.version):
         raise DevelopmentVersion()
+    if context.executable is None:
+        raise InstalledProgramNotFound(PROGRAM)
     kind = scheduler_kind(context.system, shutil.which)
     store = resolved_store(context, options.store)
     if not carries_word(kind, str(store)):
@@ -133,10 +141,14 @@ def schedule_remove(context: Context, options: argparse.Namespace) -> Outcome:
 
 def _cron_line_of(context: Context, store: Path, time: str) -> str | None:
     """The line to add to the table of cron where only cron exists, None where another
-    scheduler exists; an install folder that cron cannot carry stops the command with the
-    wrong value that names it (ingestion.md › Frequency)."""
+    scheduler exists. The line runs the absolute path of the installed command: a ledger
+    that finds none stops with `InstalledProgramNotFound` before anything is checked, and
+    an install folder that cron cannot carry stops the command with the wrong value that
+    names it (ingestion.md › Frequency; command-line.md › Exit codes)."""
     if scheduler_kind(context.system, shutil.which) != "cron":
         return None
+    if context.executable is None:
+        raise InstalledProgramNotFound(PROGRAM)
     check_install_folder(context.executable)
     return cron_line(context.executable, store, time)
 

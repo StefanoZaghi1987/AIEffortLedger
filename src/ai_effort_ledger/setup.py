@@ -29,6 +29,7 @@ from .configuration.machine import MACHINE_FILE
 from .ingestion import IngestionResult, is_development, run_ingestion
 from .platform import (
     ENTRY_NAME,
+    InstalledProgramNotFound,
     SchedulerEntry,
     SchedulerFailed,
     carries_percent,
@@ -85,13 +86,17 @@ class SetupContext(NamedTuple):
     `refresh_machine` its new machine identifier; `version` goes to the development check of
     the scheduler entry and to `run_ingestion`; `uid` goes to `create_entry` of the
     scheduler; `run` is the only path to a real scheduler program (platform.scheduler).
+    `executable` is the absolute path of the installed command, or None when the ledger
+    finds none, and `program` is the word of that command, the value `program` of the
+    warning `installed_command_not_found`, which the caller gives because `setup` cannot
+    import `cli` (command-line.md › Exit codes).
     """
 
     system: str
     environ: Mapping[str, str]
     home: Path
     now: datetime
-    executable: Path
+    executable: Path | None
     run: Callable[[list[str]], subprocess.CompletedProcess]
     installation: str | None
     ask: Callable[..., str] | None
@@ -100,6 +105,7 @@ class SetupContext(NamedTuple):
     new_uid: Callable[[], str]
     version: str
     uid: int | None
+    program: str
 
 
 class SetupResult(NamedTuple):
@@ -112,7 +118,8 @@ class SetupResult(NamedTuple):
     `entries` and `retention` feed the text output only: the JSON document of setup holds
     `machine`, `store`, `configuration_created`, `schedule`, `cron_line`, and `ingest`
     (command-line.md › JSON documents). `cron_line` is the line where only cron exists and
-    None elsewhere; `schedule` is None there, because cron holds no entry of the ledger.
+    the ledger found the absolute path of the installed command, and None elsewhere;
+    `schedule` is None there, because cron holds no entry of the ledger.
     """
 
     machine: str
@@ -129,7 +136,9 @@ class SetupResult(NamedTuple):
 def check_install_folder(executable: Path) -> None:
     """Stop with the wrong value that names the install folder of the installed command when
     cron cannot carry its path: a `%` after an odd number of backslashes. The callers reach
-    it where only cron exists, before anything is written (ingestion.md › Frequency)."""
+    it where only cron exists and the ledger found the absolute path of the installed
+    command, before anything is written; with no path there is no folder to check, and the
+    callers come not here (ingestion.md › Frequency; command-line.md › Exit codes)."""
     if not carries_percent(str(executable)):
         raise WrongValue(str(executable), str(executable.parent))
 
@@ -143,9 +152,11 @@ def run_setup(options: SetupOptions, context: SetupContext) -> SetupResult:
     writes the machine configuration as a whole and creates the person configuration only
     when the store folder has none; the first ingestion takes the lock of the machine and
     the store itself. Where only cron exists, an install folder that cron cannot carry stops
-    the steps before the first of them writes.
+    the steps before the first of them writes; when the ledger finds no absolute path of the
+    installed command there is no folder to check, and step 6 warns.
     """
-    if scheduler_kind(context.system, shutil.which) == "cron":
+    if (scheduler_kind(context.system, shutil.which) == "cron"
+            and context.executable is not None):
         check_install_folder(context.executable)
     machine_path = Path(machine_folder(context.system, context.environ, context.home))
     machine_path.mkdir(parents=True, exist_ok=True)
@@ -274,21 +285,30 @@ def _scheduled_ingestion(
     """The scheduled ingestion of step 6: the entry is shown, and created only with
     `--schedule yes` or the consent of the person. A version with a development mark shows
     the entry and never creates it, because the scheduler does not pass the variable that
-    lets such a version write. A store folder with a word the scheduler cannot carry stops
-    setup with the wrong value that names the folder and the machine configuration file to
-    fix, before the entry is created (command-line.md › Setup). Where only cron exists no
-    entry exists or is created, whatever the person answers: the line to add to the table of
-    cron is given in place of the entry, and a store word or an install folder that the
-    line cannot carry stops setup with the code of a wrong value (ingestion.md › Frequency).
-    On Windows the entry names the GUI launcher beside the command (`gui_launcher`). When
-    the scheduler ends with an error, the warning `scheduler_failed` is given and setup goes
-    on with the next step."""
+    lets such a version write. When the ledger finds no absolute path of the installed
+    command, the step gives the entry the scheduler holds, or none, gives no line, and asks
+    nothing, because it creates no entry whatever the person answers: the warning
+    `installed_command_not_found` is given and setup goes on with the next step
+    (command-line.md › Setup, › Exit codes). A store folder with a word the scheduler cannot
+    carry stops setup with the wrong value that names the folder and the machine
+    configuration file to fix, before the entry is created (command-line.md › Setup). Where
+    only cron exists no entry exists or is created, whatever the person answers: the line to
+    add to the table of cron is given in place of the entry, and a store word or an install
+    folder that the line cannot carry stops setup with the code of a wrong value
+    (ingestion.md › Frequency). On Windows the entry names the GUI launcher beside the
+    command (`gui_launcher`). When the scheduler ends with an error, the warning
+    `scheduler_failed` is given and setup goes on with the next step."""
     kind = scheduler_kind(context.system, shutil.which)
+    existing = show_entry(kind, context.run, context.home, context.environ)
+    if context.executable is None:
+        # The check comes before those of the store word and of the install folder: with no
+        # path there is no entry and no line that could carry either word.
+        not_found = InstalledProgramNotFound(context.program)
+        return existing, None, [{"code": not_found.code, "values": not_found.values}]
     program = gui_launcher(context.executable) if kind == "windows" else context.executable
     intended = SchedulerEntry(
         ENTRY_NAME, [str(program), "ingest", "--store", str(store_path)],
         entry_time(options.time))
-    existing = show_entry(kind, context.run, context.home, context.environ)
     line = None
     if kind == "cron":
         _refuse_store_word(kind, store_path, context)

@@ -2,9 +2,9 @@
 error, and stop error of `docs/spec/command-line.md`, the labels of titles and states, the
 notes of the reports and of setup, and the help of the commands. A text interpolates the
 values of its code, which are never translated; a code is a stable name, the same in every
-version and every language, and `scheduler_failed` is a stop code and a warning code at
-once. A code may have a second text, a variant of `TEXT_VARIANTS`, for values that its
-first text does not name."""
+version and every language, and `scheduler_failed` and `installed_command_not_found` are a
+stop code and a warning code at once. A code may have a second text, a variant of
+`TEXT_VARIANTS`, for values that its first text does not name."""
 
 from collections.abc import Mapping
 
@@ -75,6 +75,7 @@ WARNING_CODES: frozenset[str] = frozenset({
     "no_key_selected",
     "no_schedule_entry",
     "scheduler_failed",
+    "installed_command_not_found",
     "machine_label_unreadable",
     "native_log_gone",
     "ambiguous_folder",
@@ -90,6 +91,7 @@ CONFIGURATION_ERROR_CODES: frozenset[str] = frozenset({
 STOP_CODES: frozenset[str] = frozenset({
     "lock_unavailable",
     "scheduler_failed",
+    "installed_command_not_found",
     "configuration_unreadable",
     "setup_required",
     "no_local_day",
@@ -268,6 +270,12 @@ _TEXTS: dict[str, dict[str, str]] = {
         "en": "The scheduler program {program} ended with exit code {exit_code}.",
         "it": "L'utilità di pianificazione {program} si è conclusa con il codice di uscita"
               " {exit_code}.",
+    },
+    "installed_command_not_found": {
+        "en": "The ledger finds no absolute path of the installed command {program}; the"
+              " scheduled ingestion runs that path.",
+        "it": "Il ledger non trova un percorso assoluto del comando installato {program};"
+              " l'acquisizione pianificata esegue quel percorso.",
     },
     "machine_label_unreadable": {
         "en": "The store metadata {path} is not readable; the machine is shown by its"

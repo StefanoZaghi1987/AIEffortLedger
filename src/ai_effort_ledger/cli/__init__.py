@@ -75,10 +75,11 @@ class Context(NamedTuple):
     """What one run of the command reads from the machine it runs on and from the process
     that started it: the system and its environment, the home of the person, the instant of
     the run, the maker of machine identifiers, the call of a scheduler program, the
-    absolute path of the installed command, the installation identifier, the questions to
-    the person when the standard input is a terminal, the adapters of the agent tools, the
-    time zone of the operating system, the version of the ledger, and the user identifier
-    where the system has one.
+    absolute path of the installed command, or None when the ledger finds none
+    (`_installed_executable`), the installation identifier, the questions to the person
+    when the standard input is a terminal, the adapters of the agent tools, the time zone of
+    the operating system, the version of the ledger, and the user identifier where the
+    system has one.
 
     `cli` builds the `SetupContext` of setup from it, and passes `version` to
     `run_ingestion` and to `ledger_event`, because every event names the version that wrote
@@ -91,7 +92,7 @@ class Context(NamedTuple):
     now: datetime
     new_uid: Callable[[], str]
     run: Callable[[list[str]], subprocess.CompletedProcess]
-    executable: Path
+    executable: Path | None
     installation: str | None
     ask: Callable[[str], str] | None
     adapters: Sequence[Adapter]
@@ -116,6 +117,7 @@ class Context(NamedTuple):
             new_uid=self.new_uid,
             version=self.version,
             uid=self.uid,
+            program=PROGRAM,
         )
 
     def require_setup(
@@ -402,11 +404,12 @@ def _person_language(
 def _running_context() -> Context:
     """The context of the running process: the system and its environment, the home of the
     person, the instant of the run, the maker of machine identifiers, the call of a
-    scheduler program, the installed command (`_installed_executable`), the installation
-    identifier of the system, the questions to the person when the standard input is a
-    terminal (`_is_terminal`) — none when the process has no standard input, as under the
-    GUI launcher — the adapters of the agent tools, the time zone of the operating system,
-    the version of the ledger, and the user identifier where the system has one."""
+    scheduler program, the absolute path of the installed command, or None when the ledger
+    finds none (`_installed_executable`), the installation identifier of the system, the
+    questions to the person when the standard input is a terminal (`_is_terminal`) — none
+    when the process has no standard input, as under the GUI launcher — the adapters of the
+    agent tools, the time zone of the operating system, the version of the ledger, and the
+    user identifier where the system has one."""
     system = running_system()
     environ = os.environ
     return Context(
@@ -461,18 +464,21 @@ def _console_mode(descriptor: int) -> bool:
     return bool(get_mode(handle, ctypes.byref(ctypes.c_uint())))
 
 
-def _installed_executable(which: Callable[[str], str | None], started: str) -> Path:
+def _installed_executable(which: Callable[[str], str | None], started: str) -> Path | None:
     """The absolute path of the installed command that the entry of the scheduled
     ingestion carries (ingestion.md › Frequency): the command that `which` finds on the
-    PATH of the machine, else the path that started the process, resolved, when
-    `sys.argv[0]` is a path, else the bare name of the program."""
+    PATH of the machine, when its answer is an absolute path — the entry runs an absolute
+    path alone, so a relative answer of a relative folder of the PATH is no path —, else
+    the path that started the process, resolved, when `sys.argv[0]` is a file; None when
+    neither gives a path, and the commands that need the path stop with
+    `installed_command_not_found`."""
     found = which(PROGRAM)
-    if found is not None:
+    if found is not None and Path(found).is_absolute():
         return Path(found)
     given = Path(started)
     if given.is_file():
         return given.resolve()
-    return Path(PROGRAM)
+    return None
 
 
 def _run_program(words: list[str]) -> subprocess.CompletedProcess:
