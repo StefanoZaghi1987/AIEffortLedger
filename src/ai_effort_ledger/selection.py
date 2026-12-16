@@ -34,8 +34,9 @@ class Selection(NamedTuple):
     annotations of an interval that intersect the period and the annotations of a session, at
     any instant, without the cancelled ones. `retractions` holds every retraction of the
     store, also a retracted one, and `cancelled` the keys that the retractions cancel.
-    `segments`, `broken`, and `newer` are the state of the store that the report record
-    shows; `warnings` holds the code and the values of every warning.
+    `segments` and `broken` are the state of the store that the report record shows, and
+    `newer` whether a line of a newer schema version is among the lines that the report reads;
+    `warnings` holds the code and the values of every warning.
     """
 
     first: date
@@ -69,12 +70,18 @@ def select(
     whose interval intersects the period; the retractions, the purges, and the annotations
     of a session are the ones of any instant. Every session among the ones selected that
     `held_back` names warns that its events are not complete yet.
+
+    A line of a newer schema version warns once when it is among the lines that the report
+    reads (`event-schema.md` › Encoding): its `timestamp`, its interval, or its `day` is in the
+    period, it is of a session that the report reads, or it is a retraction or a purge, of any
+    instant, or an annotation of a session that the report reads. A newer line of another
+    period, of a session that the report does not read, gives none.
     """
     index.update(store_folder)
     purges = PurgeSet.from_events(index.purge_events())
     start, end = _period(days, first, last)
     margin = timedelta(seconds=max(parameters.stale_limit, parameters.idle_gap))
-    _sessions, given = index.sessions_and_events(start - margin, end + margin, purges=purges)
+    sessions, given = index.sessions_and_events(start - margin, end + margin, purges=purges)
     bookkeeping = index.bookkeeping(purges=purges)
     retractions = [event for event in bookkeeping if event["kind"] == "retraction"]
     cancelled_keys = cancelled(retractions)
@@ -91,12 +98,17 @@ def select(
                        and event_key(event) not in cancelled_keys)
     annotations.sort(key=lambda event: (event["timestamp"], event_order(event)))
     broken = index.broken_lines()
-    newer = index.has_newer()
+    day_names = _day_names(first, last)
+    read_sessions = {session_id for _, session_id in sessions}
+    newer = (index.newer_between(start, end, day_names)
+             or index.newer_in(read_sessions, None)
+             or index.newer_in(None, ("retraction", "purge"))
+             or index.newer_in(read_sessions, ("annotation",)))
     return Selection(
         first,
         last,
         session_events,
-        index.confirmations_of(_day_names(first, last), purges=purges),
+        index.confirmations_of(day_names, purges=purges),
         manual_entries,
         annotations,
         retractions,

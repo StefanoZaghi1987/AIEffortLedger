@@ -351,6 +351,58 @@ class TestLineStates(unittest.TestCase):
             self.assertTrue(index.has_newer())
             index.close()
 
+    def test_a_left_out_line_keeps_its_columns(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            _write_segment(store_folder, _line(
+                "2026-11-30T11:00:00.000Z", "uid-ahead", INGESTED, session_id="s-1",
+                schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind"))
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            rows = index._connect().execute(
+                "SELECT state, newer, timestamp, kind, session_id FROM lines").fetchall()
+            self.assertEqual(rows, [("left_out", 1, "2026-11-30T11:00:00.000Z",
+                                     "invented_kind", "s-1")])
+            index.close()
+
+    def test_newer_between_reads_the_instant_the_interval_the_day_and_the_kinds(self) -> None:
+        # a newer manual entry whose interval meets the period, another whose `day` is the
+        # 600th name of the days (the second chunk), and nothing for an empty set of kinds
+        newer = events.SCHEMA_VERSION + 1
+        days = [(date(2025, 1, 1) + timedelta(days=step)).isoformat() for step in range(600)]
+        with support.TemporaryFolder() as store_folder:
+            _write_segment(store_folder, _line(
+                "2026-11-01T10:00:00.000Z", "uid-interval", INGESTED, schema_version=newer,
+                kind="manual_entry", manual_mode="invented_mode",
+                start="2026-11-29T22:00:00.000Z", end="2026-11-30T01:00:00.000Z")
+                + _line("2026-11-01T10:00:00.000Z", "uid-day", INGESTED, schema_version=newer,
+                        kind="invented_kind", day=days[-1]))
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            self.assertTrue(index.newer_between(DAY_START, DAY_END, []))
+            self.assertTrue(index.newer_between(DAY_START, DAY_END, [], ["manual_entry"]))
+            self.assertFalse(index.newer_between(DAY_START, DAY_END, [], ["invented_kind"]))
+            self.assertFalse(index.newer_between(DAY_START, DAY_END, days, []))
+            self.assertTrue(index.newer_between(TWO_DAYS_START, DAY_START, days,
+                                                ["invented_kind"]))
+            self.assertFalse(index.newer_between(TWO_DAYS_START, DAY_START, days[:-1]))
+            index.close()
+
+    def test_a_left_out_kind_that_is_no_text_leaves_its_column_empty(self) -> None:
+        # a newer schema version can give `kind` another type: the line stays left out and
+        # the column of the index stays empty
+        with support.TemporaryFolder() as store_folder:
+            _write_segment(store_folder, _line(
+                "2026-11-30T11:00:00.000Z", "uid-ahead", INGESTED, session_id="s-1",
+                schema_version=events.SCHEMA_VERSION + 1, kind={"invented": 1}))
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            rows = index._connect().execute(
+                "SELECT state, kind, session_id FROM lines").fetchall()
+            self.assertEqual(rows, [("left_out", None, "s-1")])
+            self.assertTrue(index.newer_in(["s-1"], None))
+            self.assertFalse(index.newer_in(["s-1"], ["annotation"]))
+            index.close()
+
 
 class TestReads(unittest.TestCase):
     """A read gives a copy of the key only when no purge blocks it (ingestion.md › Store)."""

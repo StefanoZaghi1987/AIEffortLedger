@@ -159,6 +159,13 @@ def _event_text(event: Event) -> str:
     return json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def _text_of(value: object) -> str | None:
+    """The value for a text column of a left-out line, or None when it is no text: a newer
+    schema version can give a field with a fixed set of values, such as `kind`, a value of
+    another type."""
+    return value if isinstance(value, str) else None
+
+
 def _result_order(event: Event) -> tuple:
     """The order of an event in the results of the queries: by timestamp, then by the key order
     that the tie-breaks use (`event-schema.md` › Keys and invariants)."""
@@ -264,6 +271,63 @@ class LocalIndex:
         connection = self._connect()
         row = connection.execute("SELECT 1 FROM lines WHERE newer = 1 LIMIT 1").fetchone()
         return row is not None
+
+    def newer_between(
+        self,
+        start: datetime,
+        end: datetime,
+        days: Iterable[str],
+        kinds: Iterable[str] | None = None,
+    ) -> bool:
+        """Whether the index holds a line of a newer schema version, of any state, of one of
+        the kinds, whose `timestamp` or interval meets the period, or whose `day` is one of
+        the days: the names of the days of the period, because a day of the person is no range
+        of UTC instants. The period holds its start instant and excludes its end instant;
+        `kinds` `None` means any kind, and an empty iterable none. The days go into the
+        statements in chunks of 500, so a period of any length reads its lines."""
+        wanted = None if kinds is None else set(kinds)
+        if wanted is not None and not wanted:
+            return False
+        lower, upper = format_instant(start), format_instant(end)
+        selections = [(" AND ((timestamp >= ? AND timestamp < ?)"
+                       " OR (\"start\" < ? AND \"end\" > ?))", (lower, upper, upper, lower))]
+        selections.extend(_chunks(" AND day IN (", sorted(set(days))))
+        connection = self._connect()
+        with self._read_transaction(connection):
+            for clause, values in selections:
+                for (kind,) in connection.execute(
+                        "SELECT kind FROM lines WHERE newer = 1" + clause, values):
+                    if wanted is None or kind in wanted:
+                        return True
+        return False
+
+    def newer_in(
+        self,
+        sessions: Iterable[str] | None,
+        kinds: Iterable[str] | None,
+    ) -> bool:
+        """Whether the index holds a line of a newer schema version, of any state, of one of
+        the kinds and of one of the sessions, by their identifiers. The session of a line is
+        its `session_id`, or the session that an annotation of a session `annotates`; a
+        left-out line is a line of the session that it shows. `None` means any session or any
+        kind, and an empty iterable none."""
+        wanted_sessions = None if sessions is None else set(sessions)
+        wanted_kinds = None if kinds is None else set(kinds)
+        if wanted_sessions == set() or wanted_kinds == set():
+            return False
+        rows = self._connect().execute(
+            "SELECT kind, session_id, event FROM lines WHERE newer = 1")
+        for kind, session_id, event in rows:
+            if wanted_kinds is not None and kind not in wanted_kinds:
+                continue
+            if wanted_sessions is None or session_id in wanted_sessions:
+                return True
+            if kind == "annotation" and event is not None:
+                annotates = json.loads(event).get("annotates")
+                annotated = annotates.get("session_id") if isinstance(annotates, dict) else None
+                if isinstance(annotated, str) and annotated in wanted_sessions:
+                    return True
+        return False
 
     def has_key(self, key: EventKey, purges: PurgeSet) -> bool:
         """Whether the index holds a copy of the key that no purge blocks; it is False when
@@ -669,11 +733,23 @@ class LocalIndex:
         return IndexUpdate(lines_read, broken, newer)
 
     def _row(self, segment: str, line: SegmentLine, decoded: Decoded) -> tuple:
-        """The values of one line for the `lines` table: an event with its fields, a broken or
-        left-out line with none of them."""
-        if decoded.state != "event":
+        """The values of one line for the `lines` table: an event with its fields; a left-out
+        line with the fields that it shows of its instant, its day, its interval, and its
+        session, and the JSON of them, but no key, so that only the reads of a newer schema
+        version find it; a broken line with none of them."""
+        if decoded.state == "broken":
             return (segment, line.offset, line.number, decoded.state, decoded.newer,
                     None, None, None, None, None, None, None, None, None, None, None, None)
+        if decoded.state == "left_out":
+            known = decoded.known
+            source, tool, session_id, kind, timestamp, ingested_at, day, start, end = (
+                _text_of(known.get(name)) for name in (
+                    "source", "tool", "session_id", "kind", "timestamp", "ingested_at", "day",
+                    "start", "end"))
+            return (
+                segment, line.offset, line.number, decoded.state, decoded.newer,
+                None, source, tool, session_id, kind, timestamp, ingested_at, day, start, end,
+                None, _event_text(known))
         event = decoded.event
         return (
             segment, line.offset, line.number, decoded.state, decoded.newer,

@@ -337,6 +337,59 @@ class SelectionTests(unittest.TestCase):
                           given.warnings)
             self.assertIn({"code": "newer_schema_version", "values": {}}, given.warnings)
 
+    def test_a_newer_line_far_from_the_report_gives_no_warning(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            inside = _event("2026-11-30T10:00:00.000Z", "uid-inside")
+            away = _event("2026-11-20T10:00:00.000Z", "uid-away", session_id=OTHER_SESSION,
+                          schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind")
+            _write(store_folder, [inside, away])
+            given = _select(store_folder)
+            self.assertFalse(given.newer)
+            self.assertNotIn({"code": "newer_schema_version", "values": {}}, given.warnings)
+
+    def test_a_period_with_no_session_reads_no_newer_line(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            away = _event("2026-11-20T10:00:00.000Z", "uid-away", session_id=OTHER_SESSION,
+                          schema_version=events.SCHEMA_VERSION + 1, kind="invented_kind")
+            _write(store_folder, [away])
+            given = _select(store_folder)       # the report reads no session: an empty set
+            self.assertFalse(given.newer)
+            self.assertNotIn({"code": "newer_schema_version", "values": {}}, given.warnings)
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            self.assertFalse(index.newer_in((), None))    # no session: none of them
+            self.assertTrue(index.newer_in(None, None))   # `None`: any session
+            index.close()
+
+    def test_a_newer_line_read_at_any_instant_or_in_the_margin_warns(self) -> None:
+        newer = {"schema_version": events.SCHEMA_VERSION + 1}
+        september = "2026-09-10T10:00:00.000Z"
+        inside = _event("2026-11-30T10:00:00.000Z", "uid-inside")
+        retracted = {"source": "example_tool", "native_id": "native-uid-inside"}
+        cases = {
+            "retraction": _declared(september, "uid-retraction", kind="retraction",
+                                    retracts=retracted, **newer),
+            "annotation": _declared(september, "uid-annotation", kind="annotation",
+                                    project="project-a",
+                                    annotates={"tool": TOOL, "session_id": SESSION}, **newer),
+            "margin": _event("2026-12-01T01:00:00.000Z", "uid-ahead", kind="invented_kind",
+                             **newer),
+        }
+        for name, case in cases.items():
+            with self.subTest(name):
+                with support.TemporaryFolder() as store_folder:
+                    _write(store_folder, [inside, case])
+                    given = _select(store_folder)
+                    self.assertTrue(given.newer)
+                    self.assertIn({"code": "newer_schema_version", "values": {}}, given.warnings)
+        # "day": a newer line of no session whose `day` is the day of the report and whose
+        # instant is in September warns; the same line on the day before does not
+        for day, warns in (("2026-11-30", True), ("2026-11-29", False)):
+            with self.subTest("day", day=day), support.TemporaryFolder() as store_folder:
+                _write(store_folder, [inside, _declared(september, "uid-day",
+                                                        kind="invented_kind", day=day, **newer)])
+                self.assertEqual(_select(store_folder).newer, warns)
+
     def test_empty_index_gives_same_selection(self) -> None:
         # a report with an empty index gives the same figures as one with an index that
         # an earlier update filled

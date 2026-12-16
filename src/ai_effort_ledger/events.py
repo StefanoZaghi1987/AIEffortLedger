@@ -304,16 +304,21 @@ def encode_event(event: Event) -> bytes:
 
 
 class Decoded(NamedTuple):
-    """The reading of one line: its state, the event when there is one, and whether it is newer.
+    """The reading of one line: its state, the event when there is one, whether it is newer,
+    and the fields that this schema knows of it.
 
     The state is `"event"` for an event this schema reads, `"left_out"` for an event of a newer
     schema version that holds a kind or a value this schema does not know, and `"broken"` for a
-    line that is not a valid event of any schema version.
+    line that is not a valid event of any schema version. `known` is the event itself for the
+    state `"event"`; for a left-out line, the fields of `FIELDS` whose value passes its check of
+    `ENCODINGS`, so that a reader can tell its instant, its day, and its session; `None` for a
+    broken line.
     """
 
     state: str
     event: Event | None
     newer: bool
+    known: Event | None = None
 
 
 def decode_line(data: bytes) -> Decoded:
@@ -327,7 +332,9 @@ def decode_line(data: bytes) -> Decoded:
     number — because a new schema version never changes the encoding of a field, so no schema
     version reads such a line. An event of a newer schema version keeps the fields this schema
     knows and drops the others; an unknown kind or fixed value leaves it out, and the line marks
-    itself newer (ADR 0023).
+    itself newer (ADR 0023). A left-out line keeps in `known` the fields this schema knows whose
+    value has the shape of the table; a field of another shape is dropped, and the line stays
+    left out.
     """
     try:
         parsed = json.loads(data)
@@ -349,13 +356,17 @@ def decode_line(data: bytes) -> Decoded:
         value = parsed[field]
         if not isinstance(value, str) or value not in values:
             state = "left_out" if newer else "broken"
-    if state != "event":
-        return Decoded(state, None, newer)
+    if state == "broken":
+        return Decoded("broken", None, newer)
+    if state == "left_out":
+        shown = {key: value for key, value in parsed.items()
+                 if key in FIELDS and (key not in ENCODINGS or ENCODINGS[key](value))}
+        return Decoded(state, None, newer, shown)
     for field, check in ENCODINGS.items():
         if field in parsed and not check(parsed[field]):
             return Decoded("broken", None, newer)
     known = {key: value for key, value in parsed.items() if key in FIELDS}
-    return Decoded(state, known, newer)
+    return Decoded(state, known, newer, known)
 
 
 @dataclass(frozen=True)

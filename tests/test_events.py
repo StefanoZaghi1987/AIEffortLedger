@@ -256,6 +256,17 @@ class TestEvents(unittest.TestCase):
         self.assertTrue(decoded.newer)
         self.assertIsNone(decoded.event)
 
+    def test_a_left_out_line_keeps_the_fields_it_shows_in_known(self) -> None:
+        decoded = events.decode_line(
+            events.encode_event(sample_event(schema_version=NEWER, kind="daydream",
+                                             writer_version=1)))
+        self.assertEqual((decoded.state, decoded.event), ("left_out", None))
+        self.assertEqual(decoded.known["timestamp"], sample_event()["timestamp"])
+        self.assertEqual(decoded.known["kind"], "daydream")  # the column of the index
+        self.assertNotIn("writer_version", decoded.known)   # another shape: dropped
+        read = events.decode_line(events.encode_event(sample_event()))
+        self.assertEqual(read.known, read.event)
+
     def test_event_uid_that_is_not_text_is_broken(self) -> None:
         for value in (7, ["u-1"], {"u": 1}):
             self._broken_of(event_uid=value)
