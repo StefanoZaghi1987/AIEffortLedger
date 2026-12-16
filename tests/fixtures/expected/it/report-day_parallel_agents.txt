@@ -14,7 +14,7 @@ unità di lavoro  tempo persona  tempo agente  rapporto di parallelismo  tempo b
 
 Le classi di attività dei progetti e delle unità di lavoro non sempre si sommano a quelle della persona.
 
-quota di avvio non nota  0.00
+quota di modalità di avvio non nota  0.00
 
 tempo persona alle soglie di inattività
 soglia di inattività  tempo persona

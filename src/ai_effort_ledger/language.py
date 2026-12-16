@@ -434,7 +434,7 @@ _LABELS: dict[str, dict[str, str]] = {
     "inferred_human_share": {"en": "Inferred human share", "it": "quota umana dedotta"},
     "inferred_agent_share": {"en": "Inferred agent share", "it": "quota agente dedotta"},
     "unknown_invocation_share": {"en": "Unknown invocation share",
-                                 "it": "quota di avvio non nota"},
+                                 "it": "quota di modalità di avvio non nota"},
     "human_time_at_idle_gaps": {"en": "Human time at idle gaps",
                                 "it": "tempo persona alle soglie di inattività"},
     "idle_gap": {"en": "Idle gap", "it": "soglia di inattività"},
@@ -714,7 +714,7 @@ _HELP: dict[str, dict[str, str]] = {
     },
     "help_option_minimum_attention": {
         "en": "the minimum attention time of the figures",
-        "it": "il tempo di attenzione minima delle figure",
+        "it": "l'attenzione minima delle figure",
     },
     "help_option_stale_limit": {
         "en": "the stale limit of the figures",

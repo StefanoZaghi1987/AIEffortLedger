@@ -260,7 +260,8 @@ class TestLanguage(unittest.TestCase):
             "total": ("Total", "totale"),
             "inferred_human_share": ("Inferred human share", "quota umana dedotta"),
             "inferred_agent_share": ("Inferred agent share", "quota agente dedotta"),
-            "unknown_invocation_share": ("Unknown invocation share", "quota di avvio non nota"),
+            "unknown_invocation_share": ("Unknown invocation share",
+                                         "quota di modalità di avvio non nota"),
             "human_time_at_idle_gaps": ("Human time at idle gaps",
                                         "tempo persona alle soglie di inattività"),
             "person_only": ("Person only", "solo persona"),
@@ -306,6 +307,19 @@ class TestLanguage(unittest.TestCase):
         for key, (english, italian) in cases.items():
             self.assertEqual(label(key, "en"), english, key)
             self.assertEqual(label(key, "it"), italian, key)
+
+    def test_two_italian_texts_use_the_glossary_terms(self) -> None:
+        """The Italian help of --minimum-attention and the Italian label of the unknown
+        invocation share hold the Italian of their glossary terms."""
+        root = Path(__file__).resolve().parents[1]
+        glossary = (root / "GLOSSARY.md").read_text(encoding="utf-8")
+        self.assertIn(_italian_of(glossary, "Minimum attention time"),
+                      help_text("help_option_minimum_attention", "it"))
+        self.assertIn(_italian_of(glossary, "Invocation"), label("unknown_invocation_share", "it"))
+        self.assertEqual(help_text("help_option_minimum_attention", "it"),
+                         "l'attenzione minima delle figure")
+        self.assertEqual(label("unknown_invocation_share", "it"),
+                         "quota di modalità di avvio non nota")
 
     def test_labels_of_the_differences(self) -> None:
         """The labels of the two sections that a report against a frozen report adds, and

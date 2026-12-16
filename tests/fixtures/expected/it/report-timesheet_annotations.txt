@@ -4,7 +4,7 @@ Alpha     Story One            0:01                       0:01                  
 Beta      Story Two            0:01                       0:01                             0.00                  0.00
 totale                         0:02                       0:02
 
-quota di avvio non nota  0.00
+quota di modalità di avvio non nota  0.00
 
 tempo persona alle soglie di inattività
 soglia di inattività  tempo persona

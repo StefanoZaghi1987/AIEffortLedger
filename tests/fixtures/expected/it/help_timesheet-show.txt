@@ -14,7 +14,7 @@ opzioni:
   --language {en,it}              la lingua dell'output
   -h, --help                      mostra questo aiuto ed esce
   --idle-gap DURATA               la soglia di inattività delle figure, per esempio 10min
-  --minimum-attention DURATA      il tempo di attenzione minima delle figure
+  --minimum-attention DURATA      l'attenzione minima delle figure
   --stale-limit DURATA            il limite di stallo delle figure
   --headless-prompts {yes,no}     se le figure contano i prompt headless come segnali umani
   --timesheet-granularity DURATA  la granularità della proposta del registro attività

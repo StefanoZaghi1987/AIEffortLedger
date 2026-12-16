@@ -7,7 +7,7 @@ tempo agente  0:05
 rapporto di parallelismo  1.00
 arco di presenza  0:00
 
-quota di avvio non nota  0.00
+quota di modalità di avvio non nota  0.00
 
 tempo persona alle soglie di inattività
 soglia di inattività  tempo persona
