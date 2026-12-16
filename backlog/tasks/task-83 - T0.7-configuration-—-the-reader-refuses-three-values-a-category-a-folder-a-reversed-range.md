@@ -3,9 +3,10 @@ id: TASK-83
 title: >-
   T0.7: configuration — the reader refuses three values: a category, a folder, a
   reversed range
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:22'
+updated_date: '2026-12-16 08:18'
 labels: []
 milestone: m-10
 dependencies: []
@@ -38,3 +39,9 @@ Execute Task T0.7 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-15, Q-35, Q-38; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.7: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings. After the merge: suite 1051 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

@@ -11,7 +11,7 @@ from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from ..language import LANGUAGES
-from .forms import is_day, is_hour, is_offset_instant
+from .forms import is_absolute_folder, is_category, is_day, is_hour, is_offset_instant
 from .values import (
     ConfigurationUnreadable,
     ReportParameters,
@@ -384,7 +384,9 @@ def _work_item(entry: dict[str, object], path: Path, line: int) -> WorkItemName:
 
 
 def _identity_rule(entry: dict[str, object], path: Path, line: int) -> IdentityRule:
-    """One identity rule, whose conditions it matches, at least one of them."""
+    """One identity rule, whose conditions it matches, at least one of them: a folder is
+    an absolute folder (configuration.md › Matching), and a `to` does not come before its
+    `from` (configuration.md › Format)."""
     rule = IdentityRule(
         project=_text(entry, "project", path, line),
         repository=_optional_text(entry, "repository", path, line),
@@ -397,13 +399,20 @@ def _identity_rule(entry: dict[str, object], path: Path, line: int) -> IdentityR
     conditions = (rule.repository, rule.folder, rule.branch, rule.first, rule.last)
     if all(condition is None for condition in conditions):
         raise ConfigurationUnreadable(path, line)
+    if rule.folder is not None and not is_absolute_folder(rule.folder):
+        raise ConfigurationUnreadable(path, line)
+    if rule.first is not None and rule.last is not None and rule.last < rule.first:
+        raise ConfigurationUnreadable(path, line)
     return rule
 
 
 def _category_rule(entry: dict[str, object], path: Path, line: int) -> CategoryRule:
-    """One category rule: a pattern of tool names and the tool category it gives."""
-    return CategoryRule(_text(entry, "tool", path, line), _text(entry, "category", path, line),
-                        line)
+    """One category rule: a pattern of tool names and the tool category it gives, one of
+    the eight tool categories of the event schema (configuration.md › Format)."""
+    category = _text(entry, "category", path, line)
+    if not is_category(category):
+        raise ConfigurationUnreadable(path, line)
+    return CategoryRule(_text(entry, "tool", path, line), category, line)
 
 
 def _preferred_remotes(data: dict[str, object], path: Path, text: str) -> list[str]:

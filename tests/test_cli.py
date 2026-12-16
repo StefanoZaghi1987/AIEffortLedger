@@ -2937,6 +2937,26 @@ class TestStoreActions(unittest.TestCase):
                              "The value 2026-12-01T00:00 is not valid for --from.")
             self.assertEqual((world.store / PERSON_FILE).read_bytes(), before)
 
+    def test_config_add_refuses_a_relative_folder_and_a_reversed_range(self) -> None:
+        """`config add` refuses a relative folder, naming `--folder`, and a `--to` that
+        comes before `--from`, naming `--to`, with the exit code 2, and leaves the file as
+        it was (configuration.md › Writes)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            before = (world.store / PERSON_FILE).read_bytes()
+            for words, key, value in (
+                    (["--folder", "Work"], "--folder", "Work"),
+                    (["--from", "2026-12-05", "--to", "2026-12-01"], "--to", "2026-12-01")):
+                with self.subTest(key=key):
+                    code, shown, error = run_action(
+                        world, ["config", "add", "identity-rule", "--project", "alpha",
+                                *words, "--json"])
+                    self.assertEqual(code, 2, error)
+                    self.assertEqual(json.loads(shown)["error"]["values"],
+                                     {"key": key, "value": value})
+                    self.assertEqual((world.store / PERSON_FILE).read_bytes(), before)
+
     def test_index_rebuild_counts(self) -> None:
         with support.TemporaryFolder() as base:
             world = build_world(base)

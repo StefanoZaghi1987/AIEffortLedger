@@ -9,7 +9,7 @@ from unittest import mock
 
 import support
 from ai_effort_ledger import configuration, events
-from ai_effort_ledger.configuration import values, writes
+from ai_effort_ledger.configuration import forms, values, writes
 from ai_effort_ledger.platform import salted_hash
 from ai_effort_ledger.store import files as store_files
 
@@ -718,6 +718,58 @@ class TestConfiguration(unittest.TestCase):
                 configuration.read_person_configuration(folder)
         self.assertEqual(stopped.exception.values, {"path": str(path), "line": 1})
 
+    def test_a_category_outside_the_eight_is_unreadable(self) -> None:
+        """A category rule gives one of the eight tool categories of the event schema;
+        any other category makes the file unreadable at the line of the entry
+        (configuration.md › Format)."""
+        with support.TemporaryFolder() as folder:
+            path = folder / "configuration.toml"
+            path.write_text(_RULES.replace('category = "web"', 'category = "paint"'),
+                            encoding="utf-8")
+            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                configuration.read_person_configuration(folder)
+        self.assertEqual(stopped.exception.values["line"], 17)
+
+    def test_a_relative_folder_in_a_rule_is_unreadable(self) -> None:
+        """A folder in a rule is an absolute folder: it starts at `/` or `\\`, at a drive
+        letter and a separator, or at the server of a UNC path; a relative folder makes
+        the file unreadable at the line of the entry (configuration.md › Matching)."""
+        for folder in ("home/u", "Work", "D:Work", "./x", "../Work"):
+            with self.subTest(folder=folder), support.TemporaryFolder() as work:
+                path = work / "configuration.toml"
+                path.write_text(_RULES.replace('branch = "release-*"\n',
+                                               f'branch = "release-*"\nfolder = "{folder}"\n'),
+                                encoding="utf-8")
+                with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                    configuration.read_person_configuration(work)
+                self.assertEqual(stopped.exception.values["line"], 10)
+        for kept in ("/home/u", r"\home\u", r"D:\Work", "D:/Work", r"\\server\share\x"):
+            self.assertTrue(configuration.is_absolute_folder(kept), kept)
+
+    def test_a_to_before_its_from_is_unreadable(self) -> None:
+        """An entry whose `to` comes before its `from` makes the file unreadable at the
+        line of the entry (configuration.md › Format)."""
+        with support.TemporaryFolder() as work:
+            path = work / "configuration.toml"
+            path.write_text(_RULES.replace("2026-01-01", "2027-01-05"), encoding="utf-8")
+            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                configuration.read_person_configuration(work)
+            self.assertEqual(stopped.exception.values["line"], 10)
+
+    def test_config_add_refuses_a_relative_folder_and_a_reversed_range(self) -> None:
+        """Before it appends, the append checks an absolute folder and a `to` that does
+        not come before its `from`; a wrong value leaves the file as it was
+        (configuration.md › Writes)."""
+        with support.TemporaryFolder() as work:
+            path = work / "configuration.toml"
+            path.write_text("", encoding="utf-8")
+            for values in ({"project": "example-product", "folder": "Work"},
+                           {"project": "example-product", "from": "2026-12-05",
+                            "to": "2026-12-01"}):
+                with self.subTest(values=values), self.assertRaises(configuration.WrongValue):
+                    configuration.append_entry(work, work / "lock", "identity_rule", values)
+                self.assertEqual(path.read_text(encoding="utf-8"), "")
+
 
 class TestConfigurationWrites(unittest.TestCase):
     """The writes of the configuration follow the specification: the entry that the
@@ -890,7 +942,7 @@ class TestConfigurationWrites(unittest.TestCase):
     def test_category_constant_equals_events(self) -> None:
         # the copied constant equals events.FIXED_VALUES["tool_category"]; the test
         # imports both modules, the package does not
-        self.assertEqual(writes.TOOL_CATEGORIES, events.FIXED_VALUES["tool_category"])
+        self.assertEqual(forms.TOOL_CATEGORIES, events.FIXED_VALUES["tool_category"])
 
     def test_store_escaper_equals_the_writes_escaper(self) -> None:
         """The escaper of the store metadata writes the same TOML basic string as the one

@@ -6,7 +6,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from ..platform import StoreLock
-from .forms import is_day, is_hour, is_offset_instant
+from .forms import (
+    is_absolute_folder,
+    is_category,
+    is_day,
+    is_day_range,
+    is_hour,
+    is_offset_instant,
+)
 from .person import PERSON_FILE, read_person_configuration
 
 ENTRY_KEYS: dict[str, tuple[str, ...]] = {
@@ -18,12 +25,6 @@ ENTRY_KEYS: dict[str, tuple[str, ...]] = {
     "category_rule": ("tool", "category"),
 }
 """The keys of each entry of the person configuration, in the order of the file."""
-
-TOOL_CATEGORIES: frozenset[str] = frozenset(
-    {"edit", "execute", "read", "search", "web", "delegate", "decide", "other"})
-"""The tool categories of the event schema, copied from `events.FIXED_VALUES`, because
-`configuration` does not depend on `events`; the test that imports both modules keeps the
-copy equal to the original."""
 
 _START_INSTANT = "1970-01-01T00:00:00Z"
 _START_DAY = "1970-01-01"
@@ -72,10 +73,11 @@ def append_entry(
     return the values of the entry as written (configuration.md › Writes).
 
     Every value is checked before the file changes; a value of no format stops with
-    WrongValue. The lock of the store is held while the file is appended and read again;
-    when the read of the whole file fails, the earlier bytes go back and the error of the
-    read stops the command. The command line normalizes the values it holds before it
-    calls this, so a value arrives in its final form.
+    WrongValue, and so does a `to` that comes before its `from`, on `to`. The lock of the
+    store is held while the file is appended and read again; when the read of the whole
+    file fails, the earlier bytes go back and the error of the read stops the command. The
+    command line normalizes the values it holds before it calls this, so a value arrives
+    in its final form.
     """
     keys = ENTRY_KEYS.get(entry)
     if keys is None:
@@ -84,6 +86,8 @@ def append_entry(
         if key not in keys:
             raise WrongValue(key, values[key])
         _check(entry, key, values[key])
+    if "from" in values and "to" in values and not is_day_range(values["from"], values["to"]):
+        raise WrongValue("to", values["to"])
     text = _entry_text(entry, values)
     path = store_folder / PERSON_FILE
     with StoreLock(lock_path):
@@ -142,11 +146,6 @@ def _is_zone(value: str) -> bool:
     return True
 
 
-def _is_category(value: str) -> bool:
-    """Whether the value is a tool category of the event schema."""
-    return value in TOOL_CATEGORIES
-
-
 def _is_text(value: str) -> bool:
     """Whether the value is a non-empty text, which the reader of an entry accepts."""
     return bool(value)
@@ -160,12 +159,12 @@ _CHECKS: dict[str, dict[str, Callable[[str], bool]]] = {
     "identity_rule": {
         "project": _is_text,
         "repository": _is_text,
-        "folder": _is_text,
+        "folder": is_absolute_folder,
         "branch": _is_text,
         "from": is_day,
         "to": is_day,
     },
-    "category_rule": {"tool": _is_text, "category": _is_category},
+    "category_rule": {"tool": _is_text, "category": is_category},
 }
 """The check of each key of each entry; a key of the values that no entry holds checks
 nothing and raises WrongValue."""
