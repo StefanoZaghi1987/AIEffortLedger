@@ -4630,7 +4630,8 @@ class TestReportActions(support.FixtureStores):
         for day in (days[0], days[2]):
             self.assertEqual(day, {
                 "day": day["day"], "state": "measured_day", "total": 0,
-                "measured_total": 0, "unknown_invocation_share": 0.0, "entries": [],
+                "measured_total": 0, "with_manual_entries_total": None,
+                "unknown_invocation_share": 0.0, "entries": [],
                 "human_time_at_idle_gaps": {"300": 0, "600": 0, "900": 0}})
         code, shown, error = support.run_main(context, *words)
         self.assertEqual(code, 0, error)

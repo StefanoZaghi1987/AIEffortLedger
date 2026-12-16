@@ -1,7 +1,7 @@
 2026-11-20  giorno misurato
 progetto  unità di lavoro  misurato  con registrazioni manuali  dichiarato  quota umana dedotta  quota agente dedotta  proposto
 Alpha                          0:01                       0:01                             0.00                  0.00      0:15
-totale                         0:01                       0:01
+totale                         0:01                       0:01                                                             0:15
 
 tempo agente  0:05
 rapporto di parallelismo  1.00

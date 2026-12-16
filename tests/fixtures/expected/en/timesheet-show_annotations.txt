@@ -2,7 +2,7 @@
 Project  Work item  Measured  With manual entries  Declared  Inferred human share  Inferred agent share  Proposed
 Alpha    Story One      0:01                 0:01                            0.00                  0.00      0:15
 Beta     Story Two      0:01                 0:01                            0.00                  0.00      0:15
-Total                   0:02                 0:02
+Total                   0:02                 0:02                                                            0:30
 
 Agent time  0:20
 Parallel ratio  1.00

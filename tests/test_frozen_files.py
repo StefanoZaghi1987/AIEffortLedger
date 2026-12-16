@@ -300,10 +300,12 @@ parser of JSON reads."""
 _ADDED_KEYS = {
     "the envelope": ("note",),
     "the document": ("frozen", "differences", "changed", "days", "day", "context",
-                     "human_time_at_idle_gaps", "total", "measured_total", "person",
-                     "entries", "projects", "work_items"),
-    "a day": ("context", "human_time_at_idle_gaps", "total", "measured_total", "person",
-              "entries", "projects", "work_items"),
+                     "human_time_at_idle_gaps", "total", "measured_total",
+                     "with_manual_entries_total", "proposed_total", "person", "entries",
+                     "projects", "work_items"),
+    "a day": ("context", "human_time_at_idle_gaps", "total", "measured_total",
+              "with_manual_entries_total", "proposed_total", "person", "entries", "projects",
+              "work_items"),
     "the person": ("parallel_ratio",),
     "a project": ("parallel_ratio",),
     "a work item": ("parallel_ratio",),
@@ -313,9 +315,11 @@ _ADDED_KEYS = {
 that no freeze writes —, which the property adds to each part that does not hold them: the
 note of the envelope; the keys of the documents that hold frozen reports, the key of the
 shape of the other command, and the keys of a day at the top of the document; the keys of a
-day in each day of `days`; the parallel ratio of each holder of measures of a `report day`
-document, which the real documents hold only where the holder has agent time; and the
-proposed value of each entry."""
+day in each day of `days`, among them the total with manual entries, which `report day` and
+a frozen report of an earlier version do not hold, and the sum of the proposed values, which
+no freeze writes and the totals row of the text reads; the parallel ratio of each holder
+of measures of a `report day` document, which the real documents hold only where the
+holder has agent time; and the proposed value of each entry."""
 
 _ADDED_VALUES = {
     "context": ({}, {"agent_time": 60}, {"agent_time": "60", "presence_span": None},
@@ -327,6 +331,8 @@ _ADDED_VALUES = {
     "proposed": (60,),
     "total": (60,),
     "measured_total": (60,),
+    "with_manual_entries_total": (60,),
+    "proposed_total": (60,),
     "human_time_at_idle_gaps": ({"300": 60},),
     "entries": ([_ENTRY],),
     "days": ([{"day": _DAY_TEXT}],),

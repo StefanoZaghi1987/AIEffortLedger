@@ -424,6 +424,7 @@ class DayFiguresTests(unittest.TestCase):
         self.assertEqual(timesheet.state, "declared_day")
         self.assertEqual(timesheet.total, 6000)
         self.assertEqual(timesheet.measured_total, 300)
+        self.assertEqual(timesheet.with_manual_entries_total, 300)
         self.assertEqual(timesheet.lines, [
             TimesheetLine((_ALPHA, None), 300, 300, 3600),
             TimesheetLine(("acme/beta", None), 0, 0, 1800),
@@ -572,6 +573,7 @@ class DayFiguresTests(unittest.TestCase):
         self.assertEqual(timesheet.state, "measured_day")
         self.assertEqual(timesheet.total, 780)
         self.assertEqual(timesheet.measured_total, 300)
+        self.assertIsNone(timesheet.with_manual_entries_total)
         self.assertEqual(figures.person.with_manual, 780_000)
         self.assertEqual([line.bucket for line in timesheet.lines],
                          [("acme/beta", None), (_ALPHA, None)])
@@ -579,6 +581,27 @@ class DayFiguresTests(unittest.TestCase):
                           for line in timesheet.lines],
                          [(0, 600, None), (300, 180, None)])
         self.assertEqual(timesheet.warnings, [])
+
+    def test_declared_day_keeps_its_total_with_manual_entries(self) -> None:
+        """On a declared day the total is the declared total and the measured human time
+        with manual entries of the day is the sum of the values with manual entries of its
+        lines (command-line.md › Reports, › JSON documents)."""
+        first = _signal(_at("10:00"), "uid-first", repo_hint=_ALPHA)
+        second = _signal(_at("10:04"), "uid-second", repo_hint=_ALPHA)
+        entry = {"schema_version": events.SCHEMA_VERSION, "source": "ledger",
+                 "event_uid": "entry-uid", "timestamp": _at("11:00"),
+                 "writer_version": "0.1.0", "actor": "human", "kind": "manual_entry",
+                 "machine": _MACHINE, "start": _at("10:02"), "end": _at("10:12"),
+                 "manual_mode": "overlapping", "project": "acme/beta"}
+        confirmation = _confirmation("uid-one", _at("18:00"), [_entry(_ALPHA, 3600)])
+        person = _person([ProjectName("acme/beta", "Invented Beta")])
+        figures, _ = _figures_of([first, second], [confirmation], [entry], person)
+        timesheet = figures.timesheet
+        self.assertEqual(timesheet.state, "declared_day")
+        self.assertEqual(timesheet.total, 3600)
+        self.assertEqual(timesheet.measured_total, 300)
+        self.assertEqual(timesheet.with_manual_entries_total, 780)
+        self.assertEqual(sum(line.with_manual for line in timesheet.lines), 780)
 
     def test_day_of_two_parts(self) -> None:
         """A journey to the west that crosses the start of the day gives that day two

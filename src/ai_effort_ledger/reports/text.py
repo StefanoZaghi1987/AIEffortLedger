@@ -71,9 +71,9 @@ _CHANGED_COLUMNS = ("path", "frozen", "now")
 """The columns of the table of the report parameters, rules, and dated facts that changed
 between the report records (command-line.md › JSON documents)."""
 
-_DURATIONS = frozenset({"total", "measured_total", "measured", "with_manual_entries",
-                        "declared", "human_time", "agent_time", "blocked_time",
-                        "activity_classes", "human_time_at_idle_gaps",
+_DURATIONS = frozenset({"total", "measured_total", "with_manual_entries_total", "measured",
+                        "with_manual_entries", "declared", "human_time", "agent_time",
+                        "blocked_time", "activity_classes", "human_time_at_idle_gaps",
                         "parameters.idle_gap", "parameters.minimum_attention",
                         "parameters.stale_limit", "parameters.timesheet_granularity"})
 """The figures of `differences` and the facts of `changed` whose value, or whose leaves,
@@ -384,15 +384,20 @@ def _entry_row(entry: dict, language: str) -> list[str]:
 
 
 def _totals_row(day: dict, language: str, width: int) -> list[str]:
-    """The totals row of the table of a day: the measured total under the measured
-    column, and the total under the column of its kind — the columns with manual
-    entries of a measured day, the declared of a declared day. The document holds the
-    total of no share, so the cells of the shares stay empty."""
+    """The totals row of the table of a day (command-line.md › Reports): the measured
+    human time of the day, its measured human time with manual entries, and its total
+    human time under their columns — on a measured day the total is the human time with
+    manual entries, on a declared day the declared total —, and the sum of the proposed
+    values under the proposed column when the table holds it. The document holds the
+    total of no share, so the cells of the shares stay empty, and a frozen document of an
+    older version, which holds no total with manual entries, leaves its cell empty."""
     declared = day["state"] == DECLARED_DAY
     row = [label("total", language), "", _duration(day["measured_total"]),
-           "" if declared else _duration(day["total"]),
-           _duration(day["total"]) if declared else ""]
-    return row + [""] * (width - len(row))
+           _duration(day.get("with_manual_entries_total") if declared else day["total"]),
+           _duration(day["total"]) if declared else "", "", ""]
+    if width > len(row):
+        row.append(_duration(day.get("proposed_total")))
+    return row
 
 
 def _measures_row(entry: dict, classes: Sequence[str], shares: bool,

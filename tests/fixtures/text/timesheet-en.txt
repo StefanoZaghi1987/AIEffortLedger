@@ -18,6 +18,6 @@ Project       Work item    Measured  With manual entries  Declared  Inferred hum
 Alpha         Feature 142      1:00                 1:06      1:30                  0.50                  0.25
 Alpha                          0:56                 0:50      0:30                  0.00                  0.00
 Unattributed                   0:00                 0:03      0:00                  0.00                  0.00
-Total                          1:56                           2:00
+Total                          1:56                 2:00      2:00
 
 Unknown invocation share  0.25

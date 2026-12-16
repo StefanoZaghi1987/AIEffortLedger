@@ -2,7 +2,7 @@
 progetto  unità di lavoro  misurato  con registrazioni manuali  dichiarato  quota umana dedotta  quota agente dedotta  proposto
 Beta                           0:10                       0:10                             0.00                  0.00      0:15
 Alpha                          0:01                       0:01                             0.00                  0.00      0:15
-totale                         0:11                       0:11
+totale                         0:11                       0:11                                                             0:30
 
 tempo agente  0:30
 rapporto di parallelismo  1.50

@@ -26,11 +26,20 @@ _ABSENT = object()
 """The marker of a value that one side of a comparison does not hold: an absent value is
 left out of a row, never null."""
 
-_DAY_FIGURES = ("total", "measured_total", "unknown_invocation_share",
-                "human_time_at_idle_gaps")
+_DAY_FIGURES = ("total", "measured_total", "with_manual_entries_total",
+                "unknown_invocation_share", "human_time_at_idle_gaps")
 """The figures that the day of a document holds beside its entries, its person, its
-projects, and its work items (command-line.md › JSON documents); the state of the day is
-no figure."""
+projects, and its work items (command-line.md › JSON documents): the totals of the day,
+its total with manual entries — null, so no value, on a measured day —, its share of
+unknown invocation, and its human time at the idle gaps; the state of the day is no
+figure."""
+
+_LATER_DAY_FIGURES = ("with_manual_entries_total",)
+"""The figures of a day that `report timesheet` writes on every day but that an earlier
+version of the ledger does not compute: a frozen day that does not hold the key gives no
+row of it, because a figure that only one of two reports of one command holds is a
+difference "except a figure that the version of the ledger of the frozen report does not
+compute" (command-line.md › Frozen reports)."""
 
 _ENTRY_FIGURES = ("measured", "with_manual_entries", "declared", "inferred_human_share",
                   "inferred_agent_share")
@@ -172,12 +181,14 @@ one."""
 
 _DAY_KINDS: _Shape = {
     "day": _day_text, "state": _day_state, "total": _duration, "measured_total": _duration,
-    "unknown_invocation_share": _number, "human_time_at_idle_gaps": _gaps,
+    "with_manual_entries_total": _or_none(_duration), "unknown_invocation_share": _number,
+    "human_time_at_idle_gaps": _gaps, "proposed_total": _or_none(_duration),
     "person": _MEASURE_KINDS, "entries": [_ENTRY_KINDS], "projects": [_PROJECT_KINDS],
     "work_items": [_WORK_ITEM_KINDS], "context": _CONTEXT_KINDS,
 }
 """The shape of the keys of a day that a document may hold: its day, its state, its
-figures, its entries, its person, its projects, its work items, and its context."""
+figures, its entries, its person, its projects, its work items, and its context; the totals
+with manual entries and proposed are null where the day holds no such value."""
 
 _RECORD_KINDS: _Shape = {
     "parameters": {"idle_gap": _duration, "minimum_attention": _duration,
@@ -367,9 +378,13 @@ def _days_of(document: dict) -> dict[str, dict]:
 def _day_differences(day: str, frozen_day: dict, current_day: dict) -> list[dict]:
     """The rows of `differences` of one day that both documents hold: the figures of the
     day, of its entries, and of its person, projects, and work items, in the order of the
-    frozen document first, then the figures that only the document of now holds."""
+    frozen document first, then the figures that only the document of now holds, but
+    those of `_LATER_DAY_FIGURES` that the frozen day does not hold."""
     frozen_figures = _figures_of(frozen_day)
     current_figures = _figures_of(current_day)
+    for name in _LATER_DAY_FIGURES:
+        if name not in frozen_day:
+            current_figures.pop(("day", name), None)
     rows = []
     for key, (locator, frozen_value) in frozen_figures.items():
         if key in current_figures:

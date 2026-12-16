@@ -59,7 +59,8 @@ def timesheet_day_document(
     names: Names,
 ) -> dict:
     """The document of `timesheet show` (command-line.md › JSON documents): the day of
-    `report timesheet`, each entry also with `proposed` — the proposed value in whole
+    `report timesheet` with `proposed_total`, the sum of the proposed values or null
+    without a proposal, each entry also with `proposed` — the proposed value in whole
     seconds, or null when the proposal holds none — and the `context` of the day, its
     agent time and its presence span."""
     return _timesheet_of(figures, proposal, names, proposed=True)
@@ -129,19 +130,25 @@ def _timesheet_of(
     proposed: bool,
 ) -> dict:
     """The document of one day of `report timesheet` or of `timesheet show`: its state,
-    its totals, the idle gaps of a measured day, the share of unknown invocation, and
-    its entries (command-line.md › JSON documents)."""
+    its totals, the idle gaps of a measured day, the share of unknown invocation, the sum
+    of the proposed values of `timesheet show`, and its entries, in the order of the keys
+    of command-line.md › JSON documents."""
     sheet = figures.timesheet
     document = {
         "day": sheet.day.isoformat(),
         "state": sheet.state,
         "total": sheet.total,
         "measured_total": sheet.measured_total,
-        "unknown_invocation_share": sheet.unknown_invocation_share,
-        "entries": [_entry_document(line, figures, proposal, names, proposed)
-                    for line in sheet.lines],
+        "with_manual_entries_total": sheet.with_manual_entries_total,
     }
     _idle_gaps_of(sheet, document)
+    document["unknown_invocation_share"] = sheet.unknown_invocation_share
+    entries = [_entry_document(line, figures, proposal, names, proposed)
+               for line in sheet.lines]
+    if proposed:
+        document["proposed_total"] = None if proposal is None else sum(
+            entry["proposed"] for entry in entries if entry["proposed"] is not None)
+    document["entries"] = entries
     if proposed:
         context: dict = {"agent_time": sheet.agent_time}
         ratio = _parallel_ratio(figures.person)

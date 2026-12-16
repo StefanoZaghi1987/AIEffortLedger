@@ -120,14 +120,16 @@ def _sheet(day: date, state: str, declared: tuple[int, int, int] | None,
            idle_gaps: dict[int, int] | None) -> DayTimesheet:
     """The timesheet of one day of the tests: three lines, for the work item, for the
     project without a work item, and for the unattributed time, in whole seconds, that
-    add up to the totals (acceptance criterion 4)."""
+    add up to the totals (acceptance criterion 4); a declared day also holds the sum of the
+    values with manual entries of its lines."""
     measured = (3600, 3400, 0)
     with_manual = (4000, 3000, 200)
     given = declared if declared is not None else (None, None, None)
     lines = [TimesheetLine(bucket, measured[position], with_manual[position], given[position])
              for position, bucket in enumerate(
                  ((_ALPHA, _ITEM), (_ALPHA, None), UNATTRIBUTED))]
-    return DayTimesheet(day, state, 7200, 7000, lines, idle_gaps, 0.25, 5200, 28000, [])
+    return DayTimesheet(day, state, 7200, 7000, lines, idle_gaps, 0.25, 5200, 28000, [],
+                        sum(with_manual) if state == "declared_day" else None)
 
 
 def _day_figures(day: date, state: str, declared: tuple[int, int, int] | None,
@@ -191,7 +193,7 @@ def _day_with_manual_entries(state: str) -> DayFigures:
                  (UNATTRIBUTED, 0, 1800, None))]
     sheet = DayTimesheet(_DAY, state, 5400 if declared else 5520, 120, lines,
                          None if declared else {300: 5500, 600: 5480, 900: 5460},
-                         0.25, 1200, 7260, [])
+                         0.25, 1200, 7260, [], 5520 if declared else None)
     buckets = {(_ALPHA, _ITEM): item, (_BETA, None): beta, UNATTRIBUTED: unattributed}
     return DayFigures(sheet, person, {_ALPHA: item, _BETA: beta, None: unattributed},
                       buckets)
@@ -397,18 +399,20 @@ class TimesheetDocumentTests(unittest.TestCase):
         document = reports.timesheet_document([_measured(), _declared()], _names())
         self.assertEqual(list(document), ["days"])
         measured, declared = document["days"]
-        self.assertEqual(set(measured), {
-            "day", "state", "total", "measured_total", "human_time_at_idle_gaps",
-            "unknown_invocation_share", "entries"})
-        self.assertEqual(set(declared), {
-            "day", "state", "total", "measured_total", "unknown_invocation_share",
-            "entries"})
+        self.assertEqual(list(measured), [
+            "day", "state", "total", "measured_total", "with_manual_entries_total",
+            "human_time_at_idle_gaps", "unknown_invocation_share", "entries"])
+        self.assertEqual(list(declared), [
+            "day", "state", "total", "measured_total", "with_manual_entries_total",
+            "unknown_invocation_share", "entries"])
         self.assertEqual(measured["day"], "2026-06-15")
         self.assertEqual(declared["day"], "2026-06-16")
         self.assertEqual(measured["state"], "measured_day")
         self.assertEqual(declared["state"], "declared_day")
         self.assertEqual(measured["total"], 7200)
         self.assertEqual(measured["measured_total"], 7000)
+        self.assertIsNone(measured["with_manual_entries_total"])
+        self.assertEqual(declared["with_manual_entries_total"], 7200)
         self.assertEqual(measured["human_time_at_idle_gaps"],
                          {"300": 6900, "600": 6600, "900": 6300})
         self.assertEqual(measured["unknown_invocation_share"], 0.25)
@@ -450,6 +454,22 @@ class TimesheetDocumentTests(unittest.TestCase):
                          measured["total"])
         self.assertEqual(sum(entry["declared"] for entry in declared["entries"]),
                          declared["total"])
+
+    def test_the_documents_hold_the_totals_of_the_day(self) -> None:
+        """Each day of `report timesheet` holds the measured human time with manual
+        entries of a declared day, null on a measured day; `timesheet show` also holds the
+        sum of the proposed values, null without a proposal (command-line.md › JSON
+        documents)."""
+        declared = _day_figures(_DAY, "declared_day", (3000, 2000, None), None)
+        measured = _measured()
+        report = reports.timesheet_document([declared, measured], _names())
+        self.assertEqual([day["with_manual_entries_total"] for day in report["days"]],
+                         [7200, None])
+        day = reports.timesheet_day_document(declared, {(_ALPHA, _ITEM): 2900,
+                                                        UNATTRIBUTED: 100}, _names())
+        self.assertEqual(day["proposed_total"], 3000)
+        self.assertIsNone(reports.timesheet_day_document(declared, None,
+                                                         _names())["proposed_total"])
 
     def test_durations_are_whole_seconds(self) -> None:
         """Every duration of every document is a whole number of seconds: the figures of
@@ -720,9 +740,11 @@ class TimesheetDayDocumentTests(unittest.TestCase):
         proposal: dict[Bucket, int] = {(_ALPHA, _ITEM): 4500, (_ALPHA, None): 2700,
                                        UNATTRIBUTED: 0}
         document = reports.timesheet_day_document(_measured(), proposal, _names())
-        self.assertEqual(set(document), {
-            "day", "state", "total", "measured_total", "human_time_at_idle_gaps",
-            "unknown_invocation_share", "entries", "context"})
+        self.assertEqual(list(document), [
+            "day", "state", "total", "measured_total", "with_manual_entries_total",
+            "human_time_at_idle_gaps", "unknown_invocation_share", "proposed_total",
+            "entries", "context"])
+        self.assertEqual(document["proposed_total"], 7200)
         self.assertEqual([entry["proposed"] for entry in document["entries"]],
                          [4500, 2700, 0])
         self.assertEqual(document["context"], {"agent_time": 5200, "parallel_ratio": 1.0,
@@ -732,6 +754,7 @@ class TimesheetDayDocumentTests(unittest.TestCase):
                          [None, None, None])
         declared = reports.timesheet_day_document(_declared(), None, _names())
         self.assertNotIn("human_time_at_idle_gaps", declared)
+        self.assertIsNone(declared["proposed_total"])
         self.assertEqual([set(entry) for entry in document["entries"]], [{
             "project", "work_item", "measured", "with_manual_entries", "declared",
             "inferred_human_share", "inferred_agent_share", "proposed"}] * 3)
@@ -877,8 +900,9 @@ class TextOutputTests(unittest.TestCase):
         """`report timesheet` renders one table for each day, with the columns of the
         document in order and the totals row last, then the share of the unknown
         invocation and, on a measured day, the human time at the idle gaps; the
-        declared column stays empty on a measured day and the totals row holds the
-        total in the column of its kind."""
+        declared column stays empty on a measured day, and the totals row holds the
+        measured human time, the measured human time with manual entries, and, on a
+        declared day, the declared total (command-line.md › Reports)."""
         document = reports.timesheet_document([_measured(), _declared()], _names())
         self.assertEqual(text.render(document, "en"), _expected("timesheet-en"))
 
@@ -1019,9 +1043,10 @@ class TextOutputTests(unittest.TestCase):
                     self.assertLess(position, len(sections) - 2)
 
     def test_timesheet_day_table_shows_proposal_and_context(self) -> None:
-        """`timesheet show` renders the day with a proposed column at the end, then
-        the context of the day, its agent time and its presence span, then the share
-        of the unknown invocation and the human time at the idle gaps."""
+        """`timesheet show` renders the day with a proposed column at the end, the sum of
+        the proposed values under it in the totals row, then the context of the day, its
+        agent time and its presence span, then the share of the unknown invocation and the
+        human time at the idle gaps."""
         proposal: dict[Bucket, int] = {(_ALPHA, _ITEM): 4500, (_ALPHA, None): 2700,
                                        UNATTRIBUTED: 0}
         document = reports.timesheet_day_document(_measured(), proposal, _names())
@@ -1333,6 +1358,34 @@ class FrozenReportTests(unittest.TestCase):
             {"day": "2026-06-15", "figure": "human_time", "frozen": 7201, "now": 7200},
             {"day": "2026-06-15", "figure": "parallel_ratio", "now": 1.0}])
         self.assertEqual(changed, [])
+
+    def test_the_total_with_manual_entries_of_a_declared_day_differs(self) -> None:
+        """A frozen declared day whose measured human time with manual entries differs from
+        the one of now gives one row of the day, `with_manual_entries_total`, with both
+        values, which the text shows as H:MM (command-line.md › Frozen reports)."""
+        frozen = _timesheet_report(_record())
+        frozen["days"][1] = {**frozen["days"][1], "with_manual_entries_total": 6960}
+        current = _timesheet_report(_record())
+        figure_rows, changed = reports.differences(frozen, current)
+        self.assertEqual(figure_rows, [
+            {"day": "2026-06-16", "figure": "with_manual_entries_total", "frozen": 6960,
+             "now": 7200}])
+        self.assertEqual(changed, [])
+        shown = text.render({**current, "differences": figure_rows, "changed": []}, "en")
+        row = next(line for line in shown.split("\n") if "with_manual_entries_total" in line)
+        self.assertEqual(row.split()[-2:], ["1:56", "2:00"])
+
+    def test_a_frozen_day_without_the_total_with_manual_entries(self) -> None:
+        """A frozen `report timesheet` of a version that does not compute the measured human
+        time with manual entries of a day holds no such key: its days give no row of it,
+        also the declared day for which the document of now holds a value
+        (command-line.md › Frozen reports)."""
+        frozen = _timesheet_report(_record())
+        for day in frozen["days"]:
+            del day["with_manual_entries_total"]
+        current = _timesheet_report(_record())
+        self.assertEqual(current["days"][1]["with_manual_entries_total"], 7200)
+        self.assertEqual(reports.differences(frozen, current), ([], []))
 
     def test_frozen_list_keys(self) -> None:
         """`frozen list` shows each frozen report with its identifier, the command and

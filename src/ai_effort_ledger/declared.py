@@ -82,8 +82,9 @@ class TimesheetLine(NamedTuple):
 class DayTimesheet(NamedTuple):
     """The timesheet of one day: its state, its total and its measured total in whole
     seconds, a line for each bucket, the human time at the idle gaps of a measured day,
-    and the agent time and the presence span as context (command-line.md › JSON
-    documents)."""
+    the agent time and the presence span as context, and the measured human time with
+    manual entries of a declared day, None on a measured day, where it equals the total
+    (command-line.md › JSON documents)."""
 
     day: date
     state: str
@@ -95,6 +96,7 @@ class DayTimesheet(NamedTuple):
     agent_time: int
     presence_span: int | None
     warnings: list[dict]
+    with_manual_entries_total: int | None = None
 
 
 class DayFigures(NamedTuple):
@@ -321,6 +323,7 @@ def day_figures(
         _seconds(person.agent_time),
         _presence(stream, parameters, window),
         warnings,
+        sum(with_manual.values()) if declaration.latest is not None else None,
     ), person, projects, buckets)
 
 
