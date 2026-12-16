@@ -35,7 +35,8 @@ class ConfigurationUnreadable(Exception):
 
 
 class SetupRequired(Exception):
-    """The stop error of a store folder that holds no person configuration."""
+    """The stop error of a machine that holds no machine configuration, or of a store folder
+    that holds no person configuration (command-line.md › Setup)."""
 
     def __init__(self) -> None:
         self.code = "setup_required"

@@ -3,9 +3,10 @@ id: TASK-107
 title: >-
   T0.31: cli, language — ingest --detach: the checks, the copy, and the two
   documents
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
+updated_date: '2026-12-16 20:37'
 labels: []
 milestone: m-10
 dependencies:
@@ -52,3 +53,11 @@ Execute Task T0.31 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2b-10, A2b-11, A2c-32, A2c-35; debt Q-55, Q-16; criteria C7
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+FLAG raised 2026-12-16 16:02 by the controller: the Detached copy has a console on Windows when it is started by the installed command (command-line.md > To be confirmed, the last item; escalations.md line 1323; the flag commit 2033fb1). The task is whole in its worktree (wt/T0.31 = 9856afb: suite 1115 OK, style exit 0, by its writer) and waits for the ruling of the owner, then its review.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.31: ...' (squash of 6 commit(s)). Review: APPROVED round 2, 0 findings: the whole final diff; the suite in WSL too. After the merge: suite 1124 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

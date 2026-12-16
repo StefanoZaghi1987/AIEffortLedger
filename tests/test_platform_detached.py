@@ -44,7 +44,7 @@ class DetachedStartTests(unittest.TestCase):
                       "os.replace(sys.argv[1] + '.tmp', sys.argv[1])")
             # the caller waits for nothing: the standard library prints a `ResourceWarning`
             # when it collects the object of a process that still runs; it is no failure
-            pid = platform.start_detached([sys.executable, "-I", "-c", script, str(marker)],
+            pid = platform.start_detached([sys._base_executable, "-I", "-c", script, str(marker)],
                                           folder, dict(os.environ))
             self.assertGreater(pid, 0)
             deadline = time.monotonic() + 30
@@ -55,8 +55,11 @@ class DetachedStartTests(unittest.TestCase):
             if os.name == "posix":       # a new process session: the copy leads its own
                 self.assertEqual(started, pid)
                 self.assertEqual(session, pid)
-            else:                        # the `python.exe` of a virtual environment starts the
-                self.assertGreater(started, 0)       # interpreter as a child: another pid
+            else:
+                # the interpreter itself, started above through `sys._base_executable`: the
+                # `python.exe` of a virtual environment is a launcher whose child gets a
+                # console window at each run of the suite; the interpreter itself gets none
+                self.assertGreater(started, 0)
 
     def test_a_start_the_system_refuses_fails_with_the_error(self) -> None:
         with support.TemporaryFolder() as folder:

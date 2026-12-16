@@ -1,4 +1,4 @@
-uso: ai-effort-ledger ingest [--store CARTELLA] [--json] [--language {en,it}] [-h]
+uso: ai-effort-ledger ingest [--store CARTELLA] [--json] [--language {en,it}] [-h] [--detach]
 
 eseguire un'acquisizione
 
@@ -7,3 +7,4 @@ opzioni:
   --json              scrivere il risultato come un documento JSON
   --language {en,it}  la lingua dell'output
   -h, --help          mostra questo aiuto ed esce
+  --detach            avviare una copia distaccata dell'acquisizione e tornare subito

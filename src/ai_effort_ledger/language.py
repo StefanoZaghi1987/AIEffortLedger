@@ -44,7 +44,7 @@ HELP_KEYS: frozenset[str] = frozenset({
     "help_option_session", "help_option_note", "help_option_mode", "help_option_total",
     "help_option_set", "help_option_key", "help_option_writer_version_below",
     "help_option_source", "help_option_corrected_version", "help_option_yes",
-    "help_option_reason", "help_option_freeze",
+    "help_option_reason", "help_option_freeze", "help_option_detach",
 })
 """The keys of the help of the commands, words, placeholders, and sentences
 (command-line.md › Commands)."""
@@ -93,6 +93,7 @@ STOP_CODES: frozenset[str] = frozenset({
     "scheduler_failed",
     "installed_command_not_found",
     "configuration_unreadable",
+    "detach_failed",
     "setup_required",
     "no_local_day",
     "dated_fact_conflict",
@@ -311,10 +312,16 @@ _TEXTS: dict[str, dict[str, str]] = {
         "en": "The configuration file {path} is not readable at line {line}.",
         "it": "Il file di configurazione {path} non è leggibile alla riga {line}.",
     },
+    "detach_failed": {
+        "en": "The operating system refused to start the detached copy {program}: {error}.",
+        "it": "Il sistema operativo ha rifiutato di avviare la copia distaccata {program}:"
+              " {error}.",
+    },
     "setup_required": {
-        "en": "The store folder holds no person configuration; run setup first.",
-        "it": "La cartella dell'archivio non contiene la configurazione personale; eseguire prima"
-              " setup.",
+        "en": "The machine configuration is missing, or the store folder holds no person"
+              " configuration; run setup first.",
+        "it": "Manca la configurazione della macchina oppure la cartella dell'archivio non"
+              " contiene la configurazione personale; eseguire prima setup.",
     },
     "no_local_day": {
         "en": "The instant {instant} falls in no local day.",
@@ -491,6 +498,9 @@ _LABELS: dict[str, dict[str, str]] = {
     "folder": {"en": "Folder", "it": "cartella"},
     "new_events": {"en": "New events", "it": "eventi nuovi"},
     "sessions_held_back": {"en": "Sessions held back", "it": "sessioni trattenute"},
+    "detached": {"en": "Detached copy", "it": "copia distaccata"},
+    "in_the_background": {"en": "the ingestion runs in the background",
+                          "it": "l'acquisizione è in esecuzione in background"},
     "keys": {"en": "Keys", "it": "chiavi"},
     "written": {"en": "Written", "it": "scritto"},
     "segments": {"en": "Segments", "it": "segmenti"},
@@ -863,6 +873,10 @@ _HELP: dict[str, dict[str, str]] = {
     "help_option_freeze": {
         "en": "keep the report also as a frozen report",
         "it": "conservare il report anche come report congelato",
+    },
+    "help_option_detach": {
+        "en": "start a detached copy of the ingestion and return at once",
+        "it": "avviare una copia distaccata dell'acquisizione e tornare subito",
     },
 }
 

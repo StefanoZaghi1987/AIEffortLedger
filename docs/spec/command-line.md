@@ -157,9 +157,10 @@ items joined by `, ` in the line. The stop errors of the ledger:
 
 `scheduler_failed` is the stop form in `schedule create` and `schedule remove`; in `setup` the same event is the
 warning `scheduler_failed` (see JSON documents). `installed_command_not_found` is the stop form in `schedule create`
-when the ledger finds no absolute path of the installed command, before it runs the scheduler, and in `schedule show`
-where only cron exists, because its only output there is the line to add, which needs that path; its `program` is the
-word of the command that the ledger has; in `setup` the same event is the warning `installed_command_not_found`.
+when the ledger finds no absolute path of the installed command, before it runs the scheduler, in `schedule show`
+where only cron exists, because its only output there is the line to add, which needs that path, and in
+`ingest --detach`; its `program` is the word of the command that the ledger has; in `setup` the same event is the
+warning `installed_command_not_found`.
 
 ## Commands
 
@@ -181,7 +182,7 @@ word of the command that the ledger has; in `setup` the same event is the warnin
 | `frozen list`, `frozen show <id>`, `frozen remove <id>` | list the frozen reports; show one with its differences against a report of now; remove one (see Frozen reports) |
 | `config show` | show the value of each parameter and dated fact with the layer that gives it, and every configuration error that the person configuration gives alone; a rule conflict needs an event that the two rules match, so the reports show it |
 | `config add <entry> <options>` | append an entry to the person configuration (see Configuration entries) |
-| `ingest` with `--detach` | run an ingestion; show the number of new events of each folder of native logs; with `--detach` (Phase 3), start a copy of the command without `--detach` that is fully detached with the means of the standard library — a new process session on macOS and Linux, a detached process on Windows — with the machine-local data folder as its working folder, and return at once, showing that the ingestion runs in the background; with `--detach`, the JSON document of the command and that of its copy go to the file `last_detached.json` of the folder of the store in the machine-local data folder, each in place of the last; a copy that the operating system refuses to start stops the command with exit code 1 and names the error; the command checks, before it starts the copy, what every command that writes checks, so a machine without setup or a development version stops with `setup_required` or `development_version` and no copy starts; the copy takes the lock as every ingestion does, and the hook of the plugin runs it ([ingestion.md](ingestion.md) › Frequency) |
+| `ingest` with `--detach` | run an ingestion; show the number of new events of each folder of native logs; with `--detach` (Phase 3), start a copy of the command without `--detach` that is fully detached with the means of the standard library — a new process session on macOS and Linux, a detached process without a console on Windows, started through the GUI launcher when it is beside the command — with the machine-local data folder as its working folder, and return at once, showing that the ingestion runs in the background; with `--detach`, the JSON document of the command and that of its copy go to the file `last_detached.json` of the folder of the store in the machine-local data folder, each in place of the last; a copy that the operating system refuses to start stops the command with exit code 1 and names the error; the command checks, before it starts the copy, what every command that writes checks, so a machine without setup or a development version stops with `setup_required` or `development_version` and no copy starts; a machine where the ledger finds no absolute path of the installed command stops with `installed_command_not_found` and no copy starts; the copy takes the lock as every ingestion does, and the hook of the plugin runs it ([ingestion.md](ingestion.md) › Frequency) |
 | `setup` | prepare the ledger on a machine (see Setup) |
 | `schedule show\|create\|remove` | show, create (with `--time <HH:MM>` in the local time of the operating system, default 12:00), or remove the scheduled ingestion ([ingestion.md](ingestion.md) › Frequency); `schedule create` replaces an entry of the ledger that already exists, and `schedule remove` without an entry completes with the warning `no_schedule_entry`; where only cron exists, `schedule show` shows the line to add to the table of cron, and stops with the code of a wrong value for an install folder that cron cannot carry, `schedule create` shows the line as `schedule show` does and creates nothing, and `schedule remove` completes with the warning `no_schedule_entry` ([ingestion.md](ingestion.md) › Frequency); a store folder with a word that the scheduler of the operating system cannot carry makes `schedule create` stop with the code of a wrong value; when the ledger finds no absolute path of the installed command, `schedule create` stops with `installed_command_not_found`, and so does `schedule show` where only cron exists (see Exit codes); when the scheduler of the operating system ends with an error, `schedule create` and `schedule remove` stop with exit code 1 and name the scheduler program and its exit code |
 | `machine label <text>` | change the label of the machine in its store metadata; a blank `<text>` stops the command with the exit code for wrong use |
@@ -558,12 +559,3 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
   each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
   configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
   are compared, or one, whose copies give `ambiguous_session_folder`.
-- Whether the Detached copy has a console on Windows. The row `ingest` with `--detach` says that the Detached copy
-  is fully detached, a detached process on Windows; GLOSSARY.md defines it as the same installed command without
-  `--detach`. Started by the absolute path of the installed command, the Detached copy is a chain of three: the
-  launcher of the command, `python.exe`, and the interpreter. The first alone is a detached process; the
-  interpreter gets a new console, whose window is visible. The GUI launcher, `pythonw.exe` and the interpreter
-  itself give no console down their chain. To rule: the first word of the Detached copy on Windows; whether the
-  ledger starts the GUI launcher when it is beside the command, as the scheduled ingestion does (ADR 0031); what
-  the entry of the glossary and the row say of it. The evidence is a run of `ingest --detach` by the installed
-  command on Windows.

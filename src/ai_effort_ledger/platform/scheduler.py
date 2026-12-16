@@ -139,8 +139,9 @@ def carries_word(kind: str, word: str) -> bool:
 
 
 def gui_launcher(executable: Path) -> Path:
-    """The program that the entry of the Task Scheduler runs: the GUI launcher beside the
-    installed command when that file exists, else the command (ingestion.md › Frequency).
+    """The program that the entry of the Task Scheduler and the Detached copy run on Windows:
+    the GUI launcher beside the installed command when that file exists, else the command
+    (ingestion.md › Frequency; command-line.md › Commands).
 
     The name of the launcher is that of the command with `w` at the end of its stem, and its
     suffix is the suffix of the command as `shutil.which` gives it. A bare name of the

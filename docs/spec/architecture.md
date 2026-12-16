@@ -27,7 +27,9 @@ programs it runs are the schedulers of the operating system in `setup` and `sche
 installation identifier, and, for `ingest --detach` (Phase 3), a copy of itself: the same installed command, which runs
 with the machine-local data folder as its working folder, never the folder of the hook. It reads the output of each of
 them but the copy, with every byte that the code page of the machine does not hold replaced, never as an error, so one
-byte of an answer can neither stop a command nor turn a live entry of a scheduler into none.
+byte of an answer can neither stop a command nor turn a live entry of a scheduler into none. The copy runs with the
+environment variable `AI_EFFORT_LEDGER_DETACHED` set to `1`: a run of `ingest` that finds the variable writes its JSON
+document to `last_detached.json` and prints nothing (command-line.md › Commands).
 
 The version of the package is the writer version of every event that the package writes (ADR 0015). A release version
 is whole numbers separated by dots, such as `1.3.0`, and every release has a higher version than the earlier releases.

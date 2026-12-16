@@ -17,7 +17,7 @@ from unittest import mock
 
 import support
 from ai_effort_ledger import days, declared, reports
-from ai_effort_ledger.cli import ACTIONS, Context
+from ai_effort_ledger.cli import ACTIONS, Context, store_actions
 from ai_effort_ledger.cli import _ask as ask_at_terminal
 from ai_effort_ledger.configuration import read_person_configuration
 from ai_effort_ledger.configuration.person import PERSON_FILE
@@ -1336,6 +1336,23 @@ class MachineOutputTests(unittest.TestCase):
             self._run(context, home, "ingest")
             return context, home
         _assert_pair(self, "ingest_no_new_events", ("ingest",), world)
+
+    def test_ingest_detach_shows_that_the_ingestion_runs_in_the_background(self) -> None:
+        """`ingest --detach` on a set-up machine: the line that says that the ingestion runs
+        in the background, and the document with `detached` true and no `sources`. The
+        command starts the copy and ingests nothing, so both modes run on one world; the
+        start is a stand-in that records it, so no copy runs from the scenario
+        (command-line.md › Commands, › JSON documents)."""
+        started = mock.Mock(return_value=4321)
+        with mock.patch.object(store_actions, "start_detached", started):
+            errors = _assert_pair(self, "ingest-detach_started", ("ingest", "--detach"),
+                                  self._store_world)
+        self.assertEqual(errors, {"en": "", "it": ""})
+        self.assertEqual(len(started.call_args_list), 4)  # two languages, two modes
+        for called in started.call_args_list:
+            self.assertEqual(called.args[0][1:3], ["ingest", "--store"])
+            self.assertEqual(called.args[0][0], str(support.FIXTURE_EXECUTABLE))
+            self.assertEqual(called.args[2][store_actions.DETACHED_VARIABLE], "1")
 
     def test_machine_label_shows_the_machine_and_its_label(self) -> None:
         """`machine label <text>`: the machine identifier and the label, and the label

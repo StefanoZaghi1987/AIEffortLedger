@@ -953,7 +953,9 @@ def build_arguments(output_language: str = "en") -> argparse.ArgumentParser:
                      help=help_text("help_option_category", output_language))
     add.set_defaults(readers=values)
 
-    declare(commands, "ingest", "help_ingest", "ingest")
+    ingest = declare(commands, "ingest", "help_ingest", "ingest")
+    ingest.add_argument("--detach", action="store_true", default=argparse.SUPPRESS,
+                        help=help_text("help_option_detach", output_language))
 
     values = {}
     setup = declare(commands, "setup", "help_setup", "setup")

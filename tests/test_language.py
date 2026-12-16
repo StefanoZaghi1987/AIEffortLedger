@@ -123,6 +123,7 @@ class TestLanguage(unittest.TestCase):
                 "configuration_unreadable",
                 "day_after_today",
                 "dated_fact_conflict",
+                "detach_failed",
                 "development_version",
                 "frozen_command_unknown",
                 "frozen_other_machine",
@@ -146,6 +147,31 @@ class TestLanguage(unittest.TestCase):
         self.assertEqual(WARNING_CODES & STOP_CODES,
                          frozenset({"scheduler_failed", "installed_command_not_found"}))
         self.assertTrue(CONFIGURATION_ERROR_CODES.isdisjoint(WARNING_CODES))
+
+    def test_the_text_of_setup_required_names_the_two_configurations(self) -> None:
+        """`require_setup` raises `setup_required` when the machine configuration is missing
+        and when the store folder holds no person configuration, so its two texts name both
+        (command-line.md › Setup; configuration.md › Layers)."""
+        for chosen, text in (
+                ("en", "The machine configuration is missing, or the store folder holds no"
+                       " person configuration; run setup first."),
+                ("it", "Manca la configurazione della macchina oppure la cartella dell'archivio"
+                       " non contiene la configurazione personale; eseguire prima setup.")):
+            self.assertEqual(message("setup_required", {}, chosen), text)
+
+    def test_the_texts_of_a_detached_copy_the_system_refuses(self) -> None:
+        """A copy that the operating system refuses to start stops `ingest --detach` with
+        `detach_failed`, whose texts name the program of the copy and the error
+        (command-line.md › Exit codes)."""
+        values = {"program": "D:/Work/Product/ai-effort-ledger", "error": "access denied"}
+        self.assertEqual(
+            message("detach_failed", values, "en"),
+            "The operating system refused to start the detached copy"
+            " D:/Work/Product/ai-effort-ledger: access denied.")
+        self.assertEqual(
+            message("detach_failed", values, "it"),
+            "Il sistema operativo ha rifiutato di avviare la copia distaccata"
+            " D:/Work/Product/ai-effort-ledger: access denied.")
 
     def test_work_item_warning_names_the_annotation(self) -> None:
         """The text of `work_item_without_project` names the annotation by its `event_uid`
@@ -254,6 +280,7 @@ class TestLanguage(unittest.TestCase):
             "store_folder": "Store folder",
             "person_configuration": "Person configuration",
             "scheduled_ingestion": "Scheduled ingestion",
+            "detached": "Detached copy",
         }
         for key, term in cases.items():
             self.assertEqual(label(key, "en"), term)
@@ -317,6 +344,8 @@ class TestLanguage(unittest.TestCase):
             "folder": ("Folder", "cartella"),
             "new_events": ("New events", "eventi nuovi"),
             "sessions_held_back": ("Sessions held back", "sessioni trattenute"),
+            "in_the_background": ("the ingestion runs in the background",
+                                  "l'acquisizione è in esecuzione in background"),
             "segments": ("Segments", "segmenti"),
             "ledger": ("Ledger", "ledger"),
             "tzdata": ("tzdata", "tzdata"),
@@ -557,6 +586,17 @@ class TestHelpTexts(unittest.TestCase):
         self.assertEqual(
             help_text("help_option_schedule", "it"),
             "yes: creare l'acquisizione pianificata senza chiedere; no: non crearla mai")
+
+    def test_the_help_of_detach_names_the_detached_copy(self) -> None:
+        """`ingest --detach` starts a detached copy of the command and returns at once: the
+        help names the copy with the words of the glossary (command-line.md › Commands;
+        GLOSSARY.md › Detached copy)."""
+        self.assertEqual(
+            help_text("help_option_detach", "en"),
+            "start a detached copy of the ingestion and return at once")
+        self.assertEqual(
+            help_text("help_option_detach", "it"),
+            "avviare una copia distaccata dell'acquisizione e tornare subito")
 
 
 if __name__ == "__main__":

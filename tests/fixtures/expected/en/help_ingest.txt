@@ -1,4 +1,4 @@
-usage: ai-effort-ledger ingest [--store FOLDER] [--json] [--language {en,it}] [-h]
+usage: ai-effort-ledger ingest [--store FOLDER] [--json] [--language {en,it}] [-h] [--detach]
 
 run an ingestion
 
@@ -7,3 +7,4 @@ options:
   --json              write the result as one JSON document
   --language {en,it}  the language of the output
   -h, --help          show this help message and exit
+  --detach            start a detached copy of the ingestion and return at once

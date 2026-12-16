@@ -2,10 +2,12 @@
 `config add`, `index rebuild`, and `version` (command-line.md › Commands, › Setup, ›
 Configuration entries, › JSON documents). Every action that writes calls `before_write`
 first; the lock of the machine and the store is taken by the ingestion, by the append of
-an entry, and by the action of the label of the machine itself."""
+an entry, and by the action of the label of the machine itself. `ingest --detach` runs no
+ingestion: it starts a detached copy of the command, which runs it, and returns at once."""
 
 import argparse
 import json
+import os
 from dataclasses import fields
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -25,7 +27,13 @@ from ..events import format_instant
 from ..index import LocalIndex
 from ..ingestion.run import INDEX_FILE, LOCK_FILE, run_ingestion
 from ..language import label
-from ..platform import StoreLock
+from ..platform import (
+    InstalledProgramNotFound,
+    StoreLock,
+    gui_launcher,
+    replace_file,
+    start_detached,
+)
 from ..reports import format_duration
 from ..repository import normalize_remote
 from ..store import write_label
@@ -38,28 +46,91 @@ from . import (
     sources_document,
     sources_text,
 )
-from .arguments import ConflictingArguments, MissingArgument
+from .arguments import ConflictingArguments, MissingArgument, PROGRAM
 from .figures import report_options
-from .output import Outcome
+from .output import Outcome, json_document
+
+DETACHED_VARIABLE = "AI_EFFORT_LEDGER_DETACHED"
+"""The environment variable that `ingest --detach` gives its copy, set to `1`: a run of
+`ingest` that finds it is the copy, which writes its document to a file (architecture.md ›
+Runtime)."""
+
+LAST_DETACHED_FILE = "last_detached.json"
+"""The name of the file that holds the JSON document of the last run of `ingest --detach`,
+below `stores/<store>` of the machine-local data folder (architecture.md › Files of a
+machine)."""
 
 
 def ingest(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `ingest`: one ingestion of every adapter into the store, with the
     number of new events of each folder of native logs (command-line.md › Commands). The
     warnings of the reading, among them `lost_events`, go to the outcome, so an ingestion
-    that finds lost events completes with the exit code 3."""
+    that finds lost events completes with the exit code 3.
+
+    With `--detach` no ingestion runs here: after the guards of every action that writes, a
+    detached copy of the command starts and the action returns at once (`_start_copy`). The
+    copy is a run whose environment holds the detached variable: it writes its document to
+    `last_detached.json` and prints nothing.
+    """
     _, person, store = context.require_setup(options.store)
     context.before_write()
+    if getattr(options, "detach", False):
+        return _start_copy(context, store, options)
     machine = machine_configuration(context)  # the guard may have made the machine again
     result = run_ingestion(machine, machine_data_folder(context), store, person,
                            context.adapters, context.now, context.home, context.system,
                            context.environ, context.version)
-    document = sources_document(result)
-    if not options.json:
-        shown = sources_text(document, options.language)
+    outcome = Outcome(sources_document(result), result.warnings, [], False)
+    if context.environ.get(DETACHED_VARIABLE) == "1":
+        _write_last_detached(context, store,
+                             json_document(outcome, "ingest", options.language))
+    elif not options.json:
+        shown = sources_text(outcome.document, options.language)
         if shown:
             print(shown)
-    return Outcome(document, result.warnings, [], False)
+    return outcome
+
+
+def _start_copy(context: Context, store: Path, options: argparse.Namespace) -> Outcome:
+    """Start the detached copy of the command and give the outcome of `ingest --detach`
+    (command-line.md › Commands). With no absolute path of the installed command the action
+    stops with `InstalledProgramNotFound` and starts nothing; else the copy is the same
+    installed command with `ingest --store <store folder>`, on Windows through the GUI
+    launcher when it is beside the command so that it gets no console, in the
+    machine-local data folder and never in the working folder of the hook, with the
+    environment of the command and the detached variable (architecture.md › Runtime). The
+    document of the command goes to `last_detached.json`, which the copy replaces with its
+    own, and the text of the command says that the ingestion runs in the background."""
+    if context.executable is None:
+        raise InstalledProgramNotFound(PROGRAM)
+    program = context.executable
+    if context.system == "Windows":
+        program = gui_launcher(program)
+    start_detached([str(program), "ingest", "--store", str(store.resolve())],
+                   machine_data_folder(context), {**context.environ, DETACHED_VARIABLE: "1"})
+    outcome = Outcome({"detached": True}, [], [], False)
+    _write_last_detached(context, store,
+                         json_document(outcome, "ingest", options.language))
+    if not options.json:
+        print(f"{label('detached', options.language)}: "
+              f"{label('in_the_background', options.language)}")
+    return outcome
+
+
+def _write_last_detached(context: Context, store: Path, document: dict) -> None:
+    """Write the JSON document of one run of `ingest --detach`, of the command or of its
+    copy, to `last_detached.json` in the folder of the store in the machine-local data
+    folder, in place of the last (architecture.md › Files of a machine). The document goes
+    into a new file first and one replace puts it in place, so a reader never sees half of
+    a document; the command and its copy can write at the same time, so each writes through
+    a new file of its own."""
+    path = inside_folder(context, store) / LAST_DETACHED_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new_path = path.with_name(f"{path.name}.{os.getpid()}.new")
+    new_path.write_text(
+        json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8")
+    replace_file(new_path, path)
 
 
 def machine_label(context: Context, options: argparse.Namespace) -> Outcome:

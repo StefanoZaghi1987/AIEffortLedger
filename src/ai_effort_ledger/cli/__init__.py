@@ -482,10 +482,12 @@ def _installed_executable(which: Callable[[str], str | None], started: str) -> P
 
 
 def _run_program(words: list[str]) -> subprocess.CompletedProcess:
-    """A program of the operating system with its output captured: the schedulers are the
-    only programs the ledger runs (architecture.md › Runtime). A byte that the code page
-    of the machine holds not degrades, so one byte of an answer cannot turn a live entry
-    of a scheduler into none."""
+    """A program of the operating system with its output captured: the schedulers of the
+    operating system in `setup` and `schedule`, and `ioreg` on macOS for the installation
+    identifier. The copy of `ingest --detach` is the one other program the ledger runs, and
+    the ledger reads nothing of it: `platform.start_detached` starts it (architecture.md ›
+    Runtime). A byte that the code page of the machine holds not degrades, so one byte of
+    an answer cannot turn a live entry of a scheduler into none."""
     return subprocess.run(words, capture_output=True, text=True, errors="replace",
                           check=False)
 

@@ -13,6 +13,7 @@ import pkgutil
 import shutil
 import subprocess
 import sys
+import threading
 import tomllib
 import unittest
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -56,11 +57,15 @@ from ai_effort_ledger.cli import (
     check_values,
     emit,
     figures,
+    inside_folder,
     json_document,
+    machine_data_folder,
     main,
     resolved_store,
     stopped,
+    store_actions,
 )
+from ai_effort_ledger.cli.store_actions import DETACHED_VARIABLE, LAST_DETACHED_FILE
 from ai_effort_ledger.cli.arguments import (
     DAY_WORDS,
     PROGRAM,
@@ -543,12 +548,14 @@ class TestEmit(unittest.TestCase):
         self.assertEqual(envelope["error"], {
             "code": "setup_required",
             "values": {},
-            "message": "The store folder holds no person configuration; run setup first.",
+            "message": "The machine configuration is missing, or the store folder holds no person"
+                       " configuration; run setup first.",
         })
         self.assertNotIn("day", envelope)  # the error stands instead of the document
         self.assertEqual(
             stderr.getvalue(),
-            "error: The store folder holds no person configuration; run setup first.\n")
+            "error: The machine configuration is missing, or the store folder holds no person"
+            " configuration; run setup first.\n")
         stdout, stderr = io.StringIO(), io.StringIO()  # a wrong value stops with exit code 2
         outcome = stopped(configuration.WrongValue("--idle-gap", "Invented"))
         self.assertEqual(emit(outcome, "report day", True, "en", stdout, stderr), 2)
@@ -565,7 +572,8 @@ class TestEmit(unittest.TestCase):
         self.assertEqual(emit(outcome, "ingest", False, "en", stdout, stderr), 1)
         self.assertEqual(
             stderr.getvalue(),
-            "error: The store folder holds no person configuration; run setup first.\n")
+            "error: The machine configuration is missing, or the store folder holds no person"
+            " configuration; run setup first.\n")
         self.assertEqual(stdout.getvalue(), "")
 
     def test_italian_messages(self) -> None:
@@ -584,8 +592,8 @@ class TestEmit(unittest.TestCase):
         envelope = json.loads(stdout.getvalue())
         self.assertEqual(
             envelope["error"]["message"],
-            "La cartella dell'archivio non contiene la configurazione personale; eseguire"
-            " prima setup.")
+            "Manca la configurazione della macchina oppure la cartella dell'archivio non"
+            " contiene la configurazione personale; eseguire prima setup.")
 
     def test_each_incomplete_code_exits_3(self) -> None:
         for code in sorted(INCOMPLETE_CODES):
@@ -1119,6 +1127,23 @@ class TestArguments(unittest.TestCase):
         with self.assertRaises(configuration.WrongValue):
             check_values(build_arguments().parse_args([*words, "600"]))
 
+    def test_ingest_takes_detach(self) -> None:
+        """`--detach` is an option of `ingest` alone (command-line.md › Commands): the parse
+        gives True where the line holds it and holds no value where the line holds none, the
+        help of `ingest` names it with its text, and no other command knows it."""
+        options = build_arguments().parse_args(["ingest", "--detach"])
+        self.assertEqual(options.action, "ingest")
+        self.assertTrue(options.detach)
+        self.assertFalse(hasattr(build_arguments().parse_args(["ingest"]), "detach"))
+        for chosen in language.LANGUAGES:
+            shown = subreaders(build_arguments(chosen))["ingest"].format_help()
+            self.assertIn("[--detach]", shown, chosen)
+            words = " ".join(shown.split())
+            self.assertIn(f"--detach {language.help_text('help_option_detach', chosen)}",
+                          words)
+        with self.assertRaises(WrongUse):
+            build_arguments().parse_args(["setup", "--detach"])
+
     def test_language_out_of_the_choices_is_a_wrong_value(self) -> None:
         with self.assertRaises(configuration.WrongValue) as wrong:
             build_arguments().parse_args(["--language", "fr"])
@@ -1193,12 +1218,13 @@ class TestHelpUsage(unittest.TestCase):
         # 7 columns of `usage: `, 6 of the name, then 1 + 15 + 1 + 5: 35 columns.
         self.assertEqual(reader.format_usage().strip(), "usage: ledger [--store STORE] [day]")
         self.assertEqual(small_reader("ledger", "it").format_usage().strip(), "uso: ledger")
-        # `ingest`: 7 + 23 + 1 + 16 + 1 + 8 + 1 + 20 + 1 + 4 = 82 columns, in both languages.
+        # `ingest`: 7 + 23 + 1 + 16 + 1 + 8 + 1 + 20 + 1 + 4 + 1 + 10 = 93 columns, in both
+        # languages.
         for language, expected in (
                 ("en", "usage: ai-effort-ledger ingest [--store FOLDER] [--json] "
-                       "[--language {en,it}] [-h]"),
+                       "[--language {en,it}] [-h] [--detach]"),
                 ("it", "uso: ai-effort-ledger ingest [--store CARTELLA] [--json] "
-                       "[--language {en,it}] [-h]")):
+                       "[--language {en,it}] [-h] [--detach]")):
             with self.subTest(language=language):
                 ingest = subreaders(build_arguments(language))["ingest"]
                 self.assertEqual(ingest.format_usage().strip(), expected)
@@ -1401,7 +1427,8 @@ class TestMain(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertEqual(
                 stderr.getvalue(),
-                "error: The store folder holds no person configuration; run setup first.\n")
+                "error: The machine configuration is missing, or the store folder holds no person"
+                " configuration; run setup first.\n")
             self.assertEqual(stdout.getvalue(), "")
             self.assertEqual(SEEN_OPTIONS[-1].store, world.store)  # --store before the command
             self.assertFalse(SEEN_OPTIONS[-1].json)
@@ -1418,7 +1445,8 @@ class TestMain(unittest.TestCase):
             self.assertTrue(SEEN_OPTIONS[-1].json)
             self.assertEqual(
                 stderr.getvalue(),
-                "error: The store folder holds no person configuration; run setup first.\n")
+                "error: The machine configuration is missing, or the store folder holds no person"
+                " configuration; run setup first.\n")
 
     def test_help_lists_commands(self) -> None:
         self.assertEqual(build_arguments().prog, "ai-effort-ledger")  # without a language
@@ -2958,6 +2986,342 @@ class TestIngestAction(unittest.TestCase):
             self.assertEqual(stderr.getvalue(),
                              f"warning: The native log {path} is gone; it gives no"
                              " event.\n")
+
+
+class FakeStart:
+    """A fake of `platform.start_detached`, which the action of `ingest --detach` calls by
+    the name of its module: it records the words, the working folder, and the environment of
+    each start, raises the error it was given, and starts nothing, so no copy of the ledger
+    runs from a test."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.calls: list[tuple[list[str], Path, dict[str, str]]] = []
+        self.error = error
+
+    def __call__(self, words: Sequence[str], cwd: Path, environ: Mapping[str, str]) -> int:
+        self.calls.append((list(words), cwd, dict(environ)))
+        if self.error is not None:
+            raise self.error
+        return 4321
+
+
+def detached_world(
+    base: Path,
+    system: str = SYSTEM,
+    executable: Path | None = EXECUTABLE,
+) -> tuple[World, Context, FakeStart]:
+    """A set-up ledger whose folder of native logs holds one settled session, the context of
+    its commands — on the system given, with the installed command given — and the fake of
+    the detached start."""
+    world = build_world(base)
+    world = world._replace(
+        machine=Path(platform.machine_folder(system, world.environ, world.home)))
+    logs = world.home / ".claude" / "projects"
+    write_session(world, logs)
+    set_up(world, world.store, recorded=str(world.store), logs=[logs])
+    return (world, build_context(world)._replace(system=system, executable=executable),
+            FakeStart())
+
+
+class TestIngestDetach(unittest.TestCase):
+    """The action of `ingest --detach`: the guards of every action that writes, the start of
+    the copy, the document of the command and that of its copy in `last_detached.json`, and
+    the return at once (command-line.md › Commands, › Exit codes, › JSON documents;
+    architecture.md › Runtime, › Files of a machine). The start is a fake: no test starts a
+    process."""
+
+    def test_ingest_detach_starts_the_copy_and_returns(self) -> None:
+        """`ingest --detach --json` completes with the exit code 0 and a document that holds
+        `detached` true and no `sources`: the command ran no ingestion, and it started one
+        copy — the same installed command without `--detach`, with the store folder, in the
+        machine-local data folder and never in the working folder of the hook, with the
+        environment of the command and the variable that marks the copy —; its text says
+        that the ingestion runs in the background."""
+        with support.TemporaryFolder() as base:
+            world, context, fake = detached_world(base)
+            project = world.home / "work" / "project"
+            project.mkdir(parents=True)
+            with mock.patch.object(store_actions, "start_detached", fake), \
+                    contextlib.chdir(project):
+                code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual(json.loads(shown), {
+                    "detached": True, "command": "ingest", "warnings": [],
+                    "configuration_errors": []})
+                self.assertEqual(fake.calls, [(
+                    [str(EXECUTABLE), "ingest", "--store", str(world.store)],
+                    machine_data_folder(context), {**world.environ, DETACHED_VARIABLE: "1"})])
+                self.assertEqual(Path.cwd(), project)  # the working folder did not move
+                self.assertEqual(stored_events(world), [])  # the command ingested nothing
+                code, shown, error = support.run_main(context, "ingest", "--detach")
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual(
+                    shown, "Detached copy: the ingestion runs in the background\n")
+                self.assertEqual(len(fake.calls), 2)
+
+    def test_ingest_detach_starts_the_gui_launcher_on_windows_beside_the_executable(self) -> None:
+        """On Windows the copy starts through the GUI launcher beside the installed command
+        when that file exists, so that it gets no console (GLOSSARY.md › Detached copy, ›
+        GUI launcher; command-line.md › Commands): the first word that the start receives
+        is that file. Two empty files of the temporary folder stand for the command and its
+        launcher. The working folder is the temporary folder, for the machine-local data
+        folder of a `Windows` context on a runner that is not Windows."""
+        with support.TemporaryFolder() as base, contextlib.chdir(base):
+            program = base / "bin" / "ai-effort-ledger.exe"
+            program.parent.mkdir()
+            program.write_text("", encoding="utf-8")
+            launcher = program.with_name("ai-effort-ledgerw.exe")
+            launcher.write_text("", encoding="utf-8")
+            world, context, fake = detached_world(base, "Windows", program)
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(json.loads(shown)["detached"], True)
+            self.assertEqual(fake.calls, [(
+                [str(launcher), "ingest", "--store", str(world.store)],
+                machine_data_folder(context), {**world.environ, DETACHED_VARIABLE: "1"})])
+
+    def test_ingest_detach_starts_the_executable_on_windows_with_no_gui_launcher(self) -> None:
+        """On Windows, where no GUI launcher is beside the installed command, the copy starts
+        through the command itself (GLOSSARY.md › GUI launcher; command-line.md › Commands):
+        the first word that the start receives is the command. The working folder is the
+        temporary folder, as in the test before."""
+        with support.TemporaryFolder() as base, contextlib.chdir(base):
+            program = base / "bin" / "ai-effort-ledger.exe"
+            program.parent.mkdir()
+            program.write_text("", encoding="utf-8")
+            world, context, fake = detached_world(base, "Windows", program)
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(json.loads(shown)["detached"], True)
+            self.assertEqual(fake.calls, [(
+                [str(program), "ingest", "--store", str(world.store)],
+                machine_data_folder(context), {**world.environ, DETACHED_VARIABLE: "1"})])
+
+    def test_ingest_detach_starts_the_executable_on_macos_and_linux(self) -> None:
+        """On macOS and on Linux the copy starts through the installed command, also where the
+        GUI launcher is beside it: the GUI launcher is the program of Windows alone
+        (GLOSSARY.md › GUI launcher; command-line.md › Commands)."""
+        for system in ("Darwin", "Linux"):
+            with (self.subTest(system=system), support.TemporaryFolder() as base,
+                  contextlib.chdir(base)):
+                program = base / "bin" / "ai-effort-ledger"
+                program.parent.mkdir()
+                program.write_text("", encoding="utf-8")
+                program.with_name("ai-effort-ledgerw").write_text("", encoding="utf-8")
+                world, context, fake = detached_world(base, system, program)
+                with mock.patch.object(store_actions, "start_detached", fake):
+                    code, shown, error = support.run_main(context, "ingest", "--detach",
+                                                          "--json")
+                self.assertEqual((code, error), (0, ""))
+                self.assertEqual(json.loads(shown)["detached"], True)
+                self.assertEqual(fake.calls, [(
+                    [str(program), "ingest", "--store", str(world.store)],
+                    machine_data_folder(context), {**world.environ, DETACHED_VARIABLE: "1"})])
+
+    def test_ingest_detach_gives_the_copy_the_store_folder_resolved(self) -> None:
+        """The copy runs in the machine-local data folder, never in the working folder of the
+        command, so the `--store` that the person gives is resolved before it reaches the
+        words of the copy: a relative `--store` names the store from the working folder of
+        the command, and the start receives its absolute path."""
+        with support.TemporaryFolder() as base:
+            world, context, fake = detached_world(base)
+            project = world.home / "work" / "project"
+            project.mkdir(parents=True)
+            relative = Path(os.path.relpath(world.store, project))
+            self.assertFalse(relative.is_absolute())
+            with mock.patch.object(store_actions, "start_detached", fake), \
+                    contextlib.chdir(project):
+                code, shown, error = support.run_main(
+                    context, "ingest", "--detach", "--store", str(relative), "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(json.loads(shown)["detached"], True)
+            self.assertEqual(fake.calls, [(
+                [str(EXECUTABLE), "ingest", "--store", str(world.store.resolve())],
+                machine_data_folder(context), {**world.environ, DETACHED_VARIABLE: "1"})])
+
+    def test_ingest_detach_writes_last_detached_for_the_run_and_its_copy(self) -> None:
+        """`last_detached.json`, in the folder of the store in the machine-local data
+        folder, is absent before the first run; the command writes its document to it, the
+        copy its own in place of it, and each run replaces the last: the document of the
+        copy is the document of `ingest --json` of its run."""
+        with support.TemporaryFolder() as base:
+            world, context, fake = detached_world(base)
+            kept = inside_folder(context, world.store) / LAST_DETACHED_FILE
+            self.assertFalse(kept.exists())  # absent before the first run
+            copy = context._replace(environ={**world.environ, DETACHED_VARIABLE: "1"})
+            with mock.patch.object(store_actions, "start_detached", fake):
+                _, shown, _ = support.run_main(context, "ingest", "--detach", "--json")
+            held = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertEqual(held, json.loads(shown))  # the document of the command
+            self.assertTrue(held["detached"])
+            code, shown, error = support.run_main(copy, "ingest", "--store", str(world.store),
+                                                  "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(json.loads(kept.read_text(encoding="utf-8")),
+                             json.loads(shown))  # the copy replaced it with its own
+            with mock.patch.object(store_actions, "start_detached", fake):
+                support.run_main(context, "ingest", "--detach", "--json")
+            self.assertTrue(json.loads(kept.read_text(encoding="utf-8"))["detached"])
+            code, shown, error = support.run_main(copy, "ingest", "--store", str(world.store),
+                                                  "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual(json.loads(kept.read_text(encoding="utf-8")),
+                             json.loads(shown))  # the copy replaced it again
+
+    def test_ingest_detach_needs_setup_and_a_release_version(self) -> None:
+        """The guards of every action that writes run before the copy starts: a machine with
+        no setup stops with `setup_required` and a development version without its variable
+        with `development_version`, both with the exit code 1, and no copy starts."""
+        with support.TemporaryFolder() as base:  # no setup
+            world = build_world(base)
+            fake = FakeStart()
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(build_context(world), "ingest",
+                                                      "--detach", "--json")
+            self.assertEqual(code, 1)
+            self.assertEqual(json.loads(shown)["error"], {
+                "code": "setup_required", "values": {},
+                "message": "The machine configuration is missing, or the store folder holds"
+                           " no person configuration; run setup first."})
+            self.assertEqual(
+                error, "error: The machine configuration is missing, or the store folder"
+                       " holds no person configuration; run setup first.\n")
+            self.assertEqual(fake.calls, [])
+        with support.TemporaryFolder() as base:  # a development version without its variable
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            environ = {key: value for key, value in world.environ.items()
+                       if key != DEVELOPMENT_VARIABLE}
+            context = build_context(world, version=DEV_VERSION, environ=environ)
+            fake = FakeStart()
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+            self.assertEqual((code, json.loads(shown)["error"]["code"]),
+                             (1, "development_version"))
+            self.assertEqual(fake.calls, [])
+
+    def test_ingest_detach_refused_start_is_detach_failed(self) -> None:
+        """A copy that the operating system refuses to start stops the command with the
+        exit code 1 and `detach_failed`, whose values name the program of the copy and the
+        error; no document reaches `last_detached.json` (command-line.md › Exit codes)."""
+        with support.TemporaryFolder() as base:
+            world, context, _ = detached_world(base)
+            fake = FakeStart(platform.DetachFailed(str(EXECUTABLE), "access denied"))
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+            self.assertEqual(len(fake.calls), 1)
+            self.assertEqual(code, 1)
+            text = (f"The operating system refused to start the detached copy"
+                    f" {EXECUTABLE}: access denied.")
+            self.assertEqual(json.loads(shown)["error"], {
+                "code": "detach_failed",
+                "values": {"program": str(EXECUTABLE), "error": "access denied"},
+                "message": text})
+            self.assertEqual(error, f"error: {text}\n")
+            self.assertFalse((inside_folder(context, world.store) / LAST_DETACHED_FILE).exists())
+
+    def test_ingest_detach_without_absolute_path_stops_and_starts_no_copy(self) -> None:
+        """A ledger that finds no absolute path of the installed command stops with the exit
+        code 1 and `installed_command_not_found`, whose `program` is the word of the
+        command that it has, and starts no copy: the stop of `schedule create` for the same
+        condition (command-line.md › Exit codes)."""
+        with support.TemporaryFolder() as base:
+            world, context, _ = detached_world(base)
+            fake = FakeStart()
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, shown, error = support.run_main(
+                    context._replace(executable=None), "ingest", "--detach", "--json")
+            self.assertEqual(code, 1)
+            not_found = language.message("installed_command_not_found",
+                                         {"program": PROGRAM}, "en")
+            self.assertEqual(json.loads(shown)["error"], {
+                "code": "installed_command_not_found", "values": {"program": PROGRAM},
+                "message": not_found})
+            self.assertEqual(error, f"error: {not_found}\n")
+            self.assertEqual(fake.calls, [])
+
+    def test_ingest_detach_copy_writes_its_document_to_the_file(self) -> None:
+        """A run of `ingest` without `--detach` whose environment holds the variable is the
+        copy: it ingests, writes its JSON document to `last_detached.json`, making the
+        folder of the store, and prints nothing; a run whose environment holds no variable
+        writes no file (command-line.md › Commands; architecture.md › Files of a machine)."""
+        with support.TemporaryFolder() as base:
+            world, context, _ = detached_world(base)
+            kept = inside_folder(context, world.store) / LAST_DETACHED_FILE
+            code, shown, error = support.run_main(context, "ingest", "--store", str(world.store))
+            self.assertEqual((code, error), (0, ""))
+            self.assertIn("New events: 1", shown)
+            self.assertFalse(kept.exists())  # no variable: no file
+            copy = context._replace(environ={**world.environ, DETACHED_VARIABLE: "1"})
+            code, shown, error = support.run_main(copy, "ingest", "--store", str(world.store))
+            self.assertEqual((code, error, shown), (0, "", ""))  # the copy prints nothing
+            self.assertEqual(json.loads(kept.read_text(encoding="utf-8")), {
+                "sources": [{"source": "claude-code-jsonl",
+                             "folder": str(world.home / ".claude" / "projects"),
+                             "new_events": 0, "sessions_held_back": 0}],
+                "command": "ingest", "warnings": [], "configuration_errors": []})
+
+
+class SignalingStart(FakeStart):
+    """A fake of `platform.start_detached` whose copy is real and signals when it ends: the
+    start records what it receives and returns at once, and runs the action `ingest` on the
+    words and the environment it received, with the context of the copy, in a thread of the
+    test when the test releases it; `ended` is set when the copy ended."""
+
+    def __init__(self, context: Context) -> None:
+        super().__init__()
+        self.context = context
+        self.release = threading.Event()
+        self.ended = threading.Event()
+        self.code: int | None = None
+
+    def __call__(self, words: Sequence[str], cwd: Path, environ: Mapping[str, str]) -> int:
+        identifier = super().__call__(words, cwd, environ)
+        threading.Thread(target=self._run, args=(words[1:], environ), daemon=True).start()
+        return identifier
+
+    def _run(self, words: Sequence[str], environ: Mapping[str, str]) -> None:
+        """The copy: the command without its first word, on the environment it received. It
+        ends by itself when the test never releases it."""
+        if not self.release.wait(10):
+            return
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.code = main(list(words), self.context._replace(environ=dict(environ)))
+        finally:
+            self.ended.set()
+
+
+class TestIngestDetachOnAFixtureStore(support.FixtureStores):
+    """The copy of `ingest --detach` on the fixture store `measured_day`: a copy that
+    signals when it ends shows that the command returned before that, and that the copy
+    wrote its own document in place of the document of the command."""
+
+    STORES = ("measured_day",)
+
+    def test_ingest_detach_returns_before_the_copy_ends(self) -> None:
+        context = self._contexts["measured_day"]
+        kept = inside_folder(context, support.fixture_store_folder(
+            self._homes["measured_day"])) / LAST_DETACHED_FILE
+        start = SignalingStart(context)
+        self.addCleanup(start.release.set)
+        self.addCleanup(start.ended.wait, 60)
+        with mock.patch.object(store_actions, "start_detached", start):
+            code, shown, error = support.run_main(context, "ingest", "--detach", "--json")
+            self.assertEqual((code, error), (0, ""))
+            self.assertFalse(start.ended.is_set())  # the command returned; the copy runs on
+            self.assertEqual(json.loads(kept.read_text(encoding="utf-8")),
+                             json.loads(shown))  # the document of the command
+            start.release.set()
+            self.assertTrue(start.ended.wait(60))
+        self.assertEqual(start.code, 0)
+        held = json.loads(kept.read_text(encoding="utf-8"))
+        self.assertNotIn("detached", held)  # the copy wrote its own document in place of it
+        self.assertEqual(held["command"], "ingest")
+        self.assertIn("sources", held)
 
 
 class TestStoreActions(unittest.TestCase):

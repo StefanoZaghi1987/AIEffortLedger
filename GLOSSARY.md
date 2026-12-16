@@ -551,15 +551,15 @@ _Italian_: acquisizione pianificata
 
 **Detached copy**:
 The copy of the command that `ingest --detach` starts: the same installed command without `--detach`, fully detached
-from Claude Code with the means of the standard library, with the machine-local data folder as its working folder,
-never the folder of the hook; the command returns at once, so neither the end of the session nor the end of Claude
-Code waits for the ingestion or stops it (Phase 3).
+from Claude Code with the means of the standard library — on Windows through the GUI launcher when it is beside the
+command — with the machine-local data folder as its working folder, never the folder of the hook; the command returns
+at once, so neither the end of the session nor the end of Claude Code waits for the ingestion or stops it (Phase 3).
 _Italian_: copia distaccata
 
 **GUI launcher**:
 The second launcher of the command, `ai-effort-ledgerw`, which installers write beside `ai-effort-ledger` from the table
-`[project.gui-scripts]`: it runs the same command without a console of its own, so on Windows the entry of the
-scheduled ingestion that runs it opens no console window.
+`[project.gui-scripts]`: it runs the same command without a console of its own, so on Windows the entry of the scheduled
+ingestion and the Detached copy that run it open no console window.
 _Italian_: avviatore grafico
 
 **Terminal**:

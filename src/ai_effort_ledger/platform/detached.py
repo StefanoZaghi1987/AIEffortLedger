@@ -1,10 +1,13 @@
 """The detached start of a command: a copy of the ledger that runs on after the process that
 started it has ended, sharing no stream with it (architecture.md › Runtime).
 
-On macOS and Linux the copy leads a new process session. On Windows it has no console and a
-process group of its own, and the start asks the operating system to take the copy out of the
-job object that holds the caller, so that the end of the agent tool that owns the job does not
-end the copy; a job object that refuses the breakaway gets one more start without that request.
+On macOS and Linux the copy leads a new process session. On Windows the process that is started
+has no console and a process group of its own, and the start asks the operating system to take
+the copy out of the job object that holds the caller, so that the end of the agent tool that
+owns the job does not end the copy; a job object that refuses the breakaway gets one more start
+without that request. The flag acts on that process alone: a launcher that starts the
+interpreter as a child gives it a console, with a window, so the caller gives a program that
+creates none down its chain (the GUI launcher, `scheduler.gui_launcher`).
 """
 
 import platform
