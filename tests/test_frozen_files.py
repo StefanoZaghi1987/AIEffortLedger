@@ -752,9 +752,9 @@ class FrozenFileTests(unittest.TestCase):
         holder that the document of now holds the ratio for, each `figure`
         `parallel_ratio` with `now` 1.0 and no `frozen`, the person first and Alpha
         after; the text shows the two rows with an empty Frozen cell and `1.00`, in
-        English and in Italian, and `frozen show` completes, the tables of the frozen
-        document showing the empty cells of the ratio (command-line.md › Frozen
-        reports; metrics.md › Agent time)."""
+        English and — with the decimal comma — in Italian, and `frozen show` completes,
+        the tables of the frozen document showing the empty cells of the ratio
+        (command-line.md › Frozen reports, › Output; metrics.md › Agent time)."""
         one = support.FIXTURE_DAY_ONE.isoformat()
         with support.TemporaryFolder() as home:
             context = support.fixture_store("measured_day", home)
@@ -780,9 +780,9 @@ class FrozenFileTests(unittest.TestCase):
                 "en": {"2026-11-20                      parallel_ratio          1.00",
                        "2026-11-20  Alpha               parallel_ratio          1.00"},
                 "it": {"2026-11-20                             parallel_ratio"
-                       "               1.00",
+                       "               1,00",
                        "2026-11-20  Alpha                      parallel_ratio"
-                       "               1.00"},
+                       "               1,00"},
             }
             for language in ("en", "it"):
                 with self.subTest(language=language):

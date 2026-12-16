@@ -20,17 +20,18 @@ identifier of the confirmation, then the table of the entries of the day in the 
 the day, its state, nor its totals. Two spaces separate the columns, every column is as wide
 as its widest cell, the first column and the columns whose cells hold no number are
 left-aligned, and the numbers are right-aligned. A share and the parallel ratio show
-with two decimals. The text meets the values only as the document holds them and never
-reshapes them: the renderer reads no values of the configuration or of the store and
-translates no name. Where a table names a machine, its column Machine shows the machine
-label when the store holds one for that machine, and the identifier otherwise: `frozen list`
-takes the label from the `machine_label` of its rows, and `declared list`, whose document
-holds the fields of the events alone, from the labels that its caller passes. The report of a day
-holds one sentence that its document does not: the note of `language` that the activity
-classes of the projects and of the work items do not always add up to those of the person, a
-section of one line after the table of the work items, on every day — also one where they
-add up — because the renderer computes nothing to qualify it (metrics.md › Activity
-classes)."""
+with two decimals, with the decimal separator of the language: a decimal point in
+English and a decimal comma in Italian. The text meets the values only as the document
+holds them and never reshapes them: the renderer reads no values of the configuration
+or of the store and translates no name. Where a table names a machine, its column
+Machine shows the machine label when the store holds one for that machine, and the
+identifier otherwise: `frozen list` takes the label from the `machine_label` of its rows,
+and `declared list`, whose document holds the fields of the events alone, from the labels
+that its caller passes. The report of a day holds one sentence that its document does
+not: the note of `language` that the activity classes of the projects and of the work items
+do not always add up to those of the person, a section of one line after the table of
+the work items, on every day — also one where they add up — because the renderer computes
+nothing to qualify it (metrics.md › Activity classes)."""
 
 import json
 import re
@@ -85,9 +86,13 @@ _DECIMAL_FIGURES = frozenset({"inferred_human_share", "inferred_agent_share",
 parallel ratio, that the text shows with two decimals (command-line.md › JSON
 documents)."""
 
-_NUMBER = re.compile(r"[0-9]+(?::[0-9]{2})?(?:\.[0-9]+)?\Z")
+_DECIMAL_SEPARATOR = {"en": ".", "it": ","}
+"""The decimal separator of the numbers with two decimals of a table, by language: a
+decimal point in English and a decimal comma in Italian (command-line.md › Output)."""
+
+_NUMBER = re.compile(r"[0-9]+(?::[0-9]{2})?(?:[.,][0-9]+)?\Z")
 """The cells that hold a number: a count of seconds, a duration, or a share or the
-parallel ratio."""
+parallel ratio with the decimal separator of its language."""
 
 
 def format_duration(seconds: int) -> str:
@@ -188,12 +193,12 @@ def _day_report(document: dict, language: str) -> list[list[str]]:
                                [label("person", language),
                                 *_table((*measures, *declared_column),
                                         [_measures_row(document["person"], classes, False,
-                                                       declared=declared)],
+                                                       language, declared=declared)],
                                         language)],
                                [label("projects", language),
                                 *_table(("project", *measures, *shares, *declared_column),
                                         [_measures_row(
-                                            entry, classes, True,
+                                            entry, classes, True, language,
                                             [_project_cell(entry["project"], language)],
                                             declared=declared)
                                          for entry in document["projects"]], language)],
@@ -201,7 +206,7 @@ def _day_report(document: dict, language: str) -> list[list[str]]:
                                 *_table(("project", "work_item", *measures, *shares,
                                          *declared_column),
                                         [_measures_row(
-                                            entry, classes, True,
+                                            entry, classes, True, language,
                                             [_shown(entry.get("project")),
                                              _shown(entry["work_item"])],
                                             declared=declared)
@@ -231,7 +236,7 @@ def _frozen_sections(document: dict, language: str) -> list[list[str]]:
         sections.append([label("changed", language),
                          *_table(_CHANGED_COLUMNS,
                                  [row for held in document["changed"]
-                                  for row in _changed_rows(held)], language)])
+                                  for row in _changed_rows(held, language)], language)])
     return sections
 
 
@@ -244,16 +249,17 @@ def _difference_rows(held: dict, language: str) -> list[list[str]]:
     head = [held["day"],
             _project_cell(held["project"], language) if "project" in held else "",
             _shown(held["work_item"]) if "work_item" in held else ""]
-    return [[*head, name, _value_cell(held["figure"], frozen),
-             _value_cell(held["figure"], now)]
+    return [[*head, name, _value_cell(held["figure"], frozen, language),
+             _value_cell(held["figure"], now, language)]
             for name, frozen, now in _leaves(held["figure"], held.get("frozen"),
                                              held.get("now"))]
 
 
-def _changed_rows(held: dict) -> list[list[str]]:
+def _changed_rows(held: dict, language: str) -> list[list[str]]:
     """The rows that one row of `changed` gives: one row for each leaf of the fact of the
     report record, with its frozen value and its value of now."""
-    return [[name, _value_cell(held["path"], frozen), _value_cell(held["path"], now)]
+    return [[name, _value_cell(held["path"], frozen, language),
+             _value_cell(held["path"], now, language)]
             for name, frozen, now in _leaves(held["path"], held.get("frozen"),
                                              held.get("now"))]
 
@@ -279,7 +285,7 @@ def _leaves(name: str, frozen: object, now: object) -> list[tuple[str, object, o
     return leaves
 
 
-def _value_cell(name: str, value: object) -> str:
+def _value_cell(name: str, value: object, language: str) -> str:
     """One cell of the two tables against the frozen reports: the value of a figure, of a
     fact of the report record, or of one leaf of them, which has the kind of its figure
     or fact (command-line.md › Output). A duration shows as H:MM and a share or the
@@ -290,7 +296,7 @@ def _value_cell(name: str, value: object) -> str:
     if name in _DURATIONS:
         return format_duration(value)
     if name in _DECIMAL_FIGURES:
-        return _decimal(value)
+        return _decimal(value, language)
     return _cell(name, value)
 
 
@@ -313,7 +319,7 @@ def _day_sections(day: dict, language: str) -> list[list[str]]:
                    f"{_duration(context['agent_time'])}"]
         if "parallel_ratio" in context:
             figures.append(f"{label('parallel_ratio', language)}  "
-                           f"{_decimal(context['parallel_ratio'])}")
+                           f"{_decimal(context['parallel_ratio'], language)}")
         if context["presence_span"] is not None:
             figures.append(f"{label('presence_span', language)}  "
                            f"{_duration(context['presence_span'])}")
@@ -388,8 +394,9 @@ def _entry_row(entry: dict, language: str) -> list[str]:
     day of `timesheet show`."""
     row = [_project_cell(entry["project"], language), _shown(entry["work_item"]),
            _duration(entry["measured"]), _duration(entry["with_manual_entries"]),
-           _duration(entry["declared"]), _decimal(entry["inferred_human_share"]),
-           _decimal(entry["inferred_agent_share"])]
+           _duration(entry["declared"]),
+           _decimal(entry["inferred_human_share"], language),
+           _decimal(entry["inferred_agent_share"], language)]
     if "proposed" in entry:
         row.append(_duration(entry["proposed"]))
     return row
@@ -412,7 +419,7 @@ def _totals_row(day: dict, language: str, width: int) -> list[str]:
     return row
 
 
-def _measures_row(entry: dict, classes: Sequence[str], shares: bool,
+def _measures_row(entry: dict, classes: Sequence[str], shares: bool, language: str,
                   names: Sequence[str] = (), *, declared: bool = False) -> list[str]:
     """One row of the measures of the person, of a project, or of a work item of a day:
     `names` are the cells that name the holder first — none for the person, its project
@@ -423,11 +430,12 @@ def _measures_row(entry: dict, classes: Sequence[str], shares: bool,
     value last, an empty cell where the holder holds none."""
     row = list(names)
     row += [_duration(entry["human_time"]), _duration(entry["agent_time"]),
-            _decimal(entry.get("parallel_ratio")), _duration(entry["blocked_time"])]
+            _decimal(entry.get("parallel_ratio"), language),
+            _duration(entry["blocked_time"])]
     row += [_duration(entry["activity_classes"].get(name)) for name in classes]
     if shares:
-        row += [_decimal(entry["inferred_human_share"]),
-                _decimal(entry["inferred_agent_share"])]
+        row += [_decimal(entry["inferred_human_share"], language),
+                _decimal(entry["inferred_agent_share"], language)]
     if declared:
         row.append(_duration(entry.get("declared")))
     return row
@@ -437,7 +445,7 @@ def _share_section(day: dict, language: str) -> list[str]:
     """The figure line of the share of human signals that are events of unknown
     invocation (command-line.md › Reports)."""
     return [f"{label('unknown_invocation_share', language)}  "
-            f"{_decimal(day['unknown_invocation_share'])}"]
+            f"{_decimal(day['unknown_invocation_share'], language)}"]
 
 
 def _idle_gaps_section(gaps: dict, language: str) -> list[str]:
@@ -496,9 +504,10 @@ def _duration(seconds: int | None) -> str:
     return "" if seconds is None else format_duration(seconds)
 
 
-def _decimal(value: float | None) -> str:
-    """A share or a ratio with two decimals, or no cell when the document holds none."""
-    return "" if value is None else f"{value:.2f}"
+def _decimal(value: float | None, language: str) -> str:
+    """A share or a ratio with two decimals and the decimal separator of the language, or
+    no cell when the document holds none (command-line.md › Output)."""
+    return "" if value is None else f"{value:.2f}".replace(".", _DECIMAL_SEPARATOR[language])
 
 
 def _cell(key: str, value: object) -> str:

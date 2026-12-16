@@ -3,9 +3,10 @@ id: TASK-100
 title: >-
   T0.24: reports — shares and the parallel ratio with the decimal separator of
   the language
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:31'
+updated_date: '2026-12-16 11:00'
 labels: []
 milestone: m-10
 dependencies:
@@ -36,3 +37,9 @@ Execute Task T0.24 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-39; criteria C10, P1-9 (kept)
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.24: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings; four Deviations and the file outside the Files line ruled. After the merge: suite 1070 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

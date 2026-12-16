@@ -1012,10 +1012,20 @@ class TextOutputTests(unittest.TestCase):
         self.assertEqual(italian[1].split("\n")[1:], [
             "tempo persona  tempo agente  rapporto di parallelismo  tempo bloccato  solo persona "
             " supervisionato  non supervisionato  bloccato  inattività",
-            "0:11                   0:30                      1.50            0:00          0:01  "
+            "0:11                   0:30                      1,50            0:00          0:01  "
             "          0:10                0:10      0:00       23:39"])
         for section in italian[1:4]:
             self.assertIn("rapporto di parallelismo", section.split("\n")[1])
+
+    def test_shows_use_the_separator_of_the_language(self) -> None:
+        """A table shows a share and the parallel ratio with two decimals and the decimal
+        separator of the language: a decimal point in English and a decimal comma in
+        Italian, as a cost (command-line.md › Output)."""
+        english = reports.render(_day_report(_record()), "en")
+        italian = reports.render(_day_report(_record()), "it")
+        self.assertIn("0.50", english)
+        self.assertIn("0,50", italian)
+        self.assertNotIn("0.50", italian)
 
     def test_day_report_shows_the_declared_value_on_a_declared_day(self) -> None:
         """`report day` labels the column of the evidence by the state of the day: on a
@@ -1066,15 +1076,16 @@ class TextOutputTests(unittest.TestCase):
     def test_timesheet_day_shows_the_parallel_ratio(self) -> None:
         """`timesheet show` shows the parallel ratio of the day as one figure line right
         after its agent time, with two decimals — `Parallel ratio  1.50`, `rapporto di
-        parallelismo  1.50` — and no line when the context holds no key, a day whose
-        person has no agent time (command-line.md › Reports; metrics.md › Agent time)."""
+        parallelismo  1,50`, with the decimal comma of Italian — and no line when the
+        context holds no key, a day whose person has no agent time (command-line.md ›
+        Reports; metrics.md › Agent time)."""
         document = reports.timesheet_day_document(_parallel_day(), None, _names())
-        for language in ("en", "it"):
+        for language, ratio in (("en", "1.50"), ("it", "1,50")):
             with self.subTest(language=language):
                 figures = text.render(document, language).split("\n\n")[1].split("\n")
                 self.assertEqual(figures, [
                     f"{label('agent_time', language)}  0:30",
-                    f"{label('parallel_ratio', language)}  1.50",
+                    f"{label('parallel_ratio', language)}  {ratio}",
                     f"{label('presence_span', language)}  0:10"])
         empty = DayFigures(
             DayTimesheet(_DAY, "measured_day", 0, 0, [], {}, 0.0, 0, None, []),
@@ -1087,8 +1098,8 @@ class TextOutputTests(unittest.TestCase):
     def test_difference_of_the_parallel_ratio_shows_two_decimals(self) -> None:
         """A row of `differences` whose figure is the parallel ratio — a frozen report
         that holds no key against a document of now that holds 1.5 — shows the ratio
-        with two decimals and an empty Frozen cell, in both languages
-        (command-line.md › Reports, › Frozen reports)."""
+        with two decimals and an empty Frozen cell, in both languages, with the decimal
+        comma of Italian (command-line.md › Reports, › Frozen reports)."""
         document = {**_day_report(_record()),
                     "differences": [{"day": "2026-06-15", "figure": "parallel_ratio",
                                      "now": 1.5}]}
@@ -1101,7 +1112,7 @@ class TextOutputTests(unittest.TestCase):
                          .split("\n"), [
             "differenze",
             "giorno      progetto  unità di lavoro  figura          congelato  adesso",
-            "2026-06-15                             parallel_ratio               1.50"])
+            "2026-06-15                             parallel_ratio               1,50"])
 
     def test_day_report_holds_the_note_after_the_work_items(self) -> None:
         """The text of `report day` holds one sentence that its document does not: the
