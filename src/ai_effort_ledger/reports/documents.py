@@ -8,6 +8,7 @@ from datetime import date
 from typing import NamedTuple
 
 from ..declared import (
+    DECLARED_DAY,
     Bucket,
     BucketFigures,
     DayFigures,
@@ -69,7 +70,10 @@ def timesheet_day_document(
 def day_document(figures: DayFigures, names: Names) -> dict:
     """The document of `report day` (command-line.md › JSON documents): the person, the
     projects of the day with the unattributed time, and the work items of its buckets,
-    each with its measures and its shares.
+    each with its measures and its shares, and each holding `declared` as its last key:
+    the total of the day for the person, the sum of the declared values of the lines of a
+    project, and the declared value of the line of a work item — None on a measured day.
+    Each work item holds its project before its work item.
 
     Every holder reads the one division of the whole seconds of the day (metrics.md ›
     Declared values): its human time is the sum of the human time with manual entries of
@@ -82,21 +86,25 @@ def day_document(figures: DayFigures, names: Names) -> dict:
         sheet.agent_time,
         {bucket: held.agent_time for bucket, held in figures.buckets.items()},
         lambda bucket: bucket_order(bucket, human))
+    declared = sheet.state == DECLARED_DAY
+    given = {line.bucket: line.declared for line in sheet.lines if line.declared is not None}
     document = {
         "day": sheet.day.isoformat(),
         "state": sheet.state,
         "unknown_invocation_share": sheet.unknown_invocation_share,
     }
     _idle_gaps_of(sheet, document)
-    document["person"] = _measures(figures.person, sum(human.values()), sheet.agent_time,
-                                   person=True)
+    document["person"] = {
+        **_measures(figures.person, sum(human.values()), sheet.agent_time, person=True),
+        "declared": sheet.total if declared else None}
     document["projects"] = [
         _project_document(project, held, names, _of_project(human, project),
-                          _of_project(agent, project))
+                          _of_project(agent, project),
+                          _of_project(given, project) if declared else None)
         for project, held in figures.projects.items()]
     document["work_items"] = [
         _work_item_document(line.bucket, figures, names, line.with_manual,
-                            agent[line.bucket])
+                            agent[line.bucket], line.declared)
         for line in sheet.lines
         if line.bucket[1] is not None and line.bucket in figures.buckets]
     return document
@@ -199,14 +207,18 @@ def _project_document(
     names: Names,
     human: int,
     agent: int,
+    declared: int | None,
 ) -> dict:
     """The document of one project of a day (command-line.md › JSON documents): its
-    project object, or null for the unattributed time, its measures, and its shares."""
+    project object, or null for the unattributed time, its measures, its shares, and last
+    its declared value, the sum of the declared values of the lines of the project, or
+    None on a measured day."""
     document = {"project": None if project is None
                 else {"id": project, "name": names.projects[project]}}
     document.update(_measures(held, human, agent))
     document["inferred_human_share"] = held.inferred_human_share
     document["inferred_agent_share"] = held.inferred_agent_share
+    document["declared"] = declared
     return document
 
 
@@ -216,14 +228,19 @@ def _work_item_document(
     names: Names,
     human: int,
     agent: int,
+    declared: int | None,
 ) -> dict:
     """The document of the work item of one bucket of a day (command-line.md › JSON
-    documents): its work item object, its measures, and its shares."""
+    documents): its project object and its work item object, its measures, its shares,
+    and last its declared value, the declared value of its line of the timesheet, or None
+    on a measured day."""
     held = figures.buckets[bucket]
-    document = {"work_item": _work_item_of(bucket, names)}
+    document = {"project": _project_of(bucket, names),
+                "work_item": _work_item_of(bucket, names)}
     document.update(_measures(held, human, agent))
     document["inferred_human_share"] = held.inferred_human_share
     document["inferred_agent_share"] = held.inferred_agent_share
+    document["declared"] = declared
     return document
 
 

@@ -469,10 +469,12 @@ class ReportOutputTests(support.FixtureStores):
         """`report day` of a measured day: the human time, the agent time, the blocked
         time, and the activity classes of the person, of each project, and of each work
         item of the day — the work items table with its header alone when the day holds
-        none —, then the sentence that the activity classes of the projects and of the
-        work items do not always add up to those of the person, then the share of the
-        unknown invocation and the human time at the idle gaps (command-line.md › Reports,
-        › JSON documents)."""
+        none, its first column the project of each work item —, then the sentence that the
+        activity classes of the projects and of the work items do not always add up to
+        those of the person, then the share of the unknown invocation and the human time at
+        the idle gaps; the column of the evidence is `Human time`, every holder holds
+        `declared` as null, and no table holds a declared column (command-line.md ›
+        Reports, › JSON documents)."""
         self._assert_output("report-day_measured_day", "measured_day",
                             "report", "day", support.FIXTURE_DAY_ONE.isoformat())
 
@@ -499,15 +501,20 @@ class ReportOutputTests(support.FixtureStores):
 
     def test_report_day_with_work_items(self) -> None:
         """`report day` of a day with two projects and two work items: one row for each
-        project and one for each work item, with the activity classes that each one
-        holds; a bucket holds no class idle (metrics.md › Activity classes)."""
+        project and one for each work item, with the activity classes that each one holds
+        and, first, the project of each work item in the document and in the text; a
+        bucket holds no class idle (command-line.md › Reports, › JSON documents; metrics.md
+        › Activity classes)."""
         self._assert_output("report-day_annotations", "annotations",
                             "report", "day", support.FIXTURE_DAY_ONE.isoformat())
 
     def test_report_day_of_a_declared_day(self) -> None:
         """`report day` of a declared day holds no human time at the idle gaps; its
-        figures are the measured ones, the evidence of the declared day (command-line.md
-        › JSON documents; metrics.md › Declared values)."""
+        figures are the measured ones, the evidence of the declared day, under the column
+        `With manual entries`, and each holder holds its declared value — the person the
+        total of the day and Alpha the entry of its confirmation, 900 seconds as `0:15` —
+        as the key `declared` in the document and as the last column of each table
+        (command-line.md › Reports, › JSON documents; metrics.md › Declared values)."""
         self._assert_output("report-day_declared_day", "declared_day",
                             "report", "day", support.FIXTURE_DAY_THREE.isoformat())
 

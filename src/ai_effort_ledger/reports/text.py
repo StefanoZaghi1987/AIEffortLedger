@@ -169,30 +169,42 @@ def _day_report(document: dict, language: str) -> list[list[str]]:
     of the work items do not always add up to those of the person — a section of one
     line that the document does not hold —, then the share of the unknown invocation,
     the human time at the idle gaps of a measured day, and the sections against the
-    frozen reports when the document holds them. The person holds no shares and a work
-    item holds no project in the document."""
+    frozen reports when the document holds them. The column of the human time is the
+    evidence of the day, labelled as the human time on a measured day and as the human
+    time with manual entries on a declared day, whose tables also hold the declared value
+    of each holder as their last column. The person holds no shares, and a work item
+    holds its project before its name, an empty cell where a frozen document of an
+    earlier version holds none."""
+    declared = document["state"] == DECLARED_DAY
     classes = [name for name in _ACTIVITY_CLASSES
                if any(name in entry["activity_classes"] for entry in
                       [document["person"], *document["projects"],
                        *document["work_items"]])]
-    measures = ("human_time", "agent_time", "parallel_ratio", "blocked_time", *classes)
+    evidence = "with_manual_entries" if declared else "human_time"
+    measures = (evidence, "agent_time", "parallel_ratio", "blocked_time", *classes)
+    shares = ("inferred_human_share", "inferred_agent_share")
+    declared_column = ("declared",) if declared else ()
     sections: list[list[str]] = [[_day_title(document, language)],
                                [label("person", language),
-                                *_table(measures, [_measures_row(document["person"],
-                                                                 classes, False)],
+                                *_table((*measures, *declared_column),
+                                        [_measures_row(document["person"], classes, False,
+                                                       declared=declared)],
                                         language)],
                                [label("projects", language),
-                                *_table(("project", *measures, "inferred_human_share",
-                                         "inferred_agent_share"),
-                                        [_measures_row(entry, classes, True,
-                                                       _project_cell(entry["project"],
-                                                                     language))
+                                *_table(("project", *measures, *shares, *declared_column),
+                                        [_measures_row(
+                                            entry, classes, True,
+                                            [_project_cell(entry["project"], language)],
+                                            declared=declared)
                                          for entry in document["projects"]], language)],
                                [label("work_items", language),
-                                *_table(("work_item", *measures, "inferred_human_share",
-                                         "inferred_agent_share"),
-                                        [_measures_row(entry, classes, True,
-                                                       _shown(entry["work_item"]))
+                                *_table(("project", "work_item", *measures, *shares,
+                                         *declared_column),
+                                        [_measures_row(
+                                            entry, classes, True,
+                                            [_shown(entry.get("project")),
+                                             _shown(entry["work_item"])],
+                                            declared=declared)
                                          for entry in document["work_items"]], language)],
                                [note("activity_classes_do_not_add_up", language)],
                                _share_section(document, language)]
@@ -401,18 +413,23 @@ def _totals_row(day: dict, language: str, width: int) -> list[str]:
 
 
 def _measures_row(entry: dict, classes: Sequence[str], shares: bool,
-                  name: str | None = None) -> list[str]:
+                  names: Sequence[str] = (), *, declared: bool = False) -> list[str]:
     """One row of the measures of the person, of a project, or of a work item of a day:
-    the durations as H:MM, the parallel ratio with two decimals — an absent key an empty
-    cell, also for a frozen document of an older version —, one cell for each activity
-    class that the day shows, and the shares of a project or a work item."""
-    row = [] if name is None else [name]
+    `names` are the cells that name the holder first — none for the person, its project
+    for a project, and its project and its work item for a work item —, then the durations
+    as H:MM, the parallel ratio with two decimals — an absent key an empty cell, also for
+    a frozen document of an older version —, one cell for each activity class that the day
+    shows, the shares of a project or a work item, and, on a declared day, the declared
+    value last, an empty cell where the holder holds none."""
+    row = list(names)
     row += [_duration(entry["human_time"]), _duration(entry["agent_time"]),
             _decimal(entry.get("parallel_ratio")), _duration(entry["blocked_time"])]
     row += [_duration(entry["activity_classes"].get(name)) for name in classes]
     if shares:
         row += [_decimal(entry["inferred_human_share"]),
                 _decimal(entry["inferred_agent_share"])]
+    if declared:
+        row.append(_duration(entry.get("declared")))
     return row
 
 
@@ -469,8 +486,8 @@ def _project_cell(project: dict | None, language: str) -> str:
 
 
 def _shown(held: dict | None) -> str:
-    """The name that reports show for a work item, or no cell when the entry or the
-    part holds none."""
+    """The name that reports show for a work item, or for the project of a work item, or
+    no cell when the document holds none."""
     return "" if held is None else held["name"]
 
 

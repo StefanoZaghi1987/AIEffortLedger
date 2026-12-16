@@ -157,20 +157,21 @@ value that the text shows when the entry holds it, null where the proposal holds
 
 _MEASURE_KINDS: _Shape = {"human_time": _duration, "agent_time": _duration,
                           "parallel_ratio": _number, "blocked_time": _duration,
-                          "activity_classes": _counted}
+                          "activity_classes": _counted, "declared": _or_none(_duration)}
 """The shape of the measures of the person, of a project, and of a work item of a day:
 the parallel ratio a key that no document must hold, so a frozen report written before
-it is read."""
+it is read, and the declared value null on a measured day."""
 
 _PROJECT_KINDS: _Shape = {"project": _named, **_MEASURE_KINDS,
                           "inferred_human_share": _number,
                           "inferred_agent_share": _number}
 """The shape of a project of a day, the unattributed time holding a null project."""
 
-_WORK_ITEM_KINDS: _Shape = {"work_item": _named, **_MEASURE_KINDS,
+_WORK_ITEM_KINDS: _Shape = {"project": _named, "work_item": _named, **_MEASURE_KINDS,
                             "inferred_human_share": _number,
                             "inferred_agent_share": _number}
-"""The shape of a work item of a day."""
+"""The shape of a work item of a day, its project a key that a frozen report of an
+earlier version does not hold."""
 
 _CONTEXT_KINDS: _Shape = (("agent_time", "presence_span"),
                           {"agent_time": _duration, "parallel_ratio": _number,
@@ -514,15 +515,16 @@ def _is_frozen_document(document: Any) -> bool:
     and the parallel ratio a number — the ratio a key that no command must write, so a
     frozen report written before it is read —, the activity classes and the human time at
     the idle gaps an object from a text to a whole number, a project or a work item an
-    object with `id` and `name` as texts or null, the state of a day one of the two day
-    states, the proposed value of an entry a whole number or null, the context of a day an
-    object whose agent time is a whole number, whose parallel ratio, when it holds one, is
-    a number, and whose presence span is a whole number or null; a document that holds
-    `day` is itself a day object; `days` is a list of day objects, each holding a `day`
-    that is a day text; and the parts of the record that `changed` compares have their
-    kinds. Beside `frozen_id`, whose kind the reader of the file checks against the name
-    of the file (`store/files.py`), and the two keys of the document that every consumer
-    reads, every key that the shapes do not name is free: no consumer reads it by name.
+    object with `id` and `name` as texts or null, the declared value of a holder a whole
+    number or null, the state of a day one of the two day states, the proposed value of an
+    entry a whole number or null, the context of a day an object whose agent time is a
+    whole number, whose parallel ratio, when it holds one, is a number, and whose presence
+    span is a whole number or null; a document that holds `day` is itself a day object;
+    `days` is a list of day objects, each holding a `day` that is a day text; and the parts
+    of the record that `changed` compares have their kinds. Beside `frozen_id`, whose kind
+    the reader of the file checks against the name of the file (`store/files.py`), and the
+    two keys of the document that every consumer reads, every key that the shapes do not
+    name is free: no consumer reads it by name.
 
     The document of a command of `FROZEN_ACTIONS` also holds every key that the command
     always writes (`_ALWAYS_WRITTEN`), none of the keys of `_NEVER_WRITTEN`, and at least

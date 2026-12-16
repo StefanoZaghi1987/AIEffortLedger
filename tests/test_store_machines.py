@@ -283,7 +283,8 @@ class StoreTests(unittest.TestCase):
                 "human_time": 180, "agent_time": 300, "parallel_ratio": 1.0,
                 "blocked_time": 0,
                 "activity_classes": {"person_only": 60, "supervised": 120,
-                                     "unattended": 180, "blocked": 0, "idle": 86040}})
+                                     "unattended": 180, "blocked": 0, "idle": 86040},
+                "declared": None})
 
     def _assert_broken_copy(self, world: support.World) -> None:
         """Assert what the report of the day gives on a machine whose store holds the
@@ -303,7 +304,8 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(document["person"], {
             "human_time": 60, "agent_time": 300, "parallel_ratio": 1.0, "blocked_time": 0,
             "activity_classes": {"person_only": 60, "supervised": 0, "unattended": 300,
-                                 "blocked": 0, "idle": 86040}})
+                                 "blocked": 0, "idle": 86040},
+            "declared": None})
         code, _, error = support.run_main(world.context, *DAY_REPORT)
         self.assertEqual(code, 3, world.machine)
         [line] = error.splitlines()

@@ -503,9 +503,10 @@ class DayDocumentTests(unittest.TestCase):
 
     def test_day_keys(self) -> None:
         """The document holds its keys and no other key, the idle gaps of a measured day
-        only; the person holds its measures; each project and each work item holds its
-        measures and its shares, a project also its project and a work item also its
-        work item (command-line.md › JSON documents)."""
+        only; the person holds its measures and `declared`, None on a measured day; each
+        project and each work item holds its measures, its shares, and `declared` last, a
+        project also its project and a work item also its project and its work item
+        (command-line.md › JSON documents)."""
         document = reports.day_document(_measured(), _names())
         self.assertEqual(set(document), {
             "day", "state", "human_time_at_idle_gaps", "unknown_invocation_share",
@@ -516,8 +517,8 @@ class DayDocumentTests(unittest.TestCase):
                          {"300": 6900, "600": 6600, "900": 6300})
         self.assertEqual(set(document["person"]),
                          {"human_time", "agent_time", "parallel_ratio", "blocked_time",
-                          "activity_classes"})
-        measures = {"human_time", "agent_time", "blocked_time", "activity_classes",
+                          "activity_classes", "declared"})
+        measures = {"human_time", "agent_time", "blocked_time", "activity_classes", "declared",
                     "inferred_human_share", "inferred_agent_share"}
         self.assertEqual([set(project) for project in document["projects"]],
                          [measures | {"project"}] * 2)
@@ -525,17 +526,19 @@ class DayDocumentTests(unittest.TestCase):
             "human_time": 7200, "agent_time": 5200, "parallel_ratio": 1.0,
             "blocked_time": 1001,
             "activity_classes": {"person_only": 7200, "supervised": 0,
-                                 "unattended": 5201, "blocked": 1000, "idle": 72999}})
+                                 "unattended": 5201, "blocked": 1000, "idle": 72999},
+            "declared": None})
         self.assertEqual(document["projects"][0], {
             "project": {"id": _ALPHA, "name": "Alpha"}, "human_time": 7000,
             "agent_time": 5200, "blocked_time": 1001,
             "activity_classes": {"person_only": 7000}, "inferred_human_share": 0.5,
-            "inferred_agent_share": 0.25})
+            "inferred_agent_share": 0.25, "declared": None})
         self.assertEqual(document["projects"][1]["project"], None)
         self.assertEqual(document["work_items"], [{
+            "project": {"id": _ALPHA, "name": "Alpha"},
             "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 4000,
             "agent_time": 3800, "blocked_time": 0, "activity_classes": {"person_only": 4000},
-            "inferred_human_share": 0.5, "inferred_agent_share": 0.25}])
+            "inferred_human_share": 0.5, "inferred_agent_share": 0.25, "declared": None}])
         declared = reports.day_document(_declared(), _names())
         self.assertNotIn("human_time_at_idle_gaps", declared)
 
@@ -544,22 +547,28 @@ class DayDocumentTests(unittest.TestCase):
         the exact figures in milliseconds: the agent time over the Supervised time plus
         the Unattended time — the person 1 800 000 over 600 000 + 600 000 = 1.5, Alpha
         and its work item 1 200 000 over 800 000 = 1.5, Beta 600 000 over 600 000 = 1.0 —
-        the key right after `agent_time`, and no key where the holder has no agent time
-        (metrics.md › Agent time; GLOSSARY.md › Parallel ratio)."""
+        the key right after `agent_time`, and no key where the holder has no agent time;
+        `declared` is the last key of each holder, after `activity_classes` for the person
+        and after `inferred_agent_share` for a project and a work item, and `project` the
+        first key of a work item, before `work_item` (metrics.md › Agent time; GLOSSARY.md
+        › Parallel ratio; command-line.md › JSON documents)."""
         document = reports.day_document(_parallel_day(), _names())
         self.assertEqual(list(document["person"]),
                          ["human_time", "agent_time", "parallel_ratio", "blocked_time",
-                          "activity_classes"])
+                          "activity_classes", "declared"])
         self.assertEqual(document["person"]["parallel_ratio"], 1.5)
         measures = ["human_time", "agent_time", "parallel_ratio", "blocked_time",
-                    "activity_classes", "inferred_human_share", "inferred_agent_share"]
+                    "activity_classes", "inferred_human_share", "inferred_agent_share",
+                    "declared"]
         self.assertEqual([list(project) for project in document["projects"][:2]],
                          [["project", *measures]] * 2)
         self.assertEqual([project.get("parallel_ratio")
                           for project in document["projects"]], [1.5, 1.0, None])
         self.assertNotIn("parallel_ratio", document["projects"][2])
         self.assertEqual([list(item) for item in document["work_items"]],
-                         [["work_item", *measures]])
+                         [["project", "work_item", *measures]])
+        self.assertEqual([item["project"] for item in document["work_items"]],
+                         [{"id": _ALPHA, "name": "Alpha"}])
         self.assertEqual([item["parallel_ratio"] for item in document["work_items"]], [1.5])
 
     def test_parallel_ratio_from_the_exact_figures(self) -> None:
@@ -613,37 +622,64 @@ class DayDocumentTests(unittest.TestCase):
         declared day neither the declared total of the day nor the declared value of a
         bucket; the agent time, the blocked time, the activity classes, and the shares
         stay as the figures hold them, the keys of the document do not change, and a
-        bucket without a manual entry keeps its figure (GLOSSARY.md › Measured day;
-        metrics.md › Activity classes, › Declared values)."""
+        bucket without a manual entry keeps its figure. `declared` is the declared value on
+        a declared day — the total of the day, 5400 s, for the person; Alpha and its work
+        item hold the 5400 s of their line, and Beta and the unattributed time 0, which the
+        confirmation does not name — and None on a measured day; each work item holds its
+        project (GLOSSARY.md › Measured day; metrics.md › Activity classes, › Declared
+        values)."""
         for state in ("measured_day", "declared_day"):
             with self.subTest(state=state):
                 document = reports.day_document(_day_with_manual_entries(state), _names())
+                declared = state == "declared_day"
                 self.assertEqual(document["person"], {
                     "human_time": 5520, "agent_time": 1200, "parallel_ratio": 1.0,
                     "blocked_time": 0,
                     "activity_classes": {"person_only": 5520, "supervised": 0,
-                                         "unattended": 1200, "blocked": 0, "idle": 79680}})
+                                         "unattended": 1200, "blocked": 0, "idle": 79680},
+                    "declared": 5400 if declared else None})
                 self.assertEqual(document["projects"], [
                     {"project": {"id": _ALPHA, "name": "Alpha"}, "human_time": 3660,
                      "agent_time": 1200, "parallel_ratio": 1.0, "blocked_time": 0,
                      "activity_classes": {"person_only": 3660, "unattended": 1200},
-                     "inferred_human_share": 0.5, "inferred_agent_share": 0.25},
+                     "inferred_human_share": 0.5, "inferred_agent_share": 0.25,
+                     "declared": 5400 if declared else None},
                     {"project": {"id": _BETA, "name": "Beta"}, "human_time": 60,
                      "agent_time": 0, "blocked_time": 0,
                      "activity_classes": {"person_only": 60},
-                     "inferred_human_share": 0.0, "inferred_agent_share": 0.0},
+                     "inferred_human_share": 0.0, "inferred_agent_share": 0.0,
+                     "declared": 0 if declared else None},
                     {"project": None, "human_time": 1800, "agent_time": 0, "blocked_time": 0,
                      "activity_classes": {"person_only": 1800}, "inferred_human_share": 0.0,
-                     "inferred_agent_share": 0.0}])
+                     "inferred_agent_share": 0.0, "declared": 0 if declared else None}])
                 self.assertEqual(document["work_items"], [
-                    {"work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 3660,
+                    {"project": {"id": _ALPHA, "name": "Alpha"},
+                     "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 3660,
                      "agent_time": 1200, "parallel_ratio": 1.0, "blocked_time": 0,
                      "activity_classes": {"person_only": 3660, "unattended": 1200},
-                     "inferred_human_share": 0.5, "inferred_agent_share": 0.25}])
+                     "inferred_human_share": 0.5, "inferred_agent_share": 0.25,
+                     "declared": 5400 if declared else None}])
                 self.assertEqual(set(document), {
                     "day", "state", "unknown_invocation_share", "person", "projects",
                     "work_items"} | (set() if state == "declared_day"
                                      else {"human_time_at_idle_gaps"}))
+
+    def test_a_declared_day_holds_the_declared_value_of_each_holder(self) -> None:
+        """On a declared day the person, each project, and each work item hold `declared`:
+        the total of the day for the person, 7200 s; the sum of the lines of the timesheet
+        of the project — Alpha 5400 s and 1800 s, the unattributed time 0 —; and the
+        declared value of the line of the work item, 5400 s; on a measured day every holder
+        holds None. Each work item holds its project, before its work item
+        (command-line.md › JSON documents; metrics.md › Declared values)."""
+        figures = _declared()
+        document = reports.day_document(figures, _names())
+        self.assertEqual(document["person"]["declared"], figures.timesheet.total)
+        self.assertEqual([held["declared"] for held in document["projects"]], [7200, 0])
+        self.assertEqual([held["declared"] for held in document["work_items"]],
+                         [line.declared for line in figures.timesheet.lines
+                          if line.bucket[1] is not None])
+        self.assertIsNone(reports.day_document(_measured(), _names())["person"]["declared"])
+        self.assertEqual(document["work_items"][0]["project"], {"id": _ALPHA, "name": "Alpha"})
 
     def test_human_times_of_the_projects_add_up_to_the_person(self) -> None:
         """The human times of the projects of `report day`, the unattributed time among
@@ -683,26 +719,31 @@ class DayDocumentTests(unittest.TestCase):
             "human_time": 2301, "agent_time": 2201,
             "parallel_ratio": 2_201_200 / 1_401_400, "blocked_time": 1401,
             "activity_classes": {"person_only": 1700, "supervised": 601,
-                                 "unattended": 801, "blocked": 1400, "idle": 81898}})
+                                 "unattended": 801, "blocked": 1400, "idle": 81898},
+            "declared": None})
         self.assertEqual(document["projects"], [
             {"project": {"id": _ALPHA, "name": "Alpha"}, "human_time": 1201,
              "agent_time": 1500, "parallel_ratio": 1_500_500 / 900_900,
              "blocked_time": 0,
              "activity_classes": {"person_only": 601, "supervised": 600,
                                   "unattended": 300, "blocked": 0},
-             "inferred_human_share": 0.5, "inferred_agent_share": 0.25},
+             "inferred_human_share": 0.5, "inferred_agent_share": 0.25,
+             "declared": None},
             {"project": {"id": _BETA, "name": "Beta"}, "human_time": 1100,
              "agent_time": 701, "parallel_ratio": 1.0, "blocked_time": 1401,
              "activity_classes": {"person_only": 1100, "supervised": 0,
                                   "unattended": 701, "blocked": 1401},
-             "inferred_human_share": 0.0, "inferred_agent_share": 0.0}])
+             "inferred_human_share": 0.0, "inferred_agent_share": 0.0,
+             "declared": None}])
         self.assertEqual(document["work_items"], [
-            {"work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 1201,
+            {"project": {"id": _ALPHA, "name": "Alpha"},
+             "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "human_time": 1201,
              "agent_time": 1500, "parallel_ratio": 1_500_500 / 900_900,
              "blocked_time": 0,
              "activity_classes": {"person_only": 601, "supervised": 600,
                                   "unattended": 300, "blocked": 0},
-             "inferred_human_share": 0.5, "inferred_agent_share": 0.25}])
+             "inferred_human_share": 0.5, "inferred_agent_share": 0.25,
+             "declared": None}])
         holders = [document["person"], *document["projects"], *document["work_items"]]
         for held in holders:
             classes = held["activity_classes"]
@@ -933,7 +974,7 @@ class TextOutputTests(unittest.TestCase):
         projects, and for the work items, with a column for each activity class that
         the figures of the day hold, then the note on the activity classes, then the
         share of the unknown invocation and the human time at the idle gaps; the person
-        holds no shares and a work item holds no project in the document."""
+        holds no shares, and each work item shows its project before its name."""
         document = reports.day_document(_report_day(), _names())
         self.assertEqual(text.render(document, "en"), _expected("day-en"))
 
@@ -942,8 +983,9 @@ class TextOutputTests(unittest.TestCase):
         time of the person, of each project, and of each work item, with two decimals —
         the person 1.5 as `1.50`, Alpha and its work item `1.50`, Beta `1.00` — and an
         empty cell for a holder without the key, the unattributed time; the header is
-        `Parallel ratio`, `rapporto di parallelismo` in Italian (command-line.md ›
-        Reports; metrics.md › Agent time)."""
+        `Parallel ratio`, `rapporto di parallelismo` in Italian; each work item shows
+        its project in the first column of its table (command-line.md › Reports;
+        metrics.md › Agent time)."""
         document = reports.day_document(_parallel_day(), _names())
         sections = text.render(document, "en").split("\n\n")
         self.assertEqual(sections[1].split("\n"), [
@@ -959,9 +1001,13 @@ class TextOutputTests(unittest.TestCase):
             "              0:10                                 0.00                  0.00",
             "Unattributed        0:00        0:00                          0:00         0:00      "
             "                                                   0.00                  0.00"])
-        self.assertEqual(sections[3].split("\n")[2:], [
-            "Feature 142        0:01        0:20            1.50          0:00         0:01       "
-            "             0:13                                 0.00                  0.00"])
+        self.assertEqual(sections[3].split("\n")[1:], [
+            "Project  Work item    Human time  Agent time  Parallel ratio  Blocked time  Person "
+            "only  Supervised  Unattended  Blocked  Idle  Inferred human share  Inferred agent "
+            "share",
+            "Alpha    Feature 142        0:01        0:20            1.50          0:00         "
+            "0:01                    0:13                                 0.00                  "
+            "0.00"])
         italian = text.render(document, "it").split("\n\n")
         self.assertEqual(italian[1].split("\n")[1:], [
             "tempo persona  tempo agente  rapporto di parallelismo  tempo bloccato  solo persona "
@@ -970,6 +1016,52 @@ class TextOutputTests(unittest.TestCase):
             "          0:10                0:10      0:00       23:39"])
         for section in italian[1:4]:
             self.assertIn("rapporto di parallelismo", section.split("\n")[1])
+
+    def test_day_report_shows_the_declared_value_on_a_declared_day(self) -> None:
+        """`report day` labels the column of the evidence by the state of the day: on a
+        measured day "Human time", and no declared column; on a declared day "With manual
+        entries", `con registrazioni manuali` in Italian, and the declared value of each
+        holder as the last column of each of the three tables — the person the total of
+        the day, 7200 s as `2:00`; Alpha the 5400 s and the 1800 s of its two lines as
+        `2:00`, the unattributed time `0:00`; the work item 5400 s as `1:30` —, under the
+        header `Declared`, `dichiarato` in Italian (command-line.md › Reports; metrics.md
+        › Declared values)."""
+        measured = text.render(reports.day_document(_measured(), _names()), "en").split("\n\n")
+        for section in measured[1:4]:
+            columns = support.cells(section)[1]
+            self.assertIn(label("human_time", "en"), columns)
+            self.assertNotIn(label("declared", "en"), columns)
+        declared = text.render(reports.day_document(_declared(), _names()), "en").split("\n\n")
+        self.assertEqual(declared[1].split("\n"), [
+            "Person",
+            "With manual entries  Agent time  Parallel ratio  Blocked time  Person only  "
+            "Supervised  Unattended  Blocked   Idle  Declared",
+            "2:00                       1:26            1.00          0:16         2:00        "
+            "0:00        1:26     0:16  20:16      2:00"])
+        self.assertEqual(declared[2].split("\n")[1:], [
+            "Project       With manual entries  Agent time  Parallel ratio  Blocked time  Person "
+            "only  Supervised  Unattended  Blocked  Idle  Inferred human share  Inferred agent "
+            "share  Declared",
+            "Alpha                        1:56        1:26                          0:16         "
+            "1:56                                                         0.50                  "
+            "0.25      2:00",
+            "Unattributed                 0:03        0:00                          0:00         "
+            "0:03                                                         0.00                  "
+            "0.00      0:00"])
+        self.assertEqual(declared[3].split("\n")[1:], [
+            "Project  Work item    With manual entries  Agent time  Parallel ratio  Blocked time  "
+            "Person only  Supervised  Unattended  Blocked  Idle  Inferred human share  Inferred "
+            "agent share  Declared",
+            "Alpha    Feature 142                 1:06        1:03                          "
+            "0:00         1:06                                                         0.50      "
+            "            0.25      1:30"])
+        italian = text.render(reports.day_document(_declared(), _names()), "it").split("\n\n")
+        for section in italian[1:4]:
+            columns = support.cells(section)[1]
+            self.assertIn(label("with_manual_entries", "it"), columns)
+            self.assertEqual(columns[-1], label("declared", "it"))
+        self.assertEqual(support.cells(italian[1])[1][0],
+                         label("with_manual_entries", "it"))
 
     def test_timesheet_day_shows_the_parallel_ratio(self) -> None:
         """`timesheet show` shows the parallel ratio of the day as one figure line right
