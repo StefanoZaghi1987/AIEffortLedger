@@ -31,8 +31,10 @@ from .platform import (
     ENTRY_NAME,
     SchedulerEntry,
     SchedulerFailed,
+    carries_percent,
     carries_word,
     create_entry,
+    cron_line,
     default_store_folder,
     entry_time,
     gui_launcher,
@@ -50,6 +52,10 @@ _LINGER_ADVICE = "loginctl enable-linger"
 """The command the advice of a scheduled ingestion names on Linux, because a systemd user
 timer runs only while the person is logged in (ingestion.md › Frequency)."""
 
+DEFAULT_TIME = "12:00"
+"""The time of the daily scheduled ingestion when `--time` is absent (command-line.md ›
+Commands); `schedule show`, which takes no `--time`, shows the line of cron at it."""
+
 
 @dataclass(frozen=True)
 class SetupOptions:
@@ -65,7 +71,7 @@ class SetupOptions:
     label: str | None = None
     native_logs: list[tuple[str, str]] = field(default_factory=list)
     schedule: bool | None = None
-    time: str = "12:00"
+    time: str = DEFAULT_TIME
 
 
 class SetupContext(NamedTuple):
@@ -100,12 +106,13 @@ class SetupResult(NamedTuple):
     """What one setup wrote and showed: the machine identifier, the store folder, whether
     the person configuration was created and with which entries, the retention of each agent
     tool with its advice, the entry of the scheduled ingestion as the scheduler holds it or
-    as it would hold it, the result of the first ingestion, and the warnings of the setup
-    steps themselves.
+    as it would hold it, the result of the first ingestion, the warnings of the setup
+    steps themselves, and the line to add to the table of cron.
 
     `entries` and `retention` feed the text output only: the JSON document of setup holds
-    `machine`, `store`, `configuration_created`, `schedule`, and `ingest`
-    (command-line.md › JSON documents).
+    `machine`, `store`, `configuration_created`, `schedule`, `cron_line`, and `ingest`
+    (command-line.md › JSON documents). `cron_line` is the line where only cron exists and
+    None elsewhere; `schedule` is None there, because cron holds no entry of the ledger.
     """
 
     machine: str
@@ -116,6 +123,15 @@ class SetupResult(NamedTuple):
     schedule: SchedulerEntry | None
     ingest: IngestionResult
     warnings: list[dict[str, object]]
+    cron_line: str | None = None
+
+
+def check_install_folder(executable: Path) -> None:
+    """Stop with the wrong value that names the install folder of the installed command when
+    cron cannot carry its path: a `%` after an odd number of backslashes. The callers reach
+    it where only cron exists, before anything is written (ingestion.md › Frequency)."""
+    if not carries_percent(str(executable)):
+        raise WrongValue(str(executable), str(executable.parent))
 
 
 def run_setup(options: SetupOptions, context: SetupContext) -> SetupResult:
@@ -126,8 +142,11 @@ def run_setup(options: SetupOptions, context: SetupContext) -> SetupResult:
     installation identifier, the time zone, the scheduler call, and the questions. Setup
     writes the machine configuration as a whole and creates the person configuration only
     when the store folder has none; the first ingestion takes the lock of the machine and
-    the store itself.
+    the store itself. Where only cron exists, an install folder that cron cannot carry stops
+    the steps before the first of them writes.
     """
+    if scheduler_kind(context.system, shutil.which) == "cron":
+        check_install_folder(context.executable)
     machine_path = Path(machine_folder(context.system, context.environ, context.home))
     machine_path.mkdir(parents=True, exist_ok=True)
     earlier = read_machine_configuration(machine_path)
@@ -139,12 +158,12 @@ def run_setup(options: SetupOptions, context: SetupContext) -> SetupResult:
     entries, created, person = _person_configuration(store_path, context)             # step 3
     _write_label(options, store_path, machine.machine, context)                       # step 4
     retention = _retention_shown(machine, context)                                    # step 5
-    schedule, warnings = _scheduled_ingestion(options, store_path, context)           # step 6
+    schedule, cron_line, warnings = _scheduled_ingestion(options, store_path, context)  # step 6
     ingest = run_ingestion(machine, machine_path, store_path, person, context.adapters,  # step 7
                            context.now, context.home, context.system, context.environ,
                            context.version)
     return SetupResult(machine.machine, store_path, created, entries, retention, schedule,
-                       ingest, warnings)
+                       ingest, warnings, cron_line)
 
 
 def _with_native_logs(
@@ -251,32 +270,50 @@ def _retention_shown(
 
 def _scheduled_ingestion(
     options: SetupOptions, store_path: Path, context: SetupContext
-) -> tuple[SchedulerEntry | None, list[dict[str, object]]]:
+) -> tuple[SchedulerEntry | None, str | None, list[dict[str, object]]]:
     """The scheduled ingestion of step 6: the entry is shown, and created only with
     `--schedule yes` or the consent of the person. A version with a development mark shows
     the entry and never creates it, because the scheduler does not pass the variable that
     lets such a version write. A store folder with a word the scheduler cannot carry stops
     setup with the wrong value that names the folder and the machine configuration file to
-    fix, before the entry is created (command-line.md › Setup). On Windows the entry names
-    the GUI launcher beside the command (`gui_launcher`). When the scheduler ends with an
-    error, the warning `scheduler_failed` is given and setup goes on with the next step."""
+    fix, before the entry is created (command-line.md › Setup). Where only cron exists no
+    entry exists or is created, whatever the person answers: the line to add to the table of
+    cron is given in place of the entry, and a store word or an install folder that the
+    line cannot carry stops setup with the code of a wrong value (ingestion.md › Frequency).
+    On Windows the entry names the GUI launcher beside the command (`gui_launcher`). When
+    the scheduler ends with an error, the warning `scheduler_failed` is given and setup goes
+    on with the next step."""
     kind = scheduler_kind(context.system, shutil.which)
     program = gui_launcher(context.executable) if kind == "windows" else context.executable
     intended = SchedulerEntry(
         ENTRY_NAME, [str(program), "ingest", "--store", str(store_path)],
         entry_time(options.time))
     existing = show_entry(kind, context.run, context.home, context.environ)
+    line = None
+    if kind == "cron":
+        _refuse_store_word(kind, store_path, context)
+        check_install_folder(context.executable)
+        line = cron_line(context.executable, store_path, options.time)
     if is_development(context.version) or not _consents(options, context):
-        return existing or intended, []
+        return (None if kind == "cron" else existing or intended), line, []
+    if kind == "cron":
+        return None, line, []
+    _refuse_store_word(kind, store_path, context)
+    try:
+        return create_entry(kind, context.executable, store_path, options.time, context.run,
+                            context.home, context.environ, context.uid), None, []
+    except SchedulerFailed as failed:
+        return existing, None, [{"code": failed.code, "values": failed.values}]
+
+
+def _refuse_store_word(kind: str, store_path: Path, context: SetupContext) -> None:
+    """Stop with the wrong value that names the store folder and the machine configuration
+    file to fix when the scheduler kind cannot carry a word of the folder
+    (command-line.md › Setup)."""
     if not carries_word(kind, str(store_path)):
         machine_file = Path(
             machine_folder(context.system, context.environ, context.home)) / MACHINE_FILE
         raise WrongValue(str(machine_file), str(store_path))
-    try:
-        return create_entry(kind, context.executable, store_path, options.time, context.run,
-                            context.home, context.environ, context.uid), []
-    except SchedulerFailed as failed:
-        return existing, [{"code": failed.code, "values": failed.values}]
 
 
 def _consents(options: SetupOptions, context: SetupContext) -> bool:

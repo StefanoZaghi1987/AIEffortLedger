@@ -1568,17 +1568,20 @@ def child_environ(world: World) -> dict[str, str]:
 
 
 def run_child(words: list[str], environ: Mapping[str, str], out: Path,
-              cwd: Path | None = None) -> subprocess.CompletedProcess:
+              cwd: Path | None = None,
+              stdin: int | None = None) -> subprocess.CompletedProcess:
     """One run of the child in a second process, whose standard output is the file that
     `out` holds, whose working directory is the one given, and whose streams the variable
     `PYTHONIOENCODING` forces to cp1252, as a redirection on a machine of the Windows code
     page holds them; the environment of the child is the one given over the environment of
-    the tests."""
+    the tests. Its standard input is the one of the tests, or the one that `stdin` names, as
+    `subprocess.DEVNULL`."""
     with out.open("wb") as stdout:
         return subprocess.run([sys.executable, "-I", "-c", _UTF8_CHILD, *words],
                               env={**os.environ, **environ, "PYTHONIOENCODING": "cp1252"},
                               cwd=None if cwd is None else str(cwd),
-                              stdout=stdout, stderr=subprocess.PIPE, check=False)
+                              stdin=stdin, stdout=stdout, stderr=subprocess.PIPE,
+                              check=False)
 
 
 class TestUtf8Outputs(unittest.TestCase):
@@ -2186,7 +2189,76 @@ class TestSetupAction(unittest.TestCase):
             envelope = json.loads(stdout.getvalue())
             self.assertEqual(
                 set(envelope) - {"command", "warnings", "configuration_errors"},
-                {"machine", "store", "configuration_created", "schedule", "ingest"})
+                {"machine", "store", "configuration_created", "schedule", "cron_line",
+                 "ingest"})
+
+    def test_setup_where_only_cron_exists_shows_the_line(self) -> None:
+        """Where only cron exists the document of `setup` holds `schedule` null and, after
+        it, `cron_line`, the line to add to the table of cron, and its text shows no entry
+        and the line under it, in both languages (command-line.md › Setup, › JSON documents;
+        ingestion.md › Frequency). The context is the one of Linux, with `shutil.which`
+        finding no `systemctl`."""
+        with (mock.patch("shutil.which", return_value=None),
+              support.TemporaryFolder() as base):
+            world = build_world(base)
+            context = build_context(world, run=FakeRun())._replace(system="Linux")
+            line = f"0 12 * * * '{EXECUTABLE}' ingest --store '{world.store}'"
+            for chosen in language.LANGUAGES:
+                spoken = () if chosen == "en" else ("--language", chosen)
+                code, shown, error = support.run_main(
+                    context, "setup", "--store", str(world.store), "--schedule", "no",
+                    "--json", *spoken)
+                self.assertEqual((code, error), (0, ""))
+                document = json.loads(shown)
+                self.assertEqual(list(document)[:6], [
+                    "machine", "store", "configuration_created", "schedule", "cron_line",
+                    "ingest"])
+                self.assertIsNone(document["schedule"])
+                self.assertEqual(document["cron_line"], line)
+                code, shown, error = support.run_main(
+                    context, "setup", "--store", str(world.store), "--schedule", "no",
+                    *spoken)
+                self.assertEqual((code, error), (0, ""))
+                self.assertIn(
+                    f"{language.label('scheduled_ingestion', chosen)}: "
+                    f"{language.label('none', chosen)}\n"
+                    f"{language.label('cron_line', chosen)}: {line}\n", shown)
+
+    def test_an_install_folder_cron_cannot_carry_stops_setup_before_any_write(self) -> None:
+        """An install folder whose path holds a `%` after an odd number of backslashes makes
+        `setup` stop, where only cron exists, with the exit code 2 and the wrong value that
+        names the install folder, before anything is written: no machine configuration, no
+        store folder, no scheduler program (ingestion.md › Frequency). Where systemd exists
+        the same folder stops nothing."""
+        executable = Path(r"D:\Work\%bin\ai-effort-ledger")
+        refused = {"key": str(executable), "value": str(executable.parent)}
+        for program in (None, "/usr/bin/systemctl"):
+            with (self.subTest(systemctl=program),
+                  mock.patch("shutil.which", return_value=program),
+                  support.TemporaryFolder() as base):
+                world = build_world(base)
+                run = FakeRun()
+                context = build_context(world, run=run)._replace(
+                    system="Linux", executable=executable)
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    code = main(["setup", "--store", str(world.store), "--json"], context)
+                if program is None:
+                    world = world._replace(
+                        machine=Path(platform.machine_folder(
+                            "Linux", world.environ, world.home)))
+                    self.assertEqual(code, 2)
+                    envelope = json.loads(stdout.getvalue())
+                    self.assertEqual((envelope["error"]["code"], envelope["error"]["values"]),
+                                     ("wrong_value", refused))
+                    self.assertEqual(
+                        stderr.getvalue(),
+                        "error: " + language.message("wrong_value", refused, "en") + "\n")
+                    self.assertEqual(run.calls, [])
+                    self.assertFalse(world.machine.exists())  # no configuration, no lock
+                    self.assertFalse(world.store.exists())
+                else:
+                    self.assertEqual((code, stderr.getvalue()), (0, ""))
 
     def test_setup_wrong_native_logs_stops_before_any_write(self) -> None:
         for value in ("no-equals-sign", "=folder", "tool="):
@@ -2288,12 +2360,23 @@ class TestScheduleActions(unittest.TestCase):
                             "command": f"{EXECUTABLE} ingest --store {world.store}",
                             "time": hour}
 
+                def line(hour: str) -> str:
+                    """The line of cron at the hour: minute then hour, each word of the
+                    scheduled ingestion between single quotes."""
+                    return (f"{int(hour[3:])} {int(hour[:2])} * * * '{EXECUTABLE}' ingest"
+                            f" --store '{world.store}'")
+
                 code, stdout, _ = self._schedule(world, system, ["show", "--json"], scheduler)
                 self.assertEqual(code, 0)
                 self.assertIsNone(json.loads(stdout)["schedule"])
+                self.assertEqual(json.loads(stdout)["cron_line"],
+                                 line("12:00") if kind == "cron" else None)
                 code, stdout, _ = self._schedule(world, system, ["create", "--json"], scheduler)
                 self.assertEqual(code, 0)
-                self.assertEqual(json.loads(stdout)["schedule"], entry("12:00"))
+                document = json.loads(stdout)
+                self.assertEqual(document["schedule"],
+                                 None if kind == "cron" else entry("12:00"))
+                self.assertNotIn("cron_line", document)  # the line is in the text alone
                 code, stdout, _ = self._schedule(world, system, ["show", "--json"], scheduler)
                 self.assertEqual(code, 0)
                 self.assertEqual(json.loads(stdout)["schedule"],
@@ -2301,7 +2384,8 @@ class TestScheduleActions(unittest.TestCase):
                 code, stdout, _ = self._schedule(  # another time of day
                     world, system, ["create", "--time", "06:30", "--json"], scheduler)
                 self.assertEqual(code, 0)
-                self.assertEqual(json.loads(stdout)["schedule"], entry("06:30"))
+                self.assertEqual(json.loads(stdout)["schedule"],
+                                 None if kind == "cron" else entry("06:30"))
                 code, stdout, _ = self._schedule(world, system, ["show", "--json"], scheduler)
                 self.assertEqual(code, 0)
                 self.assertEqual(json.loads(stdout)["schedule"],
@@ -2327,18 +2411,24 @@ class TestScheduleActions(unittest.TestCase):
             set_up(world, world.store, recorded=str(world.store))
             kind = platform.scheduler_kind(SYSTEM, shutil.which)
             scheduler = HoldingRun()
+            line = f"0 12 * * * '{EXECUTABLE}' ingest --store '{world.store}'"
+            none = "Scheduled ingestion: none\n"
+            if kind == "cron":  # where only cron exists, the line to add follows
+                none += f"{language.label('cron_line', 'en')}: {line}\n"
             code, stdout, _ = self._schedule(world, SYSTEM, ["show"], scheduler)
             self.assertEqual(code, 0)
-            self.assertEqual(stdout, "Scheduled ingestion: none\n")
+            self.assertEqual(stdout, none)
             code, created, _ = self._schedule(world, SYSTEM, ["create"], scheduler)
             self.assertEqual(code, 0)
-            self.assertIn("Scheduled ingestion:", created)
-            self.assertIn(f"Command: {EXECUTABLE} ingest --store {world.store}", created)
-            self.assertIn("Hour: 12:00", created)
+            if kind == "cron":
+                self.assertEqual(created, none)
+            else:
+                self.assertIn("Scheduled ingestion:", created)
+                self.assertIn(f"Command: {EXECUTABLE} ingest --store {world.store}", created)
+                self.assertIn("Hour: 12:00", created)
             code, stdout, _ = self._schedule(world, SYSTEM, ["show"], scheduler)
             self.assertEqual(code, 0)
-            self.assertEqual(
-                stdout, "Scheduled ingestion: none\n" if kind == "cron" else created)
+            self.assertEqual(stdout, none if kind == "cron" else created)
             code, stdout, _ = self._schedule(world, SYSTEM, ["remove"], scheduler)
             self.assertEqual(code, 0)
             self.assertEqual(stdout, "Scheduled ingestion: none\n")
@@ -2346,6 +2436,110 @@ class TestScheduleActions(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(stdout, "Scheduled ingestion: none\n")
             self.assertIn("warning: The ledger has no scheduled ingestion", stderr)
+
+    def test_where_only_cron_exists_show_and_create_give_the_line(self) -> None:
+        """Where only cron exists the scheduler holds no entry of the ledger: `schedule show`
+        gives `schedule` null and, after it, `cron_line`, the line to add to the table of
+        cron; `schedule create` shows the same line in its text, keeps `cron_line` out of
+        its document, and creates nothing, so no scheduler program runs. The line runs the
+        installed command with the store folder once a day, at the time of `--time`, 12:00
+        when the option is absent (ingestion.md › Frequency; command-line.md › Commands, ›
+        JSON documents). The context is the one of Linux, with `shutil.which` finding no
+        `systemctl`."""
+        with (mock.patch("shutil.which", return_value=None),
+              support.TemporaryFolder() as base):
+            world = build_world(base)
+            world = world._replace(
+                machine=Path(platform.machine_folder("Linux", world.environ, world.home)))
+            set_up(world, world.store, recorded=str(world.store))
+            run = FakeRun()
+
+            def line(hour: str) -> str:
+                """The line of cron at the hour: minute then hour, then the words of the
+                scheduled ingestion, each between single quotes."""
+                return (f"{int(hour[3:])} {int(hour[:2])} * * * '{EXECUTABLE}' ingest"
+                        f" --store '{world.store}'")
+
+            def text(hour: str, chosen: str) -> str:
+                """The text of the two commands on cron: no entry, then the line to add."""
+                return (f"{language.label('scheduled_ingestion', chosen)}: "
+                        f"{language.label('none', chosen)}\n"
+                        f"{language.label('cron_line', chosen)}: {line(hour)}\n")
+
+            code, stdout, stderr = self._schedule(world, "Linux", ["show", "--json"], run)
+            self.assertEqual((code, stderr), (0, ""))
+            document = json.loads(stdout)
+            self.assertEqual(list(document),
+                             ["schedule", "cron_line", "command", "warnings",
+                              "configuration_errors"])
+            self.assertEqual(document, {
+                "schedule": None, "cron_line": line("12:00"), "command": "schedule show",
+                "warnings": [], "configuration_errors": []})
+            for words in (["create", "--json"], ["create", "--time", "06:30", "--json"]):
+                code, stdout, stderr = self._schedule(world, "Linux", words, run)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(json.loads(stdout), {
+                    "schedule": None, "command": "schedule create", "warnings": [],
+                    "configuration_errors": []})
+            for chosen in language.LANGUAGES:
+                spoken = () if chosen == "en" else ("--language", chosen)
+                for words in (["show"], ["create"]):
+                    with self.subTest(language=chosen, words=words):
+                        code, stdout, stderr = self._schedule(
+                            world, "Linux", [*words, *spoken], run)
+                        self.assertEqual((code, stderr), (0, ""))
+                        self.assertEqual(stdout, text("12:00", chosen))
+                code, stdout, stderr = self._schedule(
+                    world, "Linux", ["create", "--time", "06:30", *spoken], run)
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(stdout, text("06:30", chosen))
+            self.assertEqual(run.calls, [])  # no scheduler program runs
+
+    def test_an_install_folder_cron_cannot_carry_stops_show_and_create(self) -> None:
+        """An install folder whose path holds a `%` after an odd number of backslashes makes
+        `schedule show` and `schedule create` stop, where only cron exists, with the exit
+        code 2 and the wrong value that names the install folder, before anything is written:
+        no scheduler program runs and no file of an entry appears (ingestion.md › Frequency).
+        Where systemd exists the same folder stops nothing."""
+        executable = Path(r"D:\Work\%bin\ai-effort-ledger")
+        refused = {"key": str(executable), "value": str(executable.parent)}
+        for program in (None, "/usr/bin/systemctl"):
+            with (self.subTest(systemctl=program),
+                  mock.patch("shutil.which", return_value=program),
+                  support.TemporaryFolder() as base):
+                world = build_world(base)
+                world = world._replace(
+                    machine=Path(platform.machine_folder("Linux", world.environ, world.home)))
+                set_up(world, world.store, recorded=str(world.store))
+                run = FakeRun()
+                context = build_context(world, run=run)._replace(
+                    system="Linux", executable=executable)
+                for words in (["show", "--json"], ["show"], ["create", "--json"]):
+                    with self.subTest(words=words):
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with contextlib.redirect_stdout(stdout), \
+                                contextlib.redirect_stderr(stderr):
+                            code = main(["schedule", *words], context)
+                        if program is None:
+                            self.assertEqual(code, 2)
+                            self.assertEqual(
+                                stderr.getvalue(),
+                                "error: " + language.message("wrong_value", refused, "en")
+                                + "\n")
+                            if words[-1] == "--json":
+                                envelope = json.loads(stdout.getvalue())
+                                self.assertEqual(envelope["error"], {
+                                    "code": "wrong_value", "values": refused,
+                                    "message": language.message("wrong_value", refused,
+                                                                "en")})
+                            else:
+                                self.assertEqual(stdout.getvalue(), "")
+                        else:
+                            self.assertEqual((code, stderr.getvalue()), (0, ""))
+                if program is None:
+                    self.assertEqual(run.calls, [])
+                    self.assertFalse(
+                        (world.home / ".config" / "systemd" / "user").exists())
 
     def test_the_windows_entry_names_the_gui_launcher(self) -> None:
         """On Windows the entry that `schedule create` creates and the entry that setup
@@ -6133,6 +6327,124 @@ class TestQuestions(unittest.TestCase):
             self.assertEqual(store.machine_labels(world.store, [machine]),
                              ({machine: "Invented Machine"}, []))
             self.assertEqual(run.calls, self._scheduler_calls_of_show(world))
+
+
+class TestNoTerminal(unittest.TestCase):
+    """A command asks a question only when the standard input is a terminal
+    (command-line.md › Form; GLOSSARY.md › Terminal). On Windows the C runtime counts every
+    character device a terminal, the null device among them: through `isatty` alone, a
+    process whose standard input is `NUL` — which Git Bash gives a run redirected from
+    `/dev/null` and cmd a run redirected from `NUL` — asks the label question of `setup` and
+    the consent question of `purge`, and writes no label. The context of a running process
+    therefore asks through a console alone there, and through what `isatty` says on macOS
+    and Linux; a pipe is no terminal on every system, whichever shell made it. The probes of
+    a process run the command in a second process over a world whose folders lie in the
+    temporary folder."""
+
+    def test_a_terminal_on_windows_is_what_the_console_mode_says(self) -> None:
+        """The null device, a pipe, and a file are no terminal on every system, and a stream
+        without a file descriptor, such as the string stream of a test, is no terminal
+        either. On Windows the console mode decides alone: a stream whose descriptor has one
+        is a terminal. The patch pins the dispatch on every system and in every runner; the
+        test that holds a question at a console reads one for real where the process has it."""
+        read, written = os.pipe()
+        os.close(written)
+        self.addCleanup(os.close, read)
+        with support.TemporaryFolder() as base:
+            disk_path = base / "answers.txt"
+            disk_path.write_text("an answer\n", encoding="utf-8")
+            with open(os.devnull, "r") as null, open(disk_path, encoding="utf-8") as disk, \
+                    open(read, "r", closefd=False) as pipe:
+                for stream in (null, disk, pipe):
+                    with self.subTest(stream=type(stream).__name__):
+                        self.assertFalse(cli._is_terminal(stream))
+                self.assertFalse(cli._is_terminal(io.StringIO("an answer")))
+                if SYSTEM == "Windows":
+                    with mock.patch("ai_effort_ledger.cli._console_mode",
+                                    return_value=True):
+                        for stream in (null, disk, pipe):
+                            self.assertTrue(cli._is_terminal(stream), type(stream).__name__)
+                        self.assertFalse(cli._is_terminal(io.StringIO("an answer")))
+
+    def test_the_running_context_asks_nobody_at_the_null_device_or_a_pipe(self) -> None:
+        """The context of a running process whose standard input is the null device asks
+        nothing, as one whose standard input is a pipe; both questions of the ledger, the
+        label of `setup` and the consent of `purge`, go through the builder of its `ask`.
+        The machine is not read."""
+        read, written = os.pipe()
+        os.close(written)
+        with open(os.devnull, "r") as null, open(read, "r", closefd=False) as pipe:
+            for stream in (null, pipe):
+                with self.subTest(stream=type(stream).__name__), \
+                        mock.patch("sys.stdin", stream), \
+                        mock.patch("ai_effort_ledger.cli.installation_identifier",
+                                   return_value=None):
+                    self.assertIsNone(cli._running_context().ask)
+
+    def test_the_running_context_holds_a_question_at_a_console_on_windows(self) -> None:
+        """A console on Windows is a terminal (GLOSSARY.md › Terminal), with the console mode
+        read for real: the stream that `CONIN$` gives is one for `_is_terminal`, and the
+        context of a running process whose standard input it is holds a question —
+        `_console_mode` is not patched, and the machine is not read. The console mode is a
+        rule of Windows alone, so macOS and Linux skip the test; a process without a console,
+        such as a runner that has none, skips it with its reason, and the test above pins the
+        dispatch there. The console is opened and never read for an answer."""
+        if SYSTEM != "Windows":
+            self.skipTest("the console mode is a rule of Windows alone")
+        try:
+            console = open("CONIN$", "r")
+        except OSError:
+            self.skipTest("the process has no console")
+        self.addCleanup(console.close)
+        with mock.patch("sys.stdin", console), \
+                mock.patch("ai_effort_ledger.cli.installation_identifier", return_value=None):
+            self.assertTrue(cli._is_terminal(console))
+            self.assertIsNotNone(cli._running_context().ask)
+
+    def _child_environ(self, base: Path, world: World) -> dict[str, str]:
+        """The environment of the children: the one of the world, the folder of the
+        application data inside the temporary folder, and the folder of configuration of
+        Claude Code inside the home of the world, so that no child reads a folder of the
+        machine that runs the tests."""
+        return {**child_environ(world), "APPDATA": str(base / "app-data" / "roaming"),
+                "CLAUDE_CONFIG_DIR": str(world.home / ".claude")}
+
+    def test_setup_at_the_null_device_asks_nothing_and_writes_no_label(self) -> None:
+        """`setup` without `--label` in a process whose standard input is the null device:
+        no question reaches the standard error, the command completes, and no machine label
+        is written; `machine label` sets it later (command-line.md › Setup, step 4)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            out = base / "setup.json"
+            done = run_child(
+                ["setup", "--store", str(world.store), "--schedule", "no", "--json"],
+                self._child_environ(base, world), out, stdin=subprocess.DEVNULL)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stderr, b"")
+            self.assertNotIn("machine_label", json.loads(out.read_bytes().decode("utf-8")))
+            machine = configuration.read_machine_configuration(world.machine).machine
+            self.assertEqual(store.machine_labels(world.store, [machine]), ({}, []))
+
+    def test_purge_at_the_null_device_asks_nothing_and_writes_nothing(self) -> None:
+        """`purge` without `--yes` in a process whose standard input is the null device: no
+        question reaches the standard error, and the command completes as with an empty
+        answer — nothing written, the store as it was (command-line.md › Purge, › Output).
+        The parent ingests one session first, so that the key selects an event."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            logs = world.home / ".claude" / "projects"
+            write_session(world, logs)
+            set_up(world, world.store, recorded=str(world.store), logs=[logs])
+            run_action(world, ["ingest"], build_context(world))
+            before = stored_events(world)
+            out = base / "purge.json"
+            done = run_child(
+                ["purge", "--key", PROMPT_KEY, "--reason", "forget", "--json"],
+                self._child_environ(base, world), out, stdin=subprocess.DEVNULL)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(done.stderr, b"")
+            self.assertIs(json.loads(out.read_bytes().decode("utf-8"))["written"], False)
+            self.assertEqual(stored_events(world), before)
 
 
 if __name__ == "__main__":

@@ -17,11 +17,12 @@ from ..platform import (
     StoreLock,
     carries_word,
     create_entry,
+    cron_line,
     remove_entry,
     scheduler_kind,
     show_entry,
 )
-from ..setup import SetupOptions, SetupResult, run_setup
+from ..setup import DEFAULT_TIME, SetupOptions, SetupResult, check_install_folder, run_setup
 from ..store import machine_labels
 from . import (
     Context,
@@ -42,8 +43,12 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
     `run_setup`, with the guards of `before_write` before them and the lock of the
     machine and the store around them; the first ingestion takes the lock again as a
     nested take of the same process (platform.lock › StoreLock). The machine label is read
-    once, after the steps, for the document and its text."""
+    once, after the steps, for the document and its text. Where only cron exists, an
+    install folder that cron cannot carry stops the command before the guard of its writes
+    (ingestion.md › Frequency)."""
     store = resolved_store(context, options.store)
+    if scheduler_kind(context.system, shutil.which) == "cron":
+        check_install_folder(context.executable)  # `before_write` makes the machine identifier
     context.before_write()
     inside = inside_folder(context, store)
     inside.mkdir(parents=True, exist_ok=True)
@@ -57,6 +62,7 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
         "store": str(result.store),
         "configuration_created": result.configuration_created,
         "schedule": schedule_document(result.schedule),
+        "cron_line": result.cron_line,
         "ingest": sources_document(result.ingest),
     })
     warnings = [*result.warnings, *result.ingest.warnings, *label_warnings]
@@ -67,13 +73,16 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
 
 def schedule_show(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `schedule show`: the entry as the scheduler of the operating system
-    holds it, or no entry (command-line.md › Commands)."""
-    context.require_setup(options.store)
-    entry = show_entry(scheduler_kind(context.system, shutil.which), context.run,
-                       context.home, context.environ)
-    document = {"schedule": schedule_document(entry)}
+    holds it, or no entry; where only cron exists, also the line to add to the table of
+    cron, at the default time, since `show` takes no `--time` (command-line.md › Commands;
+    ingestion.md › Frequency)."""
+    _, _, store = context.require_setup(options.store)
+    kind = scheduler_kind(context.system, shutil.which)
+    entry = show_entry(kind, context.run, context.home, context.environ)
+    line = _cron_line_of(context, store, DEFAULT_TIME)
+    document = {"schedule": schedule_document(entry), "cron_line": line}
     if not options.json:
-        print(schedule_text(entry, options.language))
+        print(schedule_text(entry, options.language, line))
     return Outcome(document, [], [], False)
 
 
@@ -83,7 +92,9 @@ def schedule_create(context: Context, options: argparse.Namespace) -> Outcome:
     not pass the variable that lets such a version write, and a store folder with a word
     the scheduler cannot carry — the folder of `--store`, or the one the machine
     configuration records — stops with the code of a wrong value, before anything is
-    written (command-line.md › Commands)."""
+    written. Where only cron exists nothing is created: the command shows the line to add
+    as `schedule show` does and gives `schedule` null, with no `cron_line` in its document
+    (command-line.md › Commands, › JSON documents)."""
     if is_development(context.version):
         raise DevelopmentVersion()
     kind = scheduler_kind(context.system, shutil.which)
@@ -91,6 +102,12 @@ def schedule_create(context: Context, options: argparse.Namespace) -> Outcome:
     if not carries_word(kind, str(store)):
         raise WrongValue("--store", str(store))
     _, _, store = context.require_setup(options.store)
+    line = _cron_line_of(context, store, options.time)
+    if line is not None:
+        document = {"schedule": None}
+        if not options.json:
+            print(schedule_text(None, options.language, line))
+        return Outcome(document, [], [], False)
     entry = create_entry(kind, context.executable,
                          store, options.time, context.run, context.home, context.environ,
                          context.uid)
@@ -112,6 +129,16 @@ def schedule_remove(context: Context, options: argparse.Namespace) -> Outcome:
     if not options.json:
         print(schedule_text(None, options.language))
     return Outcome(document, warnings, [], False)
+
+
+def _cron_line_of(context: Context, store: Path, time: str) -> str | None:
+    """The line to add to the table of cron where only cron exists, None where another
+    scheduler exists; an install folder that cron cannot carry stops the command with the
+    wrong value that names it (ingestion.md › Frequency)."""
+    if scheduler_kind(context.system, shutil.which) != "cron":
+        return None
+    check_install_folder(context.executable)
+    return cron_line(context.executable, store, time)
 
 
 def _options(options: argparse.Namespace) -> SetupOptions:
@@ -150,7 +177,7 @@ def _text_of(result: SetupResult, document: dict, language: str) -> str:
         lines.append(label("entries", language))
         lines.extend(_created_entries(result))
     lines.extend(_retention_lines(result, language))
-    lines.append(schedule_text(result.schedule, language))
+    lines.append(schedule_text(result.schedule, language, result.cron_line))
     sources = sources_text(document["ingest"], language)
     if sources:
         lines.append(label("ingestion", language))

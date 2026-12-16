@@ -214,6 +214,14 @@ def intended_entry(world: World, time: str = "12:00") -> platform.SchedulerEntry
         platform.ENTRY_NAME, [str(EXECUTABLE), "ingest", "--store", str(world.store)], time)
 
 
+def cron_line_of(world: World, time: str = "12:00") -> str:
+    """The line to add to the table of cron where only cron exists: the installed command
+    with `ingest` and the store folder, once a day at the given time, each word between
+    single quotes."""
+    return (f"{int(time[3:])} {int(time[:2])} * * * '{EXECUTABLE}' ingest"
+            f" --store '{world.store}'")
+
+
 def query_answer(world: World, time: str) -> str:
     """The XML the Task Scheduler answers a `/Query` with: the definition of the entry as
     the scheduler holds it, at the given time."""
@@ -396,23 +404,24 @@ class RunSetup(unittest.TestCase):
         """Without `--schedule` and without a terminal the entry is only shown, never
         created; with `--schedule yes`, and with the consent of the person at a terminal, it
         is created; `--schedule no` never creates it, also with an ask. Cron holds no entry
-        of the ledger and writes nothing, so there the shown entry stands in for the
-        observation of the creation."""
+        of the ledger and writes nothing: there the shown entry is the line to add, in place
+        of the entry, whatever the person answers."""
         with support.TemporaryFolder() as base:
             world = build_world(base)
             kind = platform.scheduler_kind(SYSTEM, shutil.which)
+            line = cron_line_of(world) if kind == "cron" else None
             shown_run = FakeRun()
             shown = setup.run_setup(options_for(world), build_context(world, run=shown_run))
-            self.assertEqual(shown.schedule, intended_entry(world))
+            self.assertEqual(shown.schedule, None if line else intended_entry(world))
+            self.assertEqual(shown.cron_line, line)
             self.assertFalse(entry_created(world, shown_run))
             created_run = FakeRun()
             created = setup.run_setup(
                 options_for(world, schedule=True), build_context(world, run=created_run))
-            self.assertEqual(created.schedule, intended_entry(world))
-            if kind != "cron":
+            self.assertEqual(created.schedule, None if line else intended_entry(world))
+            self.assertEqual(created.cron_line, line)
+            if line is None:
                 self.assertTrue(entry_created(world, created_run))
-            else:
-                self.assertEqual(created.schedule, intended_entry(world))
 
             asked_keys: list[tuple[str, dict[str, object]]] = []
 
@@ -427,16 +436,17 @@ class RunSetup(unittest.TestCase):
             # setup asks by key, the label first, and holds the text of no question
             self.assertEqual(asked_keys, [("setup_label", {}),
                                           ("setup_schedule", {"time": "12:00"})])
-            if kind != "cron":
+            self.assertEqual(asked.schedule, None if line else intended_entry(world))
+            self.assertEqual(asked.cron_line, line)
+            if line is None:
                 self.assertTrue(entry_created(world, asked_run))
-            else:
-                self.assertEqual(asked.schedule, intended_entry(world))
             asked_run.calls.clear()
             answer = "no"
             declined = setup.run_setup(
                 options_for(world), build_context(world, run=asked_run, ask=consent))
             self.assertFalse(entry_created(world, asked_run))
-            self.assertEqual(declined.schedule, intended_entry(world))
+            self.assertEqual(declined.schedule, None if line else intended_entry(world))
+            self.assertEqual(declined.cron_line, line)
             refused_run = FakeRun()
             refused = setup.run_setup(
                 options_for(world, schedule=False),
@@ -483,7 +493,7 @@ class RunSetup(unittest.TestCase):
         hold, not the intended one, and without consent asks no scheduler program. The
         Linux case runs twice, with `shutil.which` patched to find `systemctl` (systemd,
         which holds the entry in the files) and to find nothing (cron, which holds no
-        entry of the ledger, so there setup shows the intended one)."""
+        entry of the ledger, so there setup shows the line to add and no entry)."""
         written = {"Darwin": ("launchd", ("Library", "LaunchAgents")),
                    "Linux": ("systemd", (".config", "systemd", "user"))}
         programs = {"Darwin": (None,), "Linux": ("/usr/bin/systemctl", None)}
@@ -502,9 +512,11 @@ class RunSetup(unittest.TestCase):
                     shown = setup.run_setup(
                         options_for(world), build_context(world, run=run, system=system))
                     if platform.scheduler_kind(system, shutil.which) == "cron":
-                        self.assertEqual(shown.schedule, intended_entry(world))
+                        self.assertIsNone(shown.schedule)
+                        self.assertEqual(shown.cron_line, cron_line_of(world))
                     else:
                         self.assertEqual(shown.schedule, existing_entry(world, "09:30"))
+                        self.assertIsNone(shown.cron_line)
                     self.assertEqual(run.calls, [])
 
     def test_development_version_never_creates_entry(self) -> None:
@@ -585,9 +597,10 @@ class RunSetup(unittest.TestCase):
                 self.assertIsNone(result.schedule)
             else:
                 # Cron holds no entry of the ledger, so its create neither fails nor writes:
-                # the shown entry is the intended one, and no warning is given.
+                # the line to add is given in place of the entry, and no warning comes.
                 self.assertEqual(result.warnings, [])
-                self.assertEqual(result.schedule, intended_entry(world))
+                self.assertIsNone(result.schedule)
+                self.assertEqual(result.cron_line, cron_line_of(world))
             self.assertEqual([source.new_events for source in result.ingest.sources], [1])
             self.assertEqual(len(stored_event_keys(world.store)), 1)
 
@@ -597,25 +610,98 @@ class RunSetup(unittest.TestCase):
         operating system cannot carry stops setup with the wrong value that names the
         folder and the machine configuration file to fix, before the entry is created and
         before the first ingestion runs (command-line.md › Setup). The first setup writes
-        the folder of the test into the machine configuration with `--schedule no`, which
-        creates no entry, so the second setup reads the word from the machine
-        configuration when it resolves the store folder. The test runs its context as
-        Linux with `shutil.which` patched to find no `systemctl`, so the scheduler kind is
-        cron, whose refusal covers the `%` of the folder."""
+        the folder of the test into the machine configuration as systemd, whose entry takes
+        the `%`, with `--schedule no`, which creates no entry, so the second setup reads the
+        word from the machine configuration when it resolves the store folder. The refusal
+        runs its context as Linux with `shutil.which` patched to find no `systemctl`, so
+        the scheduler kind is cron, whose line cannot carry the `%` of the folder — with
+        the consent of `--schedule yes` and with `--schedule no` alike, because the line is
+        shown in both cases (ingestion.md › Frequency)."""
         with support.TemporaryFolder() as base:
             world = build_world(base, system="Linux")
-            setup.run_setup(
-                options_for(world, store=base / "100%", schedule=False),
-                build_context(world, system="Linux"))
+            with mock.patch("shutil.which", return_value="/usr/bin/systemctl"):
+                setup.run_setup(
+                    options_for(world, store=base / "100%", schedule=False),
+                    build_context(world, system="Linux"))
             written = configuration.read_machine_configuration(world.machine)
             self.assertEqual(written.store, str(base / "100%"))
-            with mock.patch("shutil.which", return_value=None), \
-                    self.assertRaises(configuration.WrongValue) as stopped:
-                setup.run_setup(
-                    options_for(world, store=None, schedule=True),
-                    build_context(world, system="Linux"))
-            self.assertEqual(stopped.exception.values, {
-                "key": str(world.machine / "machine.toml"), "value": str(base / "100%")})
+            for consent in (True, False):
+                with (self.subTest(schedule=consent),
+                      mock.patch("shutil.which", return_value=None),
+                      self.assertRaises(configuration.WrongValue) as stopped):
+                    setup.run_setup(
+                        options_for(world, store=None, schedule=consent),
+                        build_context(world, system="Linux"))
+                self.assertEqual(stopped.exception.values, {
+                    "key": str(world.machine / "machine.toml"), "value": str(base / "100%")})
+
+    def test_where_only_cron_exists_setup_shows_the_line(self) -> None:
+        """Where only cron exists the scheduler holds no entry of the ledger and nothing is
+        created: setup gives no entry and the line to add to the table of cron in its place,
+        at the time of `--time`, with and without the consent of the person and with a
+        version with a development mark alike; no scheduler program runs, and the first
+        ingestion still stores the events of the native logs (command-line.md › Setup;
+        ingestion.md › Frequency). The context is the one of Linux, with `shutil.which`
+        finding no `systemctl`."""
+        with (support.TemporaryFolder() as base,
+              mock.patch("shutil.which", return_value=None)):
+            world = build_world(base, system="Linux")
+            write_prompt_session(world.logs, world.home, "session-one", UUID_ONE)
+            settle_logs(world.logs)
+            for version, consent in ((VERSION, False), (VERSION, True),
+                                     (DEVELOPMENT_VERSION, True)):
+                with self.subTest(version=version, schedule=consent):
+                    run = FakeRun()
+                    result = setup.run_setup(
+                        options_for(world, schedule=consent, time="06:30"),
+                        build_context(world, run=run, version=version, system="Linux"))
+                    self.assertIsNone(result.schedule)
+                    self.assertEqual(result.cron_line, cron_line_of(world, "06:30"))
+                    self.assertEqual(result.warnings, [])
+                    self.assertEqual(run.calls, [])
+            self.assertEqual(stored_event_keys(world.store),
+                             complete_event_keys(world))
+
+    def test_an_install_folder_cron_cannot_carry_stops_setup_before_any_step_writes(
+            self) -> None:
+        """An install folder whose path holds a `%` after an odd number of backslashes makes
+        setup stop, where only cron exists, with the wrong value that names the install
+        folder, before any step writes: no machine configuration, no store folder, no
+        scheduler program (ingestion.md › Frequency). Where systemd exists the same folder
+        stops nothing."""
+        executable = Path(r"D:\Work\%bin\ai-effort-ledger")
+        for program in (None, "/usr/bin/systemctl"):
+            with (self.subTest(systemctl=program), support.TemporaryFolder() as base,
+                  mock.patch("shutil.which", return_value=program)):
+                world = build_world(base, system="Linux")
+                run = FakeRun()
+                context = build_context(
+                    world, run=run, system="Linux")._replace(executable=executable)
+                if program is None:
+                    with self.assertRaises(configuration.WrongValue) as stopped:
+                        setup.run_setup(options_for(world), context)
+                    self.assertEqual(stopped.exception.values, {
+                        "key": str(executable), "value": str(executable.parent)})
+                    self.assertEqual(run.calls, [])
+                    self.assertFalse(world.machine.exists())
+                    self.assertFalse(world.store.exists())
+                else:
+                    result = setup.run_setup(options_for(world), context)
+                    self.assertEqual(result.schedule, platform.SchedulerEntry(
+                        platform.ENTRY_NAME,
+                        [str(executable), "ingest", "--store", str(world.store)], "12:00"))
+                    self.assertIsNone(result.cron_line)
+
+    def test_setup_result_holds_cron_line_last(self) -> None:
+        """`SetupResult` gains `cron_line` as its last field, None by default, so that a
+        result built by position gains the line of cron only where only cron exists."""
+        self.assertEqual(setup.SetupResult._fields[-1], "cron_line")
+        self.assertEqual(setup.SetupResult.__new__.__defaults__, (None,))
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            result = setup.run_setup(options_for(world), build_context(world))
+            if platform.scheduler_kind(SYSTEM, shutil.which) != "cron":
+                self.assertIsNone(result.cron_line)
 
 
 class WindowsEntryXml(unittest.TestCase):

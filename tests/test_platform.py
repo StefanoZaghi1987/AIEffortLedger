@@ -545,6 +545,36 @@ class TestSchedulerEntries(unittest.TestCase):
             line,
             f"0 12 * * * '/opt/100\\%/bin/ai-effort-ledger' ingest --store '{_STORE}'")
 
+    def test_carries_percent_after_an_even_run_of_backslashes(self) -> None:
+        """`carries_percent`: every `%` of the word follows an even number of backslashes,
+        zero included. The line of cron writes that `%` as `\\%`, which cronie strips back to
+        the percent before the shell runs the line; after an odd run no form carries the `%`
+        (ingestion.md › Frequency)."""
+        for carried in ("D:/Work/Product", r"D:\Work\100%\bin", r"C:\a\\%b", "/opt/product"):
+            self.assertTrue(platform.carries_percent(carried), carried)
+        for refused in (r"D:\Work\%bin", r"C:\a\\\%b", r"/opt/\%bin"):
+            self.assertFalse(platform.carries_percent(refused), refused)
+        line = platform.cron_line(PurePosixPath("/opt/bin/ai-effort-ledger"),
+                                  PurePosixPath("/home/person/Store"), "06:05")
+        self.assertEqual(line, "5 6 * * * '/opt/bin/ai-effort-ledger' ingest --store"
+                               " '/home/person/Store'")
+
+    def test_cron_line_gives_the_line_or_refuses_the_odd_run(self) -> None:
+        """`cron_line`, public in `platform`, gives the line of the table of cron for an
+        install folder whose `%` follows an even run of backslashes — written `\\%`, one
+        backslash more — and raises `ValueError` after an odd run, for which there is no
+        line; the callers stop with their own wrong value before they reach it
+        (ingestion.md › Frequency)."""
+        even = r"/opt/100\\%/bin/ai-effort-ledger"  # two backslashes, then the percent
+        self.assertEqual(
+            platform.cron_line(PurePosixPath(even), _STORE, "12:00"),
+            f"0 12 * * * '/opt/100\\\\\\%/bin/ai-effort-ledger' ingest --store '{_STORE}'")
+        odd = r"/opt/100\%/bin/ai-effort-ledger"  # one backslash, then the percent
+        with self.assertRaises(ValueError):
+            platform.cron_line(PurePosixPath(odd), _STORE, "12:00")
+        with self.assertRaises(ValueError):  # the time is read as everywhere in the module
+            platform.cron_line(_EXE, _STORE, "9:30")
+
     def test_definitions_keep_special_characters(self) -> None:
         store = Path(r"C:\Users\Jane Doe\Città 100%")
         text = str(store)

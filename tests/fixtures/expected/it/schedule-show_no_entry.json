@@ -1,1 +1,1 @@
-{"schedule": null, "command": "schedule show", "warnings": [], "configuration_errors": []}
+{"schedule": null, "cron_line": null, "command": "schedule show", "warnings": [], "configuration_errors": []}

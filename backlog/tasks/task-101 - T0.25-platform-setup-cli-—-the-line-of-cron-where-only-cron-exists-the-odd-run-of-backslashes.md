@@ -3,9 +3,10 @@ id: TASK-101
 title: >-
   T0.25: platform, setup, cli — the line of cron where only cron exists; the odd
   run of backslashes
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:32'
+updated_date: '2026-12-16 12:16'
 labels: []
 milestone: m-10
 dependencies: []
@@ -51,3 +52,9 @@ Execute Task T0.25 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-01; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.25: ...' (squash of 2 commit(s)). Review: APPROVED round 1 (0 findings); round 2 ordered by the ruling of the master on the FLAG of the terminal (delegation of the owner, 2026-12-16), APPROVED (0 findings). After the merge: suite 1084 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

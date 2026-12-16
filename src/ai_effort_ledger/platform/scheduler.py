@@ -83,6 +83,27 @@ def scheduler_kind(system: str, which: Callable[[str], str | None]) -> str:
     return "cron"
 
 
+def carries_percent(word: str) -> bool:
+    """Whether the line of cron can carry the word: every `%` of the word follows an even
+    number of backslashes, zero included.
+
+    The line writes a `%` as `\\%`, which cronie strips back to the percent before the shell
+    runs the line (`_cron_executable`); that form carries the word when the backslashes right
+    before the `%` are even in number. After an odd number no form carries the `%`, so there
+    is no line, and the commands that give one stop with a wrong value
+    (ingestion.md › Frequency).
+    """
+    backslashes = 0
+    for character in word:
+        if character == "\\":
+            backslashes += 1
+            continue
+        if character == "%" and backslashes % 2:
+            return False
+        backslashes = 0
+    return True
+
+
 def carries_word(kind: str, word: str) -> bool:
     """Whether the entry of the scheduler kind can carry the word unchanged.
 
@@ -237,6 +258,22 @@ def entry_time(time: str) -> str:
     return f"{hour:02d}:{minute:02d}"
 
 
+def cron_line(executable: Path, store_folder: Path, time: str) -> str:
+    """The line to add to the table of cron where only cron exists: minute then hour, then
+    the words of the scheduled ingestion, each written so that the shell cron starts reads it
+    as one word (ingestion.md › Frequency).
+
+    An install folder that cron cannot carry — a `%` after an odd number of backslashes
+    (`carries_percent`) — has no line, so the call raises `ValueError`; the commands that
+    show the line stop with their own wrong value before they come here.
+    """
+    hour, minute = _split_time(time)
+    if not carries_percent(str(executable)):
+        raise ValueError(f"cron cannot carry a percent after an odd run of backslashes:"
+                         f" {executable}")
+    return _cron_line(executable, store_folder, hour, minute)
+
+
 def _windows_xml(executable: Path, store_folder: Path, hour: int, minute: int) -> str:
     """The Task Scheduler XML of the entry: daily, hidden, and started again when missed.
 
@@ -383,8 +420,8 @@ def _cron_word(word: str) -> str:
     single quotes, unescaped: the families of cron read the two possible escapes of
     `%` oppositely — cronie strips the backslash of `\\%` itself before the shell runs
     (`do_command.c`), busybox crond processes no percent — so no written form carries
-    the word on both families, and `schedule create` refuses it (command-line.md ›
-    Commands).
+    the word on both families, and `schedule create` refuses it for the store folder
+    (command-line.md › Commands).
     """
     pieces = ["'"]
     for character in word:
@@ -400,11 +437,12 @@ def _cron_executable(word: str) -> str:
     """The executable word of the line of cron: every `%` of the install folder as `\\%`,
     between the single quotes of a word.
 
-    The install folder is no value of the command, so no guard refuses it; cronie strips
-    the backslash of `\\%` itself before the shell runs the line (`do_command.c`), so the
-    program path reaches the shell as the folder is (ruled 2026-11-27). The store word
-    keeps its refusal, because no written form carries a percent on both families of cron
-    (`_cron_word`).
+    Cronie strips the backslash of `\\%` itself before the shell runs the line
+    (`do_command.c`), so the program path reaches the shell as the folder is; that form
+    carries the word when the backslashes right before the `%` are even in number, and
+    no form carries it after an odd number, which `carries_percent` refuses before the
+    line is built (ingestion.md › Frequency). The store word keeps its refusal, because
+    no written form carries a percent on both families of cron (`_cron_word`).
     """
     return _cron_word(word.replace("%", "\\%"))
 

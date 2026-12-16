@@ -562,6 +562,12 @@ The second launcher of the command, `ai-effort-ledgerw`, which installers write 
 scheduled ingestion that runs it opens no console window.
 _Italian_: avviatore grafico
 
+**Terminal**:
+The console of Windows, or the terminal device of macOS and Linux, where a person reads what the ledger writes
+and types an answer. The null device, a pipe and a file are not a terminal: `setup` and `purge` ask a question
+only when the standard input is one.
+_Italian_: terminale
+
 **Setup**:
 The steps with which the ledger starts on a machine: the machine configuration, the person configuration when the store
 folder has none, and the scheduled ingestion with the consent of the person.

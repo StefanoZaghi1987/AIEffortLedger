@@ -478,6 +478,8 @@ _LABELS: dict[str, dict[str, str]] = {
     "name": {"en": "Name", "it": "nome"},
     "command": {"en": "Command", "it": "comando"},
     "hour": {"en": "Hour", "it": "ora"},
+    "cron_line": {"en": "Line to add to the table of cron",
+                  "it": "Riga da aggiungere alla tabella di cron"},
     "folder": {"en": "Folder", "it": "cartella"},
     "new_events": {"en": "New events", "it": "eventi nuovi"},
     "sessions_held_back": {"en": "Sessions held back", "it": "sessioni trattenute"},

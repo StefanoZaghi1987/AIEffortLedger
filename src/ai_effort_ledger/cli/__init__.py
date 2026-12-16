@@ -49,6 +49,13 @@ from ..setup import SetupContext
 from .arguments import PROGRAM, WrongUse, build_arguments, check_values, given_options
 from .output import INCOMPLETE_CODES, Outcome, emit, json_document, stopped
 
+_WINDOWS = running_system() == "Windows"
+"""Whether the process runs on Windows, where a console alone is a terminal (`_is_terminal`)."""
+
+if _WINDOWS:
+    import ctypes
+    import msvcrt
+
 __all__ = [
     "INCOMPLETE_CODES",
     "ACTIONS",
@@ -243,17 +250,24 @@ def schedule_document(entry: SchedulerEntry | None) -> dict | None:
     return {"name": entry.name, "command": " ".join(entry.arguments), "time": entry.time}
 
 
-def schedule_text(entry: SchedulerEntry | None, language: str) -> str:
+def schedule_text(
+    entry: SchedulerEntry | None, language: str, cron_line: str | None = None,
+) -> str:
     """The text of the `schedule` document: the entry of the scheduled ingestion, or the
-    line that names none."""
+    line that names none; where only cron exists, the line to add to the table of cron
+    follows (ingestion.md › Frequency)."""
     if entry is None:
-        return f"{label('scheduled_ingestion', language)}: {label('none', language)}"
-    return "\n".join([
-        f"{label('scheduled_ingestion', language)}:",
-        f"{label('name', language)}: {entry.name}",
-        f"{label('command', language)}: {' '.join(entry.arguments)}",
-        f"{label('hour', language)}: {entry.time}",
-    ])
+        lines = [f"{label('scheduled_ingestion', language)}: {label('none', language)}"]
+    else:
+        lines = [
+            f"{label('scheduled_ingestion', language)}:",
+            f"{label('name', language)}: {entry.name}",
+            f"{label('command', language)}: {' '.join(entry.arguments)}",
+            f"{label('hour', language)}: {entry.time}",
+        ]
+    if cron_line is not None:
+        lines.append(f"{label('cron_line', language)}: {cron_line}")
+    return "\n".join(lines)
 
 
 def sources_document(result: IngestionResult) -> dict:
@@ -390,9 +404,9 @@ def _running_context() -> Context:
     person, the instant of the run, the maker of machine identifiers, the call of a
     scheduler program, the installed command (`_installed_executable`), the installation
     identifier of the system, the questions to the person when the standard input is a
-    terminal — none when the process has no standard input, as under the GUI launcher —
-    the adapters of the agent tools, the time zone of the operating system, the
-    version of the ledger, and the user identifier where the system has one."""
+    terminal (`_is_terminal`) — none when the process has no standard input, as under the
+    GUI launcher — the adapters of the agent tools, the time zone of the operating system,
+    the version of the ledger, and the user identifier where the system has one."""
     system = running_system()
     environ = os.environ
     return Context(
@@ -404,13 +418,47 @@ def _running_context() -> Context:
         run=_run_program,
         executable=_installed_executable(shutil.which, sys.argv[0]),
         installation=installation_identifier(system),
-        ask=_ask if sys.stdin is not None and sys.stdin.isatty() else None,
+        ask=_ask if sys.stdin is not None and _is_terminal(sys.stdin) else None,
         adapters=ADAPTERS,
         time_zone=lambda: system_time_zone(system, environ, LOCALTIME,
                                            registry_time_zone_name),
         version=writer_version(),
         uid=_uid_of_process(),
     )
+
+
+def _is_terminal(stream: object) -> bool:
+    """Whether the stream is a terminal, where a person can answer a question
+    (command-line.md › Form; GLOSSARY.md › Terminal). On macOS and Linux `isatty` decides.
+    On Windows a console alone is a terminal (`_console_mode`): the C runtime counts every
+    character device one, the null device among them, so a process whose standard input is
+    it — a run redirected from `/dev/null` in Git Bash or from `NUL` in cmd — would ask a
+    question that nobody answers. A stream without a file descriptor, such as the string
+    stream of a test, is no terminal."""
+    fileno = getattr(stream, "fileno", None)
+    if fileno is None:
+        return False
+    try:
+        descriptor = fileno()
+    except (OSError, ValueError):  # a string stream, a closed file, a bad descriptor
+        return False
+    if _WINDOWS:
+        return _console_mode(descriptor)
+    return os.isatty(descriptor)
+
+
+def _console_mode(descriptor: int) -> bool:
+    """Whether Windows gives the console mode of the file descriptor, which it does for a
+    console alone: neither the null device, a character device that the C runtime counts a
+    terminal, nor a pipe nor a file has one (GetConsoleMode)."""
+    get_mode = ctypes.WinDLL("kernel32", use_last_error=True).GetConsoleMode
+    get_mode.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint))
+    get_mode.restype = ctypes.c_int
+    try:
+        handle = msvcrt.get_osfhandle(descriptor)
+    except OSError:
+        return False
+    return bool(get_mode(handle, ctypes.byref(ctypes.c_uint())))
 
 
 def _installed_executable(which: Callable[[str], str | None], started: str) -> Path:
