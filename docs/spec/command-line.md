@@ -558,3 +558,12 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
   each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
   configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
   are compared, or one, whose copies give `ambiguous_session_folder`.
+- Whether the Detached copy has a console on Windows. The row `ingest` with `--detach` says that the Detached copy
+  is fully detached, a detached process on Windows; GLOSSARY.md defines it as the same installed command without
+  `--detach`. Started by the absolute path of the installed command, the Detached copy is a chain of three: the
+  launcher of the command, `python.exe`, and the interpreter. The first alone is a detached process; the
+  interpreter gets a new console, whose window is visible. The GUI launcher, `pythonw.exe` and the interpreter
+  itself give no console down their chain. To rule: the first word of the Detached copy on Windows; whether the
+  ledger starts the GUI launcher when it is beside the command, as the scheduled ingestion does (ADR 0031); what
+  the entry of the glossary and the row say of it. The evidence is a run of `ingest --detach` by the installed
+  command on Windows.
