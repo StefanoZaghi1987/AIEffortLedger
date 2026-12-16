@@ -36,12 +36,11 @@ giorno      progetto  unità di lavoro  figura                        congelato 
 2026-11-20  Alpha                      activity_classes.person_only       0:02    1:01
 2026-11-20  Beta                       human_time                         0:02    0:01
 2026-11-20  Beta                       activity_classes.person_only       0:02    0:01
-2026-11-20            Story One        human_time                         0:02    1:01
-2026-11-20            Story One        activity_classes.person_only       0:02    1:01
-2026-11-20            Story Two        human_time                         0:02    0:01
-2026-11-20            Story Two        activity_classes.person_only       0:02    0:01
+2026-11-20  Alpha     Story One        human_time                         0:02    1:01
+2026-11-20  Alpha     Story One        activity_classes.person_only       0:02    1:01
+2026-11-20  Beta      Story Two        human_time                         0:02    0:01
+2026-11-20  Beta      Story Two        activity_classes.person_only       0:02    0:01
 
 modifiche
 percorso                      congelato  adesso
-parameters.minimum_attention  0:02       0:01
-parameters.language           en         it
+parameters.minimum_attention       0:02    0:01

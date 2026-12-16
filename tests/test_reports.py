@@ -326,6 +326,58 @@ def _day_report(record: dict) -> dict:
     }
 
 
+def _declared_day_report(record: dict) -> dict:
+    """The JSON document of `report day` for the declared day of the tests, with the
+    record given."""
+    return {"command": "report day", "warnings": [], "configuration_errors": [],
+            "record": record, **reports.day_document(_declared(), _names())}
+
+
+def _as_measured(document: dict) -> dict:
+    """The document of a declared day of `report day` as the same day measured holds
+    it: the state measured and the declared value of every holder null."""
+    return {**document, "state": "measured_day",
+            "person": {**document["person"], "declared": None},
+            "projects": [{**project, "declared": None}
+                         for project in document["projects"]],
+            "work_items": [{**work_item, "declared": None}
+                           for work_item in document["work_items"]]}
+
+
+def _as_earlier(document: dict) -> dict:
+    """The document of a declared day of `report day` as a version that computes no
+    declared value on a holder of a day keeps it: the person, each project, and each work
+    item hold no `declared` key."""
+    return {**document,
+            "person": {key: value for key, value in document["person"].items()
+                       if key != "declared"},
+            "projects": [{key: value for key, value in project.items()
+                          if key != "declared"} for project in document["projects"]],
+            "work_items": [{key: value for key, value in work_item.items()
+                            if key != "declared"}
+                           for work_item in document["work_items"]]}
+
+
+def _declared_with_beta() -> DayFigures:
+    """The figures of the declared day of the tests after the identity rule of Beta: one
+    thousand eight hundred seconds of the human time with manual entries and of the
+    declared value moved from Alpha without a work item to Beta, so that the totals of the
+    day stay as they were."""
+    declared = _declared()
+    sheet = declared.timesheet
+    lines = [sheet.lines[0], TimesheetLine((_ALPHA, None), 1600, 1200, 0),
+             TimesheetLine((_BETA, None), 0, 1800, 1800), sheet.lines[2]]
+    return declared._replace(
+        timesheet=sheet._replace(lines=lines),
+        projects={_ALPHA: _figures(human=5200123, agent=5200499, blocked=1000500,
+                                   inferred_human=0.5, inferred_agent=0.25),
+                  _BETA: _figures(human=1800000), None: declared.projects[None]},
+        buckets={**declared.buckets,
+                 (_ALPHA, None): _figures(human=1600000, with_manual=1200000,
+                                          agent=1400499),
+                 (_BETA, None): _figures(human=1800000)})
+
+
 def _measured_with_beta() -> DayFigures:
     """The figures of the measured day after the identity rule of Beta: one hundred and
     twenty seconds of the human time with manual entries moved from the unattributed time
@@ -1443,6 +1495,39 @@ class FrozenReportTests(unittest.TestCase):
         self.assertEqual(changed, [
             {"path": "parameters.idle_gap", "frozen": 600, "now": 300}])
 
+    def test_changed_shows_the_version_and_leaves_out_the_language(self) -> None:
+        """`changed` holds the row of the version of the ledger, `ledger`, when the two
+        report records differ in it, first as in the record; an equal version gives no
+        row, and the language, which changes no figure, gives none either. A member that
+        one record alone holds is no change — a parameter, such as the first day of the
+        week that the frozen record does not hold, or one that the record of now does not
+        hold, and a part, a table that one version alone writes —, while a rule or a dated
+        fact that one list alone holds at a position keeps its row with that value alone
+        (command-line.md › Frozen reports)."""
+        record = _record()
+        later = _record(_person_with_beta())
+        frozen_record = {**record, "ledger": "0.1.1",
+                         "parameters": {**record["parameters"], "retired": 1},
+                         "dated_facts": {**record["dated_facts"]}}
+        del frozen_record["category_rules"]
+        del frozen_record["dated_facts"]["time_zones"]
+        frozen = _day_report(frozen_record)
+        current = _day_report({
+            **record, "ledger": "0.1.2.dev0",
+            "parameters": {**record["parameters"], "language": "it",
+                           "first_day_of_week": 1},
+            "identity_rules": later["identity_rules"],
+            "dated_facts": {**record["dated_facts"],
+                            "day_starts": [*record["dated_facts"]["day_starts"],
+                                           {"hour": "12:30", "from": "2026-06-10"}]}})
+        listed = [{"path": "identity_rules[1]", "now": later["identity_rules"][1]},
+                  {"path": "dated_facts.day_starts[1]",
+                   "now": {"hour": "12:30", "from": "2026-06-10"}}]
+        self.assertEqual(reports.differences(frozen, current), (
+            [], [{"path": "ledger", "frozen": "0.1.1", "now": "0.1.2.dev0"}, *listed]))
+        same_version = {**current, "record": {**current["record"], "ledger": "0.1.1"}}
+        self.assertEqual(reports.differences(frozen, same_version), ([], listed))
+
     def test_a_frozen_report_without_the_parallel_ratio(self) -> None:
         """A frozen `report day` written before the parallel ratio holds no
         `parallel_ratio` in its holders: `differences` gives each holder that the
@@ -1489,6 +1574,197 @@ class FrozenReportTests(unittest.TestCase):
         current = _timesheet_report(_record())
         self.assertEqual(current["days"][1]["with_manual_entries_total"], 7200)
         self.assertEqual(reports.differences(frozen, current), ([], []))
+
+    def test_the_declared_value_of_each_holder_of_a_day_differs(self) -> None:
+        """Two reports of one declared day whose declared values differ and whose
+        evidence is equal: `differences` holds one row `declared` for the person — with no
+        `project` and no `work_item` —, one for Alpha, and one for the work item, each
+        with both values (command-line.md › Frozen reports, › JSON documents)."""
+        frozen = _declared_day_report(_record())
+        current = _declared_day_report(_record())
+        current["person"]["declared"] = 7500
+        alpha = {"id": _ALPHA, "name": "Alpha"}
+        item = {"id": _ITEM, "name": _ITEM_NAME}
+        next(project for project in current["projects"]
+             if project["project"] is not None)["declared"] = 7500
+        current["work_items"][0]["declared"] = 5700
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-16", "figure": "declared", "frozen": 7200, "now": 7500},
+            {"day": "2026-06-16", "project": alpha, "figure": "declared",
+             "frozen": 7200, "now": 7500},
+            {"day": "2026-06-16", "project": alpha, "work_item": item,
+             "figure": "declared", "frozen": 5400, "now": 5700}], []))
+
+    def test_a_day_declared_after_the_freeze_gives_its_declared_values_with_now_alone(
+            self) -> None:
+        """A day measured at the freeze and declared now: null is no value, so each
+        holder that now holds a declared value gives one row `declared` with `now` alone —
+        the person, Alpha, the unattributed time, which declares zero, and the work item
+        —; the text shows the value as H:MM in the column Now, the cell of the column
+        Frozen empty (command-line.md › Frozen reports)."""
+        frozen = _as_measured(_declared_day_report(_record()))
+        current = _declared_day_report(_record())
+        alpha = {"id": _ALPHA, "name": "Alpha"}
+        item = {"id": _ITEM, "name": _ITEM_NAME}
+        figure_rows, changed = reports.differences(frozen, current)
+        self.assertEqual(figure_rows, [
+            {"day": "2026-06-16", "figure": "declared", "now": 7200},
+            {"day": "2026-06-16", "project": alpha, "figure": "declared", "now": 7200},
+            {"day": "2026-06-16", "project": None, "figure": "declared", "now": 0},
+            {"day": "2026-06-16", "project": alpha, "work_item": item,
+             "figure": "declared", "now": 5400}])
+        self.assertEqual(changed, [])
+        lines = text.render({**current, "differences": figure_rows, "changed": []},
+                            "en").split("\n")
+        header = next(line for line in lines if line.startswith("Day  "))
+        person = next(line for line in lines if line.split()[1:] == ["declared", "2:00"])
+        frozen_end = header.index("Frozen") + len("Frozen")
+        self.assertEqual((person[header.index("Frozen"):frozen_end].strip(),
+                          person[frozen_end + 2:].strip()), ("", "2:00"))
+
+    def test_a_day_measured_after_the_freeze_keeps_the_frozen_declared_values(self) -> None:
+        """A day declared at the freeze and measured now: each holder that held a declared
+        value gives one row `declared` with `frozen` alone; the text shows the value as
+        H:MM in the column Frozen, the cell of the column Now empty."""
+        frozen = _declared_day_report(_record())
+        current = _as_measured(frozen)
+        alpha = {"id": _ALPHA, "name": "Alpha"}
+        item = {"id": _ITEM, "name": _ITEM_NAME}
+        figure_rows, changed = reports.differences(frozen, current)
+        self.assertEqual(figure_rows, [
+            {"day": "2026-06-16", "figure": "declared", "frozen": 7200},
+            {"day": "2026-06-16", "project": alpha, "figure": "declared", "frozen": 7200},
+            {"day": "2026-06-16", "project": None, "figure": "declared", "frozen": 0},
+            {"day": "2026-06-16", "project": alpha, "work_item": item,
+             "figure": "declared", "frozen": 5400}])
+        self.assertEqual(changed, [])
+        lines = text.render({**current, "differences": figure_rows, "changed": []},
+                            "en").split("\n")
+        header = next(line for line in lines if line.startswith("Day  "))
+        person = next(line for line in lines if line.split()[1:] == ["declared", "2:00"])
+        frozen_end = header.index("Frozen") + len("Frozen")
+        self.assertEqual((person[header.index("Frozen"):frozen_end].strip(),
+                          person[frozen_end + 2:].strip()), ("2:00", ""))
+
+    def test_a_frozen_day_of_an_earlier_version_gives_no_row_of_the_declared_value(
+            self) -> None:
+        """A frozen report whose version computes no declared value on a holder of a day —
+        its document holds no `declared` on the person, on a project, or on a work item —
+        against a declared day of now: no row of `declared`, whatever the declared values
+        of now, because a figure that the version of the ledger of the frozen report does
+        not compute is no difference; the figures that both versions compute are compared
+        as before (command-line.md › Frozen reports)."""
+        frozen = _as_earlier(_declared_day_report(_record()))
+        current = _declared_day_report(_record())
+        current["person"]["declared"] = 7500
+        current["person"]["human_time"] = 7500
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-16", "figure": "human_time", "frozen": 7200, "now": 7500}],
+            []))
+
+    def test_a_project_declared_after_the_freeze_gives_its_declared_value_with_now_alone(
+            self) -> None:
+        """A frozen report of this version that holds a project of now in no holder —
+        Beta, which the identity rule of now gives and the frozen report does not hold —
+        and a declared day of now that holds it with a declared value: the project gives
+        its rows with `now` alone, `declared` last after its other figures, because any
+        holder of the frozen day holds the declared value, so the version of the frozen
+        report computes it (command-line.md › Frozen reports)."""
+        frozen = _declared_day_report(_record())
+        current = {"command": "report day", "warnings": [], "configuration_errors": [],
+                   "record": _record(),
+                   **reports.day_document(_declared_with_beta(), _names())}
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-16", "project": {"id": _ALPHA, "name": "Alpha"},
+             "figure": "human_time", "frozen": 7000, "now": 5200},
+            {"day": "2026-06-16", "project": {"id": _ALPHA, "name": "Alpha"},
+             "figure": "activity_classes", "frozen": {"person_only": 7000},
+             "now": {"person_only": 5200}},
+            {"day": "2026-06-16", "project": {"id": _ALPHA, "name": "Alpha"},
+             "figure": "declared", "frozen": 7200, "now": 5400},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "human_time", "now": 1800},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "agent_time", "now": 0},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "blocked_time", "now": 0},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "activity_classes", "now": {"person_only": 1800}},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "inferred_human_share", "now": 0.0},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "inferred_agent_share", "now": 0.0},
+            {"day": "2026-06-16", "project": {"id": _BETA, "name": "Beta"},
+             "figure": "declared", "now": 1800}], []))
+
+    def test_an_entry_keeps_its_declared_value_on_a_day_declared_after_the_freeze(
+            self) -> None:
+        """`report timesheet`: a day measured at the freeze and declared now keeps the
+        rows `declared` of the entries with `now` alone, the zero of the unattributed time
+        among them, beside the human time at the idle gaps that a declared day does not
+        hold: the declared value of an entry is compared since the first version, so the
+        rule of the holders of a day that a version does not compute touches no entry
+        (command-line.md › Frozen reports)."""
+        measured = _day_figures(_NEXT, "measured_day", None,
+                                {300: 6900, 600: 6600, 900: 6300})
+        frozen = _timesheet_report(_record(), [_measured(), measured])
+        current = _timesheet_report(_record())
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-16", "figure": "human_time_at_idle_gaps",
+             "frozen": {"300": 6900, "600": 6600, "900": 6300}},
+            {"day": "2026-06-16", "figure": "with_manual_entries_total", "now": 7200},
+            {"day": "2026-06-16", "project": {"id": _ALPHA, "name": "Alpha"},
+             "work_item": {"id": _ITEM, "name": _ITEM_NAME}, "figure": "declared",
+             "now": 5400},
+            {"day": "2026-06-16", "project": {"id": _ALPHA, "name": "Alpha"},
+             "work_item": None, "figure": "declared", "now": 1800},
+            {"day": "2026-06-16", "project": None, "work_item": None,
+             "figure": "declared", "now": 0}], []))
+
+    def test_differences_locate_the_project_of_a_work_item(self) -> None:
+        """Two work items of one identifier under two projects: the differences of a work
+        item are keyed by its project and its identifier, so each row of `differences`
+        locates its project and its work item, and the figures of one are never compared
+        with those of the other (command-line.md › Frozen reports)."""
+        alpha = {"id": _ALPHA, "name": "Alpha"}
+        beta = {"id": _BETA, "name": "Beta"}
+        item = {"id": _ITEM, "name": _ITEM_NAME}
+        frozen = _day_report(_record())
+        frozen["work_items"] = [{"project": alpha, "work_item": item, "human_time": 3600},
+                                {"project": beta, "work_item": item, "human_time": 100}]
+        current = _day_report(_record())
+        current["work_items"] = [{**frozen["work_items"][0], "human_time": 3700},
+                                 {**frozen["work_items"][1], "human_time": 200}]
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-15", "project": alpha, "work_item": item,
+             "figure": "human_time", "frozen": 3600, "now": 3700},
+            {"day": "2026-06-15", "project": beta, "work_item": item,
+             "figure": "human_time", "frozen": 100, "now": 200}], []))
+
+    def test_a_frozen_work_item_without_project_matches_by_identifier(self) -> None:
+        """A frozen work item that holds no `project`, as a report of an earlier version
+        writes it: it matches the work item of now with the same identifier when one
+        project alone holds that identifier in the day, and its row locates that project;
+        when two projects hold the identifier in the day of now, the work item matches
+        none and gives no row, while the work items of now give their rows with `now`
+        alone (command-line.md › Frozen reports)."""
+        alpha = {"id": _ALPHA, "name": "Alpha"}
+        beta = {"id": _BETA, "name": "Beta"}
+        item = {"id": _ITEM, "name": _ITEM_NAME}
+        frozen = _day_report(_record())
+        frozen["work_items"] = [{"work_item": item, "human_time": 3600}]
+        current = _day_report(_record())
+        current["work_items"] = [{"project": alpha, "work_item": item, "human_time": 3700}]
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-15", "project": alpha, "work_item": item,
+             "figure": "human_time", "frozen": 3600, "now": 3700}], []))
+        current["work_items"].append({"project": beta, "work_item": item,
+                                      "human_time": 100})
+        self.assertEqual(reports.differences(frozen, current), ([
+            {"day": "2026-06-15", "project": alpha, "work_item": item,
+             "figure": "human_time", "now": 3700},
+            {"day": "2026-06-15", "project": beta, "work_item": item,
+             "figure": "human_time", "now": 100}], []))
 
     def test_frozen_list_keys(self) -> None:
         """`frozen list` shows each frozen report with its identifier, the command and

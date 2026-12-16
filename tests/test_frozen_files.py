@@ -802,6 +802,33 @@ class FrozenFileTests(unittest.TestCase):
                     gap = 26 if language == "en" else 38
                     self.assertIn("0:05" + " " * gap + "0:00", text)
 
+    def test_a_frozen_work_item_without_project_is_read(self) -> None:
+        """A frozen `report day` whose work items hold no `project`, as a version before
+        the key writes them, is no damage: the key that `report day` always writes on a
+        work item is its work item alone, `_ALWAYS_WRITTEN` naming no `project` of a work
+        item, so the reader reads the document and every consumer completes on it; and
+        `differences` matches each work item of the frozen report with the work item of
+        now that holds its identifier, one project alone holding it in the day, so that a
+        row locates that project (command-line.md › Frozen reports)."""
+        self.assertIn(("document", "work_items", "work_item"), _ALWAYS_WRITTEN["report day"])
+        self.assertNotIn(("document", "work_items", "project"),
+                         _ALWAYS_WRITTEN["report day"])
+        real = self.reals[_DAY]
+        earlier = _changed(real.envelope, ("document", "work_items", "project"), _REMOVED)
+        earlier = _changed(earlier, ("document", "work_items", "human_time"), 61)
+        self.assertNotEqual(earlier, real.envelope)
+        with support.TemporaryFolder() as store_folder:
+            frozen = self._read(store_folder, real, earlier)
+            self.assertIsNotNone(frozen)
+            self._consumers(store_folder, real, frozen)
+        self.assertEqual(reports.differences(earlier["document"], real.now), ([
+            {"day": _DAY_TEXT, "project": {"id": "alpha", "name": "Alpha"},
+             "work_item": {"id": "story-1", "name": "Story One"},
+             "figure": "human_time", "frozen": 61, "now": 60},
+            {"day": _DAY_TEXT, "project": {"id": "beta", "name": "Beta"},
+             "work_item": {"id": "story-2", "name": "Story Two"},
+             "figure": "human_time", "frozen": 61, "now": 60}], []))
+
     def test_the_document_of_another_action_is_read(self) -> None:
         """A frozen report of another command, as a file that a newer version wrote on
         another machine: the reader reads it by the kinds of its figures alone, `frozen

@@ -36,10 +36,8 @@ that a report reads, or the scenario of a command that builds its own world. The
 no JSON document, so `help_main.txt` and `help_<command>.txt` alone hold the help of
 `--help` and of one command. The English file and the Italian file of one name are twins:
 the same cells, with the labels, the states, the messages, and the language of the record
-in the language of the folder, except the one row that the language of the record adds to
-the changed facts of a twin against a frozen report (command-line.md › Reports), and the
-parameter `language` of `config show`, whose value and layer the `--language` of the
-Italian run gives (configuration.md › Order)."""
+in the language of the folder, except the parameter `language` of `config show`, whose
+value and layer the `--language` of the Italian run gives (configuration.md › Order)."""
 
 SESSION_EVENTS = "session"
 """The count of the events of the sessions that each store holds in its selection."""
@@ -457,8 +455,8 @@ class ReportOutputTests(support.FixtureStores):
     def test_report_timesheet_of_a_frozen_period_shows_the_differences(self) -> None:
         """`report timesheet` of the period that a frozen report holds: one group of
         sections for each day of the period, then the figures that differ from the frozen
-        report, the identity rule that changed between the two report records and, in
-        Italian, the row of the language of the record, `en` against `it`
+        report and the identity rule that changed between the two report records; the
+        language of the record, which the Italian run changes, gives no row
         (command-line.md › Reports, › Frozen reports, › JSON documents)."""
         self._assert_output("report-timesheet_frozen_period", "frozen_period",
                             "report", "timesheet", "--from",
@@ -522,9 +520,9 @@ class ReportOutputTests(support.FixtureStores):
         """`report day` of a day that a frozen report of `report timesheet` holds: the two
         documents hold under the same name only the share of the unknown invocation and
         the human time at the idle gaps, which are equal, so the table of the differences
-        holds its header alone; the identity rule that changed is the one row of `changed`
-        in English, and in Italian `changed` holds also the row of the language of the
-        record, `en` against `it` (command-line.md › Reports, › Frozen reports)."""
+        holds its header alone; the identity rule that changed is the one row of `changed`,
+        in Italian too, where the language of the record gives no row (command-line.md ›
+        Reports, › Frozen reports)."""
         self._assert_output("report-day_frozen_period", "frozen_period",
                             "report", "day", support.FIXTURE_DAY_TWO.isoformat())
 
@@ -533,11 +531,12 @@ class ReportOutputTests(support.FixtureStores):
         minimum attention and before a manual entry of an hour on the work item `story-1`:
         the human time of the person, of Alpha, and of Story One of now holds the manual
         entry, and every figure of the person, of each project, and of each work item
-        that differs gives its row, a composite figure gives one row for each scalar leaf
-        that differs — the human time at each idle gap, the class person only, the class
-        idle —, each leaf as a duration in H:MM, and the report parameter that changed is
-        a row of `changed`, which in Italian holds also the row of the language of the
-        record, `en` against `it` (command-line.md › Reports, › Frozen reports, › Output)."""
+        that differs gives its row — a row of a work item names its project —, a composite
+        figure gives one row for each scalar leaf that differs — the human time at each
+        idle gap, the class person only, the class idle —, each leaf as a duration in
+        H:MM, and the report parameter that changed is the one row of `changed`, in
+        Italian too, where the language of the record gives no row (command-line.md ›
+        Reports, › Frozen reports, › Output)."""
         self._assert_output("report-day_frozen_day", "frozen_day",
                             "report", "day", support.FIXTURE_DAY_ONE.isoformat())
 
@@ -687,9 +686,9 @@ class ReportOutputTests(support.FixtureStores):
 
     def test_frozen_show_of_the_frozen_period(self) -> None:
         """`frozen show <id>`: the frozen report under a title line that names it and its
-        command, then the figures that differ from the report of now over its days, the
-        identity rule that changed between the two report records and, in Italian, the
-        row of the language of the record, `en` against `it` (command-line.md ›
+        command, then the figures that differ from the report of now over its days and the
+        identity rule that changed between the two report records; the language of the
+        record, which the Italian run changes, gives no row (command-line.md ›
         Frozen reports, › JSON documents)."""
         self._assert_output("frozen-show_frozen_period", "frozen_period",
                             "frozen", "show", support.build_uid(1))

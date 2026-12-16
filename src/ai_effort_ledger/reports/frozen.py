@@ -4,7 +4,7 @@ of the frozen reports for every command that reads them, the rows that `frozen l
 the latest frozen report of each day, and what differs between a frozen report and a report
 of now."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -34,12 +34,15 @@ its total with manual entries — null, so no value, on a measured day —, its 
 unknown invocation, and its human time at the idle gaps; the state of the day is no
 figure."""
 
-_LATER_DAY_FIGURES = ("with_manual_entries_total",)
-"""The figures of a day that `report timesheet` writes on every day but that an earlier
-version of the ledger does not compute: a frozen day that does not hold the key gives no
-row of it, because a figure that only one of two reports of one command holds is a
-difference "except a figure that the version of the ledger of the frozen report does not
-compute" (command-line.md › Frozen reports)."""
+_LATER_FIGURES = {"with_manual_entries_total": ("day",),
+                  "declared": ("person", "project", "work_item")}
+"""The figures that this version of the ledger writes on every holder of the sections
+named, and that an earlier version does not compute on them: a frozen day that holds the
+key in no holder of those sections gives no row of it, because a figure that only one of
+two reports of one command holds is a difference "except a figure that the version of the
+ledger of the frozen report does not compute" (command-line.md › Frozen reports). The
+declared value of an entry is compared since the first version, so no entry is among the
+holders of `declared`."""
 
 _ENTRY_FIGURES = ("measured", "with_manual_entries", "declared", "inferred_human_share",
                   "inferred_agent_share")
@@ -49,15 +52,25 @@ _MEASURES = ("human_time", "agent_time", "parallel_ratio", "blocked_time",
               "activity_classes")
 """The measures of the person, of a project, and of a work item of a day."""
 
-_MEASURE_FIGURES = (*_MEASURES, "inferred_human_share", "inferred_agent_share")
-"""The measures of a project and of a work item of a day, with the shares of the inferred
-repository identity; the person holds no shares."""
+_SHARES = ("inferred_human_share", "inferred_agent_share")
+"""The shares of a project and of a work item of a day; the person holds no shares."""
+
+_PERSON_FIGURES = (*_MEASURES, "declared")
+"""The figures of the person of a day, the declared value last as in the document."""
+
+_MEASURE_FIGURES = (*_MEASURES, *_SHARES, "declared")
+"""The figures of a project and of a work item of a day: the measures, the shares of the
+inferred repository identity, and the declared value last as in the document."""
 
 _RULE_PARTS = ("identity_rules", "category_rules")
 """The parts of the report record whose lists of rules `changed` compares."""
 
 _DATED_PARTS = ("time_zones", "day_starts")
 """The lists of dated facts of the report record that `changed` compares."""
+
+_NEVER_CHANGED = ("language",)
+"""The parameters of the report record that `changed` never compares: the language, which
+changes no figure (command-line.md › Frozen reports)."""
 
 FROZEN_ACTIONS = ("report timesheet", "report day")
 """The commands whose report a frozen report can be the document of (command-line.md ›
@@ -337,8 +350,9 @@ def differences(frozen: dict, current: dict) -> tuple[list[dict], list[dict]]:
     """What differs between a frozen report and a report of now (command-line.md › Frozen
     reports, › JSON documents), from their documents: `differences`, one row for each
     figure of each day, project, and work item whose value differs, with the frozen value
-    and the value of now; and `changed`, one row for each report parameter, rule, and
-    dated fact that differs between the two report records."""
+    and the value of now; and `changed`, one row for the version of the ledger when the
+    two report records differ in it, and for each report parameter, rule, and dated fact
+    that differs between them."""
     frozen_days = _days_of(frozen)
     current_days = _days_of(current)
     figure_rows: list[dict] = []
@@ -380,12 +394,13 @@ def _day_differences(day: str, frozen_day: dict, current_day: dict) -> list[dict
     """The rows of `differences` of one day that both documents hold: the figures of the
     day, of its entries, and of its person, projects, and work items, in the order of the
     frozen document first, then the figures that only the document of now holds, but
-    those of `_LATER_DAY_FIGURES` that the frozen day does not hold."""
-    frozen_figures = _figures_of(frozen_day)
+    those of `_LATER_FIGURES` that the version of the frozen day does not compute; a
+    work item of the frozen day that holds no project is located in the day of now
+    first."""
+    frozen_figures = _located(_figures_of(frozen_day), current_day)
     current_figures = _figures_of(current_day)
-    for name in _LATER_DAY_FIGURES:
-        if name not in frozen_day:
-            current_figures.pop(("day", name), None)
+    for key in [key for key in current_figures if _not_computed(frozen_day, key)]:
+        del current_figures[key]
     rows = []
     for key, (locator, frozen_value) in frozen_figures.items():
         if key in current_figures:
@@ -402,7 +417,9 @@ def _day_differences(day: str, frozen_day: dict, current_day: dict) -> list[dict
 def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
     """The figures of one day of a document: a map from the key of each figure — the
     section of the day and the project and work item that hold it, and the name of the
-    figure — to the keys that name its row and its value; a value of None is no value."""
+    figure — to the keys that name its row and its value; a value of None is no value. A
+    work item that holds no `project`, as a frozen report of an earlier version writes
+    one, is keyed under no project and its row locates its identifier alone."""
     held: dict[tuple, tuple[dict, Any]] = {}
 
     def hold(key: tuple, locator: dict, value: Any) -> None:
@@ -413,7 +430,7 @@ def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
         hold(("day", name), {}, day.get(name))
     person = day.get("person")
     if person is not None:
-        for name in _MEASURES:
+        for name in _PERSON_FIGURES:
             hold(("person", name), {}, person.get(name))
     for entry in day.get("entries", []):
         locator = {"project": entry.get("project"), "work_item": entry.get("work_item")}
@@ -427,10 +444,66 @@ def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
                  project.get(name))
     for work_item in day.get("work_items", []):
         locator = {"work_item": work_item.get("work_item")}
+        if work_item.get("project") is not None:
+            locator = {"project": work_item["project"], **locator}
         for name in _MEASURE_FIGURES:
-            hold(("work_item", _id_of(work_item.get("work_item")), name), locator,
-                 work_item.get(name))
+            hold(("work_item", _id_of(work_item.get("project")),
+                  _id_of(work_item.get("work_item")), name), locator, work_item.get(name))
     return held
+
+
+def _located(frozen_figures: dict, current_day: dict) -> dict:
+    """The figures of a frozen day with each work item that holds no `project` located
+    in the day of now (command-line.md › Frozen reports): the work item of now with the
+    same identifier gives the project of its key and the locator of its rows when one
+    project alone holds that identifier in the day; when two projects hold it, the work
+    item matches none and gives no row; when no work item of now holds the identifier,
+    its figures stay keyed by the identifier alone."""
+    of_now: dict[str | None, dict[str | None, dict]] = {}
+    for work_item in current_day.get("work_items", []):
+        if work_item.get("project") is not None:
+            of_now.setdefault(_id_of(work_item.get("work_item")), {})[
+                _id_of(work_item["project"])] = work_item
+    located = {}
+    for key, (locator, value) in frozen_figures.items():
+        holding = of_now.get(key[2], {}) if key[:2] == ("work_item", None) else None
+        if holding is None or not holding:
+            located[key] = (locator, value)
+        elif len(holding) == 1:
+            work_item = next(iter(holding.values()))
+            located[("work_item", _id_of(work_item["project"]), key[2], key[3])] = (
+                {"project": work_item["project"], "work_item": work_item["work_item"]},
+                value)
+    return located
+
+
+def _not_computed(frozen_day: dict, key: tuple) -> bool:
+    """Whether the version of the ledger of a frozen day does not compute the figure
+    that a key of the day of now names (command-line.md › Frozen reports): the figure
+    is one of `_LATER_FIGURES` for the section of its holder, and no holder of the
+    sections that the figure names in the frozen day holds its key. Any holder of the
+    frozen day decides, never the one that a row would locate: a holder that the frozen
+    day does not hold, such as a project that starts after the freeze, is compared like
+    the others."""
+    sections = _LATER_FIGURES.get(key[-1], ())
+    return key[0] in sections and not any(
+        section in sections and key[-1] in holder
+        for section, holder in _holders_of(frozen_day))
+
+
+def _holders_of(day: dict) -> Iterator[tuple[str, dict]]:
+    """The holders of the figures of one day of a document, each with the section that
+    names its figures: the day, its person, and each entry, project, and work item of
+    it."""
+    yield "day", day
+    if day.get("person") is not None:
+        yield "person", day["person"]
+    for entry in day.get("entries", []):
+        yield "entry", entry
+    for project in day.get("projects", []):
+        yield "project", project
+    for work_item in day.get("work_items", []):
+        yield "work_item", work_item
 
 
 def _figure_row(day: str, locator: dict, figure: str,
@@ -446,26 +519,31 @@ def _figure_row(day: str, locator: dict, figure: str,
 
 
 def _record_changes(frozen_record: dict, current_record: dict) -> list[dict]:
-    """The rows of `changed` between two report records: the parameters, the rules, and
-    the dated facts that differ (command-line.md › JSON documents); the versions, the
-    configuration errors, and the state of the store are no fact of a rule."""
+    """The rows of `changed` between two report records (command-line.md › JSON
+    documents): the version of the ledger when the two records differ in it, then the
+    parameters, the rules, and the dated facts that differ. A member is compared only
+    when both records hold it: one that a record alone holds is no change, but a rule or
+    a dated fact that one list alone holds at a position is one. The version of `tzdata`,
+    the configuration errors, and the state of the store are no fact of a rule."""
     rows = []
+    if "ledger" in frozen_record and "ledger" in current_record:
+        rows.extend(_value_changes("ledger", frozen_record["ledger"],
+                                   current_record["ledger"]))
     frozen_parameters = frozen_record.get("parameters", {})
     current_parameters = current_record.get("parameters", {})
-    keys = [*frozen_parameters,
-            *(key for key in current_parameters if key not in frozen_parameters)]
-    for key in keys:
-        rows.extend(_value_changes(f"parameters.{key}",
-                                   frozen_parameters.get(key, _ABSENT),
-                                   current_parameters.get(key, _ABSENT)))
+    for key, frozen_value in frozen_parameters.items():
+        if key not in _NEVER_CHANGED and key in current_parameters:
+            rows.extend(_value_changes(f"parameters.{key}", frozen_value,
+                                       current_parameters[key]))
     for part in _RULE_PARTS:
-        rows.extend(_list_changes(frozen_record.get(part, []),
-                                  current_record.get(part, []), part))
+        if part in frozen_record and part in current_record:
+            rows.extend(_list_changes(frozen_record[part], current_record[part], part))
     frozen_facts = frozen_record.get("dated_facts", {})
     current_facts = current_record.get("dated_facts", {})
     for part in _DATED_PARTS:
-        rows.extend(_list_changes(frozen_facts.get(part, []), current_facts.get(part, []),
-                                  f"dated_facts.{part}"))
+        if part in frozen_facts and part in current_facts:
+            rows.extend(_list_changes(frozen_facts[part], current_facts[part],
+                                      f"dated_facts.{part}"))
     return rows
 
 

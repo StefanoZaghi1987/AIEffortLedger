@@ -37,6 +37,5 @@ giorno      progetto  unità di lavoro  figura                congelato  adesso
 
 modifiche
 percorso                      congelato  adesso
-parameters.language           en         it
 identity_rules[1].project                beta
 identity_rules[1].repository             example.com/acme/beta

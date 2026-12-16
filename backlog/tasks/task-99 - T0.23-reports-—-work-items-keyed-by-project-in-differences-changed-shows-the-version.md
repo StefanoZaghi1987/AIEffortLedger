@@ -3,9 +3,10 @@ id: TASK-99
 title: >-
   T0.23: reports — work items keyed by project in differences; changed shows the
   version
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:31'
+updated_date: '2026-12-16 13:53'
 labels: []
 milestone: m-10
 dependencies:
@@ -47,3 +48,9 @@ Execute Task T0.23 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-04, Q-05; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.23: ...' (squash of 3 commit(s)). Review: APPROVED round 2, 1 finding fixed. After the merge: suite 1094 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
