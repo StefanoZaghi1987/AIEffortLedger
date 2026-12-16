@@ -443,6 +443,17 @@ class ReportOutputTests(support.FixtureStores):
                   " misurato.\n",
         })
 
+    def test_report_timesheet_of_a_retracted_day(self) -> None:
+        """`report timesheet` of the day of `retraction`, whose one manual entry — an
+        additional hour of `beta` from 12:00 to 13:00 — is retracted: the entry counts
+        nothing, so the day is a measured day that holds `alpha` alone, with its measured
+        human time of one minute, the same value with manual entries, and no declared
+        value, and no figure holds a part of the retracted entry (metrics.md › Declared
+        values; command-line.md › Reports)."""
+        day = support.FIXTURE_DAY_ONE.isoformat()
+        self._assert_output("report-timesheet_retraction", "retraction",
+                            "report", "timesheet", "--from", day, "--to", day)
+
     def test_report_timesheet_with_work_items(self) -> None:
         """`report timesheet` of a day whose time two annotations give to work items: one
         line for each project and work item, with the name of the work item
@@ -496,6 +507,18 @@ class ReportOutputTests(support.FixtureStores):
             "it": f"warning: La registrazione manuale {uid} si sovrappone al tempo persona"
                   " misurato.\n",
         })
+
+    def test_report_day_of_a_retracted_day(self) -> None:
+        """`report day` of the day of `retraction`: the figures of a measured day that
+        holds `alpha` alone. The human time of the person and of Alpha is the measured
+        minute before the prompt, with no part of the retracted manual entry, an
+        additional hour of `beta`, and no declared value; the agent time of each is the
+        ten minutes from the prompt at 09:00 to the agent output at 09:10, 600 seconds
+        as `0:10`, all unattended, so the person is idle 85 740 seconds, `23:49`; the
+        day holds no work item (metrics.md › Declared values, › Activity classes;
+        command-line.md › Reports)."""
+        day = support.FIXTURE_DAY_ONE.isoformat()
+        self._assert_output("report-day_retraction", "retraction", "report", "day", day)
 
     def test_report_day_with_work_items(self) -> None:
         """`report day` of a day with two projects and two work items: one row for each
