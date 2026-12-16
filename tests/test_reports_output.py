@@ -1429,6 +1429,32 @@ class StoreOutputTests(support.FixtureStores):
             "identity-rule", "--project", "alpha", "--repository",
             "https://Example.org:8443/Team/Invented.git")
 
+    def test_config_add_of_a_project(self) -> None:
+        """`config add project`: the project identifier and the name as the person typed
+        them, the entry and its two keys in the text, and the same keys in the document
+        (command-line.md › Configuration entries, › JSON documents)."""
+        self._assert_config_add("config-add_project", "project", {"id": "alpha", "name": "Alpha"},
+                                "project", "--id", "alpha", "--name", "Alpha")
+
+    def test_config_add_of_a_work_item(self) -> None:
+        """`config add work-item`: the project identifier, the work item identifier, and
+        the name as the person typed them, the keys in the order of the file
+        (configuration.md › Format); the world holds no entry of the project, which the
+        append does not ask for (configuration.md › Writes)."""
+        self._assert_config_add("config-add_work_item", "work_item",
+                                {"project": "alpha", "id": "task", "name": "Example task"},
+                                "work-item", "--project", "alpha", "--id", "task",
+                                "--name", "Example task")
+
+    def test_config_add_of_a_category_rule(self) -> None:
+        """`config add category-rule`: the pattern of tool names as the person typed it,
+        in which `*` stands for any text (configuration.md › Matching), and the tool
+        category, one of the event schema, which the append checks before it writes
+        (configuration.md › Writes)."""
+        self._assert_config_add("config-add_category_rule", "category_rule",
+                                {"tool": "mcp__*", "category": "other"},
+                                "category-rule", "--tool", "mcp__*", "--category", "other")
+
     def test_index_rebuild_counts_the_segments_and_the_lines(self) -> None:
         """`index rebuild` on the store `frozen_day`: its one segment, and its six lines —
         the three events of the sessions, the two annotations, and the manual entry. The

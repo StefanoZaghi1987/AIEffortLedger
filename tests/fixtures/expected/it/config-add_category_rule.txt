@@ -1,0 +1,1 @@
+category_rule tool=mcp__* category=other
