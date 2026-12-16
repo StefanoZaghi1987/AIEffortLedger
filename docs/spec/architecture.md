@@ -283,7 +283,7 @@ branch. The steps, in this order:
 | `tests/` | the tests of the package; fixtures in `tests/fixtures/`; the benchmark in `tests/benchmark.py`; the static check in `tests/style.py` |
 | `pyproject.toml` | the build tool, the package, its version, its dependency on `tzdata`, and the command |
 | `.github/workflows/` | the workflow that runs the tests on three operating systems (see Tests) |
-| `.claude-plugin/marketplace.json` | the marketplace of the repository (Phase 3): one entry, the plugin of the ledger, a `git-subdir` source of `plugin/` pinned with `ref` and `sha` to the latest release commit (to confirm with the test install; [ingestion.md](ingestion.md) › To be confirmed) |
+| `.claude-plugin/marketplace.json` | the marketplace of the repository (Phase 3): one entry, the plugin of the ledger, a `git-subdir` source of `plugin/` pinned with `ref` and `sha` to a commit that holds `plugin/`: the latest release commit, or, when no release ships the plugin, a commit on a branch (to confirm with the test install; [ingestion.md](ingestion.md) › To be confirmed) |
 | `plugin/` | the plugin of the ledger (Phase 3): its manifest, with the option `ledger_command`, and its hook ([ingestion.md](ingestion.md) › Frequency) |
 | `prototype/` | the throw-away prototype; not part of the package |
 | `docs/` | specifications, ADRs, research |
