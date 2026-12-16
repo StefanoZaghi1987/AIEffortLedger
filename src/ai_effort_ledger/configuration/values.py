@@ -1,11 +1,14 @@
 """The values of the configuration: durations, patterns, the report parameters with the
-defaults of the ledger, and the reading of the configuration files (configuration.md ›
-Format)."""
+defaults of the ledger, the dated entries of the person and the conflict of two of one
+list, and the reading of the configuration files (configuration.md › Format)."""
 
 import re
 import tomllib
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import date, datetime, time, timezone
 from pathlib import Path
+from typing import NamedTuple, TypeVar
 
 _DURATION = re.compile(r"(?:(\d+)h)?(?:(\d+)min)?(?:(\d+)s)?")
 _CLOCK = re.compile(r"(\d+):(\d\d)")
@@ -13,6 +16,8 @@ _AT_LINE = re.compile(r"at line (\d+)")
 _HEADER = re.compile(r"[ \t]*\[\[?[ \t]*([^\]]*?)[ \t]*\]\]?")
 _MULTILINE_BASIC = '"""'
 _MULTILINE_LITERAL = "'''"
+
+_Row = TypeVar("_Row")
 
 
 class ConfigurationUnreadable(Exception):
@@ -37,6 +42,66 @@ class SetupRequired(Exception):
         self.values: dict[str, object] = {}
         self.exit_code = 1
         super().__init__("setup_required")
+
+
+class DatedFactConflict(Exception):
+    """The stop error of two entries of one dated list that share their key.
+
+    Two entries of a list that gives local days and share their start leave instants
+    without a local day, so every command that needs that list stops; two rows of a dated
+    list of a later phase that share their key stop every command that needs that list in
+    the same way (configuration.md › Format).
+    """
+
+    def __init__(self, first: str, second: str) -> None:
+        self.code = "dated_fact_conflict"
+        self.values = {"first": first, "second": second}
+        self.exit_code = 1
+        super().__init__(f"{first}, {second}")
+
+
+class TimeZoneEntry(NamedTuple):
+    """One time zone of the time-zone history, valid from an instant.
+
+    `start` is the `from` key of the entry (`from` is a Python keyword); it is an aware
+    instant, from a TOML instant or from an RFC 3339 basic string.
+    """
+
+    zone: str
+    start: datetime
+    line: int
+
+
+class DayStartEntry(NamedTuple):
+    """One day start hour, valid from a local date.
+
+    `start` is the `from` key of the entry (`from` is a Python keyword).
+    """
+
+    hour: time
+    start: date
+    line: int
+
+
+def dated_fact_conflict(
+    rows: Sequence[_Row],
+    key_of: Callable[[_Row], object],
+    describe: Callable[[_Row], str],
+) -> tuple[str, str] | None:
+    """The texts of the first two rows of one dated list that share their key — the row
+    that came first, then the first row after it that repeats its key, whatever stands
+    between the two — or None when no two rows share a key (configuration.md › Format).
+
+    One function for every dated list: `key_of` gives the key of a row in the types of
+    its list, `describe` the text that names it, and the rows are walked in their order.
+    """
+    seen: dict[object, _Row] = {}
+    for row in rows:
+        key = key_of(row)
+        if key in seen:
+            return describe(seen[key]), describe(row)
+        seen[key] = row
+    return None
 
 
 def parse_duration(text: str, clock: bool = False) -> int:
@@ -185,3 +250,18 @@ def _header_lines(text: str, name: str) -> list[int]:
 def _fault(path: Path, text: str, key: str) -> ConfigurationUnreadable:
     """The unreadable error that names the line of the key."""
     return ConfigurationUnreadable(path, _key_line(text, key))
+
+
+def _instant_text(instant: datetime) -> str:
+    """The instant as RFC 3339 in UTC, with `Z` for the offset (command-line.md › Form)."""
+    return instant.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _describe_time_zone(entry: TimeZoneEntry) -> str:
+    """The text that names one entry of the time-zone history."""
+    return f"time_zone {entry.zone} from {_instant_text(entry.start)}"
+
+
+def _describe_day_start(entry: DayStartEntry) -> str:
+    """The text that names one entry of the day start hours."""
+    return f"day_start {entry.hour.strftime('%H:%M')} from {entry.start.isoformat()}"

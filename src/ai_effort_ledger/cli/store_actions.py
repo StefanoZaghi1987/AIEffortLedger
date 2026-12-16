@@ -6,7 +6,6 @@ an entry, and by the action of the label of the machine itself."""
 
 import argparse
 import json
-import tomllib
 from dataclasses import fields
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -22,7 +21,6 @@ from ..configuration import (
     is_offset_instant,
     resolve_parameters,
 )
-from ..configuration.person import PERSON_FILE
 from ..events import format_instant
 from ..index import LocalIndex
 from ..ingestion.run import INDEX_FILE, LOCK_FILE, run_ingestion
@@ -92,10 +90,10 @@ def config_show(context: Context, options: argparse.Namespace) -> Outcome:
     gives alone; a rule conflict needs an event that the two rules match, so the reports
     show it. No event is read, so the command computes no figures and completes with the
     exit code 0 also when it shows configuration errors (command-line.md › Commands)."""
-    _, person, store = context.require_setup(options.store)
+    _, person, _ = context.require_setup(options.store)
     parameters, layers = resolve_parameters(report_options(options), person)
     document = {
-        "parameters": _parameters(parameters, layers, person, store),
+        "parameters": _parameters(parameters, layers, person),
         "entries": _entries(person),
     }
     errors = project_names((), (), person)[1]
@@ -250,19 +248,18 @@ def _parameters(
     values: ReportParameters,
     layers: dict[str, str],
     person: PersonConfiguration,
-    store: Path,
 ) -> list[dict]:
     """The parameters of the document: the report parameters with the layer that gives
     each one, then the two single values of Phase 1, whose layer is the person's when
-    the file holds the key and the default's when it does not (configuration.md ›
-    Format)."""
+    the file holds the key and the default's when it does not — which the reader names
+    in `single_values`, so the file is read once (configuration.md › Order)."""
     held = [{"name": field.name, "value": getattr(values, field.name),
              "layer": layers[field.name]} for field in fields(values)]
-    single = tomllib.loads((store / PERSON_FILE).read_text(encoding="utf-8"))
     held.append({"name": "settle_time", "value": person.settle_time,
-                 "layer": "person" if "settle_time" in single else "default"})
+                 "layer": "person" if "settle_time" in person.single_values else "default"})
     held.append({"name": "preferred_remotes", "value": person.preferred_remotes,
-                 "layer": "person" if "preferred_remotes" in single else "default"})
+                 "layer": "person" if "preferred_remotes" in person.single_values
+                 else "default"})
     return held
 
 

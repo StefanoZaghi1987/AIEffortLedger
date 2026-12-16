@@ -14,8 +14,10 @@ from ..language import LANGUAGES
 from .forms import is_absolute_folder, is_category, is_day, is_hour, is_offset_instant
 from .values import (
     ConfigurationUnreadable,
+    DayStartEntry,
     ReportParameters,
     SetupRequired,
+    TimeZoneEntry,
     _fault,
     _header_lines,
     _key_line,
@@ -32,11 +34,9 @@ _LATER_PHASE = frozenset({"label_key", "cost_source", "price", "model_provider"}
 """The entries that the Format section of configuration.md names for a later phase:
 valid in any version of the ledger, with no effect before their phase."""
 
-_NAMED_KEYS = frozenset({
-    "time_zone", "day_start", "project", "work_item", "identity_rule", "category_rule",
-    "preferred_remotes", "settle_time", "report"}) | _LATER_PHASE
-"""The entries and the single keys of the person configuration that the Format section
-names; the reader accepts no other key of the file (configuration.md › Format)."""
+_SINGLE_KEYS = frozenset({"preferred_remotes", "settle_time", "report"})
+"""The single values of the person configuration: the keys outside the entries
+(configuration.md › Format)."""
 
 _NAMED_REPORT_KEYS = frozenset({
     "idle_gap", "minimum_attention", "stale_limit", "headless_prompts",
@@ -57,31 +57,12 @@ reads, by the name of the entry: the reader of an entry accepts no other key of 
 entries of a later phase have no reader yet, so no keys of theirs are checked
 (configuration.md › Format)."""
 
+_NAMED_KEYS = frozenset(_ENTRY_KEYS) | _SINGLE_KEYS | _LATER_PHASE
+"""The entries and the single keys of the person configuration that the Format section
+names; the reader accepts no other key of the file (configuration.md › Format)."""
+
 # The keys of the `[report]` table whose value is a duration.
 _DURATION_KEYS = ("idle_gap", "minimum_attention", "stale_limit", "timesheet_granularity")
-
-
-class TimeZoneEntry(NamedTuple):
-    """One time zone of the time-zone history, valid from an instant.
-
-    `start` is the `from` key of the entry (`from` is a Python keyword); it is an aware
-    instant, from a TOML instant or from an RFC 3339 basic string.
-    """
-
-    zone: str
-    start: datetime
-    line: int
-
-
-class DayStartEntry(NamedTuple):
-    """One day start hour, valid from a local date.
-
-    `start` is the `from` key of the entry (`from` is a Python keyword).
-    """
-
-    hour: time
-    start: date
-    line: int
 
 
 class ProjectName(NamedTuple):
@@ -128,7 +109,12 @@ class CategoryRule(NamedTuple):
 class PersonConfiguration(NamedTuple):
     """The settings and rules that the person owns: the dated facts of the time zones and
     of the day start hours, the names of projects and work items, the identity rules and
-    the category rules, and the single values (configuration.md › Layers)."""
+    the category rules, and the single values (configuration.md › Layers).
+
+    `single_values` names the single values that the file holds; a value that the file
+    does not hold is the default of the ledger (configuration.md › Order), so a command
+    shows the layer of each single value without reading the file again.
+    """
 
     time_zones: list[TimeZoneEntry]
     day_starts: list[DayStartEntry]
@@ -139,6 +125,7 @@ class PersonConfiguration(NamedTuple):
     preferred_remotes: list[str]
     settle_time: int
     report: dict[str, object]
+    single_values: frozenset[str] = frozenset()
 
 
 def read_person_configuration(store_folder: Path) -> PersonConfiguration:
@@ -187,6 +174,7 @@ def read_person_configuration(store_folder: Path) -> PersonConfiguration:
         preferred_remotes=_preferred_remotes(data, path, text),
         settle_time=_settle_time(data, path, text),
         report=_report_table(data, path, text),
+        single_values=frozenset(data) & _SINGLE_KEYS,
     )
 
 

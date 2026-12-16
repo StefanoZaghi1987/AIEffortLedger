@@ -16,11 +16,14 @@ from zoneinfo import ZoneInfo
 
 from .configuration import (
     DayStartEntry,
+    DatedFactConflict,
     TimeZoneEntry,
+    dated_fact_conflict,
     is_day,
     is_local_instant,
     is_offset_instant,
 )
+from .configuration.values import _describe_day_start, _describe_time_zone, _instant_text
 
 _UTC = timezone.utc
 _ONE_DAY = timedelta(days=1)
@@ -45,20 +48,6 @@ class NoLocalDay(Exception):
         self.values = {"instant": _instant_text(instant)}
         self.exit_code = 1
         super().__init__(_instant_text(instant))
-
-
-class DatedFactConflict(Exception):
-    """The stop error of two dated facts of one list that start at the same value.
-
-    The two entries leave instants without a local day, so every command that needs
-    local days stops (configuration.md › Format).
-    """
-
-    def __init__(self, first: str, second: str) -> None:
-        self.code = "dated_fact_conflict"
-        self.values = {"first": first, "second": second}
-        self.exit_code = 1
-        super().__init__(f"{first}, {second}")
 
 
 class NoTimeZone(Exception):
@@ -189,15 +178,13 @@ class LocalDays:
         return date.fromisoformat(text)
 
     def _stop_conflict(self) -> None:
-        """Stop at the first two entries of one list that share their start."""
-        histories = (
-            (self._time_zones, _describe_time_zone),
-            (self._day_starts, _describe_day_start),
-        )
-        for entries, describe in histories:
-            for earlier, later in zip(entries, entries[1:]):
-                if earlier.start == later.start:
-                    raise DatedFactConflict(describe(earlier), describe(later))
+        """Stop at the first two entries of one list that share their start, in the order
+        of the sorted list."""
+        for entries, describe in ((self._time_zones, _describe_time_zone),
+                                  (self._day_starts, _describe_day_start)):
+            pair = dated_fact_conflict(entries, attrgetter("start"), describe)
+            if pair is not None:
+                raise DatedFactConflict(*pair)
 
     def _zone_at(self, instant: datetime) -> ZoneInfo:
         """The time zone of the history that is valid at the instant."""
@@ -315,22 +302,7 @@ def _estimate(wall: datetime) -> datetime:
     return wall.replace(tzinfo=_UTC)
 
 
-def _instant_text(instant: datetime) -> str:
-    """The instant as RFC 3339 in UTC, with `Z` for the offset (command-line.md › Form)."""
-    return instant.astimezone(_UTC).isoformat().replace("+00:00", "Z")
-
-
 def _nominal(day: date) -> datetime:
     """The midnight of a day as UTC, the instant that a stop error names when the day has
     no part and no instant of its own."""
     return datetime.combine(day, time(0, 0), tzinfo=_UTC)
-
-
-def _describe_time_zone(entry: TimeZoneEntry) -> str:
-    """The text that names one entry of the time-zone history."""
-    return f"time_zone {entry.zone} from {_instant_text(entry.start)}"
-
-
-def _describe_day_start(entry: DayStartEntry) -> str:
-    """The text that names one entry of the day start hours."""
-    return f"day_start {entry.hour.strftime('%H:%M')} from {entry.start.isoformat()}"

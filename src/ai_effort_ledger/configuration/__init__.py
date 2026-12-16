@@ -20,19 +20,21 @@ from .machine import (
 )
 from .person import (
     CategoryRule,
-    DayStartEntry,
     IdentityRule,
     PersonConfiguration,
     ProjectName,
-    TimeZoneEntry,
     WorkItemName,
     read_person_configuration,
     resolve_parameters,
 )
 from .values import (
     ConfigurationUnreadable,
+    DatedFactConflict,
+    DayStartEntry,
     ReportParameters,
     SetupRequired,
+    TimeZoneEntry,
+    dated_fact_conflict,
     parse_duration,
     pattern_matches,
 )
@@ -47,6 +49,7 @@ from .writes import (
 __all__ = [
     "CategoryRule",
     "ConfigurationUnreadable",
+    "DatedFactConflict",
     "DayStartEntry",
     "ENTRY_KEYS",
     "IdentityRule",
@@ -62,6 +65,7 @@ __all__ = [
     "append_entry",
     "basic_string",
     "create_person_configuration",
+    "dated_fact_conflict",
     "is_absolute_folder",
     "is_category",
     "is_day",

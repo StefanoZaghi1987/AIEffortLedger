@@ -3,9 +3,10 @@ id: TASK-84
 title: >-
   T0.8: configuration, cli — a start the file holds, one read in config show,
   each entry reads back
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:22'
+updated_date: '2026-12-16 09:49'
 labels: []
 milestone: m-10
 dependencies:
@@ -44,3 +45,9 @@ Execute Task T0.8 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-14, Q-40, Q-57; criteria C9, C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.8: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 1 minor finding fixed (a duplicate definition of _instant_text in days.py); round 1 ruled the five points of the writer (private names imported by days, three deviations, four tests beyond the plan, two reads under the lock). After the merge: suite 1069 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

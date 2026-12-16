@@ -8,7 +8,7 @@ from datetime import date, time, timedelta
 
 import support
 from ai_effort_ledger import days
-from ai_effort_ledger.configuration import DayStartEntry, TimeZoneEntry
+from ai_effort_ledger.configuration import DatedFactConflict, DayStartEntry, TimeZoneEntry
 
 # Europe/Rome is UTC+1 in winter and UTC+2 in summer: it springs on the last Sunday of
 # March at 01:00 UTC and falls back on the last Sunday of October at 01:00 UTC.
@@ -115,7 +115,7 @@ class LocalDayTests(unittest.TestCase):
     def test_two_entries_with_same_start_stop(self) -> None:
         """Two entries of one list that start at the same value stop the construction with
         the conflict, which names both entries."""
-        with self.assertRaises(days.DatedFactConflict) as stopped:
+        with self.assertRaises(DatedFactConflict) as stopped:
             days.LocalDays(
                 [TimeZoneEntry(ROME, support.utc("1970-01-01T00:00"), 2)],
                 [DayStartEntry(time(0, 0), date(2026, 1, 1), 3),
@@ -128,7 +128,7 @@ class LocalDayTests(unittest.TestCase):
             "second": "day_start 04:00 from 2026-01-01",
         })
         self.assertEqual(error.exit_code, 1)
-        with self.assertRaises(days.DatedFactConflict) as stopped:
+        with self.assertRaises(DatedFactConflict) as stopped:
             days.LocalDays(
                 [TimeZoneEntry(ROME, support.utc("2026-01-01T00:00"), 2),
                  TimeZoneEntry("Asia/Tokyo", support.utc("2026-01-01T00:00"), 4)],

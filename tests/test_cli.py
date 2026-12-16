@@ -13,6 +13,7 @@ import pkgutil
 import shutil
 import subprocess
 import sys
+import tomllib
 import unittest
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime, time, timedelta, timezone
@@ -2956,6 +2957,70 @@ class TestStoreActions(unittest.TestCase):
                     self.assertEqual(json.loads(shown)["error"]["values"],
                                      {"key": key, "value": value})
                     self.assertEqual((world.store / PERSON_FILE).read_bytes(), before)
+
+    def test_config_add_twice_with_one_start_stops(self) -> None:
+        """A second entry of one start stops `config add` with `dated_fact_conflict` and the
+        exit code 1, and the person file holds the entries it held (configuration.md ›
+        Format; command-line.md › Exit codes)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            code, shown, _ = run_action(world, ["config", "add", "time-zone", "--zone",
+                                                "Europe/Rome",
+                                                "--from", "1970-01-01T00:00:00Z", "--json"])
+            self.assertEqual((code, json.loads(shown)["error"]["code"]),
+                             (1, "dated_fact_conflict"))
+            _, shown, _ = run_action(world, ["config", "show", "--json", "--language", "en"])
+            self.assertEqual([entry["entry"] for entry in json.loads(shown)["entries"]],
+                             ["time_zone", "day_start"])
+
+    def test_config_show_reads_the_person_file_once(self) -> None:
+        """`config show` reads the person file once: the layer of each single value comes
+        from the reader, not from a second read of the file."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            # the person file alone holds the entries
+            with mock.patch("tomllib.loads", wraps=tomllib.loads) as loads:
+                run_action(world, ["config", "show", "--json", "--language", "en"])
+            self.assertEqual(sum("[[" in call.args[0] for call in loads.call_args_list), 1)
+
+    def test_each_entry_that_config_add_writes_reads_back(self) -> None:
+        """Each entry that `config add` writes reads back through `config show`, key for
+        key, with the values of the document of the append (product.md › Phase 2,
+        criterion 9)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            cases = (
+                (["time-zone", "--zone", "Asia/Tokyo", "--from", "2026-12-01T00:00:00Z"],
+                 "time_zone"),
+                (["day-start", "--hour", "04:00", "--from", "today"], "day_start"),
+                (["project", "--id", "example-product", "--name", "Example Product"],
+                 "project"),
+                (["work-item", "--project", "example-product", "--id", "example-task",
+                  "--name", "T"],
+                 "work_item"),
+                (["identity-rule", "--project", "example-product", "--from", "today", "--to",
+                  "today"],
+                 "identity_rule"),
+                (["category-rule", "--tool", "mcp__*", "--category", "web"], "category_rule"),
+            )
+            for words, entry in cases:
+                with self.subTest(entry=entry):
+                    code, shown, error = run_action(world, ["config", "add", *words, "--json"])
+                    self.assertEqual(code, 0, error)
+                    written = json.loads(shown)
+                    code, shown, _ = run_action(world, ["config", "show", "--json",
+                                                        "--language", "en"])
+                    read = [one for one in json.loads(shown)["entries"]
+                            if one["entry"] == entry][-1]
+                    # the envelope of `json_document` (`cli/output.py:72-76`): no field of
+                    # the entry
+                    keys = [key for key in written if key not in ("entry", "command", "warnings",
+                                                                  "configuration_errors")]
+                    self.assertEqual({key: read[key] for key in keys},
+                                     {key: written[key] for key in keys})
 
     def test_index_rebuild_counts(self) -> None:
         with support.TemporaryFolder() as base:

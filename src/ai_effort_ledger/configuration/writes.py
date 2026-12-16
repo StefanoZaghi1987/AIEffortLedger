@@ -1,7 +1,9 @@
 """The writes of the person configuration: the entry that the command line appends at the
-end of the file, and the file that setup creates (configuration.md › Writes)."""
+end of the file, the check that no dated list holds a row of the key of the new entry,
+and the file that setup creates (configuration.md › Writes)."""
 
 from collections.abc import Callable, Mapping
+from datetime import date, datetime, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -15,6 +17,15 @@ from .forms import (
     is_offset_instant,
 )
 from .person import PERSON_FILE, read_person_configuration
+from .values import (
+    DayStartEntry,
+    DatedFactConflict,
+    TimeZoneEntry,
+    _describe_day_start,
+    _describe_time_zone,
+    _load,
+    dated_fact_conflict,
+)
 
 ENTRY_KEYS: dict[str, tuple[str, ...]] = {
     "time_zone": ("zone", "from"),
@@ -73,11 +84,13 @@ def append_entry(
     return the values of the entry as written (configuration.md › Writes).
 
     Every value is checked before the file changes; a value of no format stops with
-    WrongValue, and so does a `to` that comes before its `from`, on `to`. The lock of the
-    store is held while the file is appended and read again; when the read of the whole
-    file fails, the earlier bytes go back and the error of the read stops the command. The
-    command line normalizes the values it holds before it calls this, so a value arrives
-    in its final form.
+    WrongValue, and so does a `to` that comes before its `from`, on `to`. Under the lock
+    of the store, an entry of a dated list whose key is the key of a row that the file
+    holds stops with DatedFactConflict before anything is written (`_refuse_conflict`).
+    The lock is held while the file is appended and read again; when the read of the
+    whole file fails, the earlier bytes go back and the error of the read stops the
+    command. The command line normalizes the values it holds before it calls this, so a
+    value arrives in its final form.
     """
     keys = ENTRY_KEYS.get(entry)
     if keys is None:
@@ -92,6 +105,7 @@ def append_entry(
     path = store_folder / PERSON_FILE
     with StoreLock(lock_path):
         earlier = path.read_bytes()
+        _refuse_conflict(store_folder, path, entry, values)
         with path.open("ab") as appended:
             if earlier and not earlier.endswith(b"\n"):
                 appended.write(b"\n")
@@ -102,6 +116,71 @@ def append_entry(
             path.write_bytes(earlier)
             raise
     return {key: values[key] for key in keys if key in values}
+
+
+def _refuse_conflict(
+    store_folder: Path,
+    path: Path,
+    entry: str,
+    values: Mapping[str, str],
+) -> None:
+    """Stop with DatedFactConflict when the dated list of the entry holds a row whose key
+    is the key of the new values, before anything is written (configuration.md › Format).
+
+    The check lives in the append alone, under the lock of the store, so two appends of
+    one person at once cannot both pass it. The file is read whole through the reader
+    first, so a value of no form stops with the line of its entry; the rows are then the
+    tables of the list in the order of the file, then the values of the new entry, which
+    the key function reads alike. An entry of no dated list gives no conflict.
+    """
+    if entry not in _CONFLICT_KEYS:
+        return
+    read_person_configuration(store_folder)
+    data, _ = _load(path)
+    held = data.get(entry, [])
+    rows: list[Mapping] = [*held, values] if isinstance(held, list) else [values]
+    pair = dated_fact_conflict(rows, _CONFLICT_KEYS[entry], _CONFLICT_TEXTS[entry])
+    if pair is not None:
+        raise DatedFactConflict(*pair)
+
+
+def _time_zone_entry(row: Mapping) -> TimeZoneEntry:
+    """The entry of the time-zone history that a row names, with no line of a file: a
+    table of the file holds its `from` as a TOML instant and the values of a new entry
+    hold it as a basic string, the same instant to the reader (configuration.md ›
+    Format). The row comes from the reader or from the checks of the append, so no value
+    of no form reaches this function."""
+    value = row["from"]
+    start = value if isinstance(value, datetime) else datetime.fromisoformat(value)
+    return TimeZoneEntry(row["zone"], start, 0)
+
+
+def _day_start_entry(row: Mapping) -> DayStartEntry:
+    """The entry of the day start hours that a row names, with no line of a file: a table
+    of the file holds its `hour` as a TOML time and its `from` as a TOML date, and the
+    values of a new entry hold both as basic strings (configuration.md › Format)."""
+    hour, value = row["hour"], row["from"]
+    return DayStartEntry(
+        hour if isinstance(hour, time) else time.fromisoformat(hour),
+        value if isinstance(value, date) else date.fromisoformat(value),
+        0,
+    )
+
+
+_CONFLICT_KEYS: dict[str, Callable[[Mapping], tuple]] = {
+    "time_zone": lambda row: (_time_zone_entry(row).start,),
+    "day_start": lambda row: (_day_start_entry(row).start,),
+}
+"""For each dated list whose two rows may not share a key, the key of a row given as a
+mapping — a table of the file, or the values of the new entry — its types read inside the
+function (configuration.md › Format)."""
+
+_CONFLICT_TEXTS: dict[str, Callable[[Mapping], str]] = {
+    "time_zone": lambda row: _describe_time_zone(_time_zone_entry(row)),
+    "day_start": lambda row: _describe_day_start(_day_start_entry(row)),
+}
+"""The text that names a row of each list of `_CONFLICT_KEYS`, given as a mapping, as the
+describer of its entry names a read one."""
 
 
 def create_person_configuration(store_folder: Path, zone: str | None) -> list[dict[str, str]]:

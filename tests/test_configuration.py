@@ -4,6 +4,7 @@ writes of both configuration files."""
 
 import unittest
 from datetime import date, datetime, time, timezone
+from operator import itemgetter
 from pathlib import Path
 from unittest import mock
 
@@ -53,6 +54,17 @@ idle_gap = "5min"
 _OPTION_TABLE = """\
 [report]
 idle_gap = "5min"
+language = "it"
+"""
+
+_SINGLE_VALUES = """\
+settle_time = "1h"
+
+[[time_zone]]
+zone = "Europe/Rome"
+from = 1970-01-01T00:00:00Z
+
+[report]
 language = "it"
 """
 
@@ -325,6 +337,31 @@ class TestConfiguration(unittest.TestCase):
             "timesheet_granularity": "default",
             "language": "person",
         })
+
+    def test_single_values_are_the_keys_the_file_holds(self) -> None:
+        """The reader names the single values that the file holds: no key when the file
+        holds none, and each key it holds, outside the entries, so that a command shows
+        the layer of a single value without reading the file again (configuration.md ›
+        Format, › Order)."""
+        with support.TemporaryFolder() as folder:
+            self.assertEqual(_person(folder, _MINIMAL).single_values, frozenset())
+            self.assertEqual(_person(folder, _DAY_STARTS).single_values,
+                             frozenset({"preferred_remotes"}))
+            self.assertEqual(_person(folder, _SINGLE_VALUES).single_values,
+                             frozenset({"settle_time", "report"}))
+
+    def test_dated_fact_conflict_names_the_first_repetition(self) -> None:
+        """The function walks the rows in their order and gives the texts of the first row
+        that repeats the key of an earlier row and of that earlier row — the earlier one
+        first, whatever stands between the two; rows of distinct keys, or none, give None
+        (configuration.md › Format)."""
+        rows = [("a", 1), ("b", 2), ("c", 3), ("d", 2), ("e", 1)]
+        key_of, describe = itemgetter(1), itemgetter(0)
+        self.assertEqual(values.dated_fact_conflict(rows, key_of, describe), ("b", "d"))
+        self.assertEqual(values.dated_fact_conflict(
+            [("d", 2), ("a", 1), ("b", 2), ("e", 1)], key_of, describe), ("d", "b"))
+        self.assertIsNone(values.dated_fact_conflict(rows[:3], key_of, describe))
+        self.assertIsNone(values.dated_fact_conflict((), key_of, describe))
 
     def test_later_phase_keys_are_accepted(self) -> None:
         # [[label_key]], [[cost_source]], [[price]], [[model_provider]], first_day_of_week
@@ -860,6 +897,61 @@ class TestConfigurationWrites(unittest.TestCase):
                                                {"id": "example-product",
                                                 "name": "Example Product"})
             self.assertEqual(path.read_bytes(), before)
+
+    def test_append_refuses_a_start_the_list_holds(self) -> None:
+        with support.TemporaryFolder() as work:
+            path = work / "configuration.toml"
+            path.write_text('[[time_zone]]\nzone = "Europe/Rome"\nfrom = 1970-01-01T00:00:00Z\n',
+                            encoding="utf-8")
+            before = path.read_bytes()
+            for same in ({"zone": "Europe/Rome", "from": "1970-01-01T00:00:00Z"},
+                         {"zone": "Asia/Tokyo", "from": "1970-01-01T01:00:00+01:00"}):
+                with self.subTest(same=same), \
+                        self.assertRaises(configuration.DatedFactConflict) as stopped:
+                    configuration.append_entry(work, work / "lock", "time_zone", same)
+                self.assertEqual((stopped.exception.code, stopped.exception.exit_code),
+                                 ("dated_fact_conflict", 1))
+                self.assertEqual(set(stopped.exception.values), {"first", "second"})
+                self.assertEqual(path.read_bytes(), before)
+            configuration.append_entry(work, work / "lock", "time_zone",
+                                       {"zone": "Asia/Tokyo", "from": "2026-12-01T00:00:00Z"})
+            self.assertEqual(len(configuration.read_person_configuration(work).time_zones), 2)
+
+    def test_append_names_the_two_entries_of_one_start(self) -> None:
+        """The texts of the conflict name the entry of the file first and the new entry
+        second, as the describer of the list names each: the `from` of the file is a TOML
+        value and the one of the new values a basic string, with another offset for a time
+        zone — the same instant to the key (configuration.md › Format)."""
+        with support.TemporaryFolder() as work:
+            path = work / "configuration.toml"
+            path.write_text('[[time_zone]]\nzone = "Europe/Rome"\nfrom = 1970-01-01T00:00:00Z\n'
+                            '\n[[day_start]]\nhour = 04:00:00\nfrom = 2026-01-01\n',
+                            encoding="utf-8")
+            cases = (
+                ("time_zone", {"zone": "Asia/Tokyo", "from": "1970-01-01T01:00:00+01:00"},
+                 "time_zone Europe/Rome from 1970-01-01T00:00:00Z",
+                 "time_zone Asia/Tokyo from 1970-01-01T00:00:00Z"),
+                ("day_start", {"hour": "08:30", "from": "2026-01-01"},
+                 "day_start 04:00 from 2026-01-01", "day_start 08:30 from 2026-01-01"),
+            )
+            for entry, new, first, second in cases:
+                with self.subTest(entry=entry), \
+                        self.assertRaises(configuration.DatedFactConflict) as stopped:
+                    configuration.append_entry(work, work / "lock", entry, new)
+                self.assertEqual(stopped.exception.values, {"first": first, "second": second})
+
+    def test_conflict_keys_read_the_file_and_the_new_values_alike(self) -> None:
+        """Each key function reads a row of the file, with the TOML types, and the values
+        of a new entry, basic strings, as the same key (configuration.md › Format)."""
+        start = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        for row in ({"zone": "Asia/Tokyo", "from": start},
+                    {"zone": "Asia/Tokyo", "from": "1970-01-01T01:00:00+01:00"}):
+            with self.subTest(row=row):
+                self.assertEqual(writes._CONFLICT_KEYS["time_zone"](row), (start,))
+        for row in ({"hour": time(4, 0), "from": date(2026, 1, 1)},
+                    {"hour": "04:00", "from": "2026-01-01"}):
+            with self.subTest(row=row):
+                self.assertEqual(writes._CONFLICT_KEYS["day_start"](row), (date(2026, 1, 1),))
 
     def test_create_person_configuration(self) -> None:
         # zone "Europe/Rome" -> [[time_zone]] from 1970-01-01T00:00:00Z and [[day_start]]
