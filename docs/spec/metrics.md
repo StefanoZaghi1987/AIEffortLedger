@@ -208,22 +208,9 @@ the work item in the store, not only the period of the report, so a late event e
 days show that it does. An event of work of a work item is an event attributed to it, from any source: human signals,
 agent events, tool events, decisions, manual entries by the local days of their interval or by their day, timesheet
 entries by their day, and declared usage by the local days of its interval or by the local day of its timestamp.
-Annotations, estimates, retractions, and purges record bookkeeping, not work, and do not count. A notification is not
-work either: the work that it starts counts from the events of the agent. A headless prompt is the exception: it is an
-event of work when the report counts it as a human signal (see Human time).
-
-## Estimates
-
-An estimate (Phase 4) is an event that the person records with `declared add estimate` (ADR 0029). Every estimate of a
-work item stays; the one that counts is the latest estimate that is not retracted and whose `timestamp` comes before the
-first event of work of the work item (see Calendar time). An event of work that has no instant of its own counts from
-the start of its interval or of its local day: a manual entry and declared usage with an interval from their `start`, a
-timesheet entry, a manual entry without an interval, and declared usage without an interval from the start of their day.
-An estimate whose `timestamp` equals the instant of the first event of work does not count and counts as after it for
-the warning. When a work item holds at least one estimate that is not retracted and every one of them comes after its
-first event of work, `report period` (Phase 2) warns when the period holds an active day of the work item; a work item
-with no estimate that is not retracted, or with no event of work, warns not. The size class and the AI mode of an
-estimate are forecasts on the scales that the actuals of Phase 4 share.
+Annotations, retractions, and purges record bookkeeping, not work, and do not count. A notification is not work either:
+the work that it starts counts from the events of the agent. A headless prompt is the exception: it is an event of work
+when the report counts it as a human signal (see Human time).
 
 ## Attribution
 
@@ -436,10 +423,5 @@ the reader sees how much the figure depends on the parameter.
 - Whether a timesheet entry can carry labels that the person declares with it, so that a report that groups by a label
   key shows the declared human time of a day by text. To specify when the person has at least 20 declared days, the
   evidence that it needs.
-- Work items and estimates: the size class of the actuals from size counters (ADR 0012) and from repositories, the rule
-  for the AI mode of the actuals, the reference class of the estimator, how the ratio of declared to measured human time
-  of a person enters the estimates (ADR 0011), and completion. To specify at the start of Phase 4.
 - The token categories of other providers: the usage keys of a response when Claude Code uses the endpoint of another
   provider. To specify with a real sample.
-- What an estimate must hold to enter a reference class: its values, and whether its work-item type, its size class, and
-  its AI mode are required. To specify with the estimation method of Phase 4.

@@ -40,17 +40,15 @@ the tools record. The person is the only reader of their store (ADR 0003).
 | 1 | Core: the daily timesheet of one person, from Claude Code and Claude Desktop (see Phase 1) |
 | 2 | Reports of a period, in this order: weekly, monthly, and custom period reports with calendar time, token usage, and list-price cost by model, from the price table and the provider table with the dated rows of the person over the shipped rows, and with the work items that work-item rules give, with the command `config add work-item-rule`; then declared usage, the manual entry without an interval, actual cost and subscription division, and labels, with the commands `config add cost-source` and `config add label-key`, which write their entries; then the commands `config add price` and `config add model-provider`, which write the rows of the person |
 | 3 | Integration with Claude Code: a plugin with hooks and skills, among them a skill that reads the price pages of a provider and proposes the rows for `config add price`, which the person confirms; the ledger never fetches and never parses a provider page |
-| 4 | Estimation, in this order: the recording of an estimate before the work starts, with work-item types, size classes, and AI mode; then the estimate-versus-actuals dataset and the estimator, which gives an estimate from the reference class of a work item |
 
 Each phase starts with the specification of its open points that need no evidence, and with an implementation plan; an
-open point that waits for evidence, or for an event, closes when the evidence exists or the event comes (ADR 0026). Two
-parts of later phases need no evidence of Phase 2, so they are specified and built beside it (ADR 0026): the plugin of
-Phase 3 with its hook that runs `ingest --detach` at the end of a session, and the recording of an estimate of Phase 4,
-with the command `config add work-item-type`, which writes the allow-list of work-item types. Both ship with the release
-that ends Phase 2, which is 0.1.2. The three parts of Phase 2 ship in that release alone: they are an order of work, not
-of releases. The recording of an estimate needs no part of Phase 2. Its warning `estimate_after_work_started` comes with
-`report period` and with the first event of work, both of the first part of Phase 2. A sentence of a specification
-without a phase applies from Phase 1; a sentence for a later phase names it, also when it is built beside Phase 2.
+open point that waits for evidence, or for an event, closes when the evidence exists or the event comes (ADR 0026). One
+part of a later phase needs no evidence of Phase 2, so it is specified and built beside it (ADR 0026): the plugin of
+Phase 3 with its hook that runs `ingest --detach` at the end of a session. It ships with the release that ends Phase 2,
+which is 0.1.2. The three parts of Phase 2 ship in that release alone: they are an order of work, not of releases. No
+estimate is recorded (ADR 0035): `report period` shows the figures of each work item, and the person reads them to
+estimate. A sentence of a specification without a phase applies from Phase 1; a sentence for a later phase names it,
+also when it is built beside Phase 2.
 
 ## Phase 1
 
@@ -118,7 +116,7 @@ project uses. Work in an agent tool that leaves no native log on the machine, su
 stays out of each figure until the person declares it (ADR 0025). And the person cannot see the effort and the cost of
 one client or of one kind of work, which are not projects or work items.
 
-**Scope.** The content of Phase 2 in the table of Phases, and the two parts of later phases that are built beside it.
+**Scope.** The content of Phase 2 in the table of Phases, and the part of a later phase that is built beside it.
 The first tasks of Phase 2 complete the contract of Phase 1 where the specifications state more than the code of Phase 1
 holds, give the commands of Phase 1 the names of ADR 0032, and test the install of the plugin (Phase 3).
 
@@ -156,14 +154,9 @@ holds, give the commands of Phase 1 the names of ADR 0032, and test the install 
    ingestion after the settle time. A check by hand on a machine, before the release that ends Phase 2, holds the three
    clauses, and in a Linux environment whose host is that machine, such as WSL, holds that the copy of `ingest --detach`
    outlives the session that started it; its result goes in a dated note of `docs/research/`.
-8. In a `report period`, an estimate that is not retracted and is recorded before the first event of work of its work
-   item gives no warning; a work item with an active day in the period that holds at least one estimate that is not
-   retracted, every one of them recorded after that event, gives `estimate_after_work_started`; a work item with no
-   event of work gives no warning.
-9. Each entry that a command `config add` writes reads back, as the reader of the person configuration gives it.
-
-10. The code of Phase 1 holds what the specifications say of Phase 1: each sentence that the code held not at the start
-    of Phase 2 has a test at the end of the phase.
+8. Each entry that a command `config add` writes reads back, as the reader of the person configuration gives it.
+9. The code of Phase 1 holds what the specifications say of Phase 1: each sentence that the code held not at the start
+   of Phase 2 has a test at the end of the phase.
 
 **End of the phase.** Phase 2 ends when its acceptance criteria hold. A failure of the test install goes to the owner,
 who decides what becomes of the plugin and of criterion 7 before any task that needs them starts. An open point that

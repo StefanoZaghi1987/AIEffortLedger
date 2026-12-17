@@ -236,7 +236,7 @@ _Avoid_: waiting time, idle agent time
 
 **Calendar time**:
 The number of local days from the day of the first to the day of the last event of work of a work item, both included,
-over the whole history of the work item; annotations, estimates, retractions, and purges are not work, and neither is a
+over the whole history of the work item; annotations, retractions, and purges are not work, and neither is a
 notification, except a headless prompt that the report counts as a human signal (Phase 2).
 _Italian_: tempo di calendario
 _Avoid_: lead time
@@ -244,9 +244,9 @@ _Avoid_: lead time
 **Event of work**:
 An event attributed to a work item that records work, from any source: human signals, agent events, tool events,
 decisions, manual entries by the local days of their interval or by their day, timesheet entries by their day, and
-declared usage (Phase 2). Annotations, estimates, retractions, and purges record bookkeeping, not work; a notification
-is not work either, except a headless prompt that the report counts as a human signal. The first and the last event of
-work give the calendar time of the work item, and an estimate counts only when it comes before the first (Phase 4).
+declared usage (Phase 2). Annotations, retractions, and purges record bookkeeping, not work; a notification is not work
+either, except a headless prompt that the report counts as a human signal. The first and the last event of work give the
+calendar time of the work item.
 _Italian_: evento di lavoro
 
 **Active day**:
@@ -528,10 +528,10 @@ _Avoid_: settings file, preferences, profile
 
 **Configuration entry**:
 One entry of an array of tables of the person configuration, such as a `[[time_zone]]` or an `[[identity_rule]]`, which
-holds a dated fact, a rule, a name, a label key (Phase 2) or a work-item type (Phase 4) of an allow-list, a cost source
-(Phase 2), or a row of the person (Phase 2); `config add` appends one, and the person corrects or removes one with a
-text editor. Before version 0.1.2, an entry that a version does not know makes the file unreadable; from 0.1.2
-(Phase 2), the version leaves it out, with a warning.
+holds a dated fact, a rule, a name, a label key (Phase 2) of an allow-list, a cost source (Phase 2), or a row of the
+person (Phase 2); `config add` appends one, and the person corrects or removes one with a text editor. Before version
+0.1.2, an entry that a version does not know makes the file unreadable; from 0.1.2 (Phase 2), the version leaves it out,
+with a warning.
 _Italian_: voce di configurazione
 
 **Machine configuration**:
@@ -593,9 +593,8 @@ _Italian_: errore di arresto
 
 **Declared event**:
 An event that a person writes through a command and that declares an attribution or a value: a manual entry, a
-timesheet confirmation, declared usage, an annotation, or an estimate; it stores project identifiers and work item
-identifiers, never names; the command `declared` writes, lists, and retracts them, and `timesheet confirm` writes a
-timesheet confirmation.
+timesheet confirmation, declared usage, or an annotation; it stores project identifiers and work item identifiers, never
+names; the command `declared` writes, lists, and retracts them, and `timesheet confirm` writes a timesheet confirmation.
 _Italian_: evento dichiarato
 
 **Label key**:
@@ -694,19 +693,9 @@ has no work item.
 _Italian_: non attribuito
 
 **Work item**:
-One unit of planned work, such as a task, an issue, or an evolution, that collects effort and can carry an estimate.
+One unit of planned work, such as a task, an issue, or an evolution, that collects effort.
 _Italian_: unità di lavoro
 _Avoid_: activity, job, task (as the generic term)
-
-**Work-item type**:
-The kind of a work item, such as a new function or a correction, from the allow-list of the person configuration; part
-of the reference class (Phase 4).
-_Italian_: tipo di unità di lavoro
-
-**Size class**:
-The size of a work item on the ordered scale XS, S, M, L, XL: forecast in an estimate, and derived from size counters
-for the actuals (Phase 4).
-_Italian_: classe di dimensione
 
 **Work item identifier**:
 The value that names a work item of a project for good: declared events store it, and the name that reports show
@@ -850,7 +839,7 @@ The money that one billing period of a subscription costs, whatever its usage; t
 the period as allocated cost (Phase 2).
 _Italian_: canone
 
-## Reporting and estimation
+## Reporting
 
 **Report**:
 The figures that the ledger computes from the store for a period, with the report parameters and the dated facts that
@@ -873,24 +862,6 @@ _Avoid_: hours (as a single total), impegno
 The record of the human time of a person per day and per project.
 _Italian_: registro attività
 _Avoid_: report, log
-
-**Estimate**:
-A forecast of the human time, agent time, or list-price cost of a work item, with an optional work-item type, size
-class, and AI mode, which the person records as an event before the work starts; the latest estimate that is not
-retracted and whose `timestamp` comes before the first event of work of the work item counts (Phase 4).
-_Italian_: stima
-
-**Actuals**:
-The measured and declared effort of a completed work item (Phase 4).
-_Italian_: consuntivo
-
-**AI mode**:
-The share of a work item that agents do: full, partial, or none (Phase 4).
-_Italian_: modalità AI (completa, parziale, assente)
-
-**Reference class**:
-The set of completed work items with the same work-item type, size class, and AI mode (Phase 4).
-_Italian_: classe di riferimento
 
 ## Development
 
@@ -925,8 +896,8 @@ _Italian_: fixture
 **Core**:
 The Python package and command-line program in `src/ai_effort_ledger/`, which holds all the logic of the ledger —
 ingestion, store, figures, and reports — and runs without any agent integration; it is independent of the agent tool, of
-the provider, and of the operating system, and every phase builds on it (Phases 1, 2, and 4 inside the package, and
-Phase 3 beside it).
+the provider, and of the operating system, and every phase builds on it (Phases 1 and 2 inside the package, and Phase 3
+beside it).
 _Italian_: core
 
 **Prototype**:

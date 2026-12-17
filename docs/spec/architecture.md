@@ -55,7 +55,7 @@ is `1`; otherwise every command that writes stops with exit code 1. The tests se
 | `selection` | the events of a report: its period with whole sessions, without the events that a purge blocks or that a retraction cancels | `events`, `configuration`, `store`, `index`, `days` |
 | `metrics` | turns, measured human time, manual entries, their union with measured human time, and the durations of the entries without an interval (Phase 2), agent time, blocked time, activity classes of the person, and token usage by model (Phase 2) | `events` |
 | `attribution` | matching of identity rules, category rules, and work-item rules, annotations, names of projects and work items, the split rule, unattributed time, activity classes of projects and work items, and labels (Phase 2) | `events`, `language`, `configuration`, `days`, `metrics` |
-| `declared` | timesheet proposals, timesheet confirmations, declared days, declared usage and its division over local days (Phase 2), calendar time with active days (Phase 2), estimates and the check that they come before the work (Phase 4) | `events`, `days`, `metrics`, `attribution` |
+| `declared` | timesheet proposals, timesheet confirmations, declared days, declared usage and its division over local days (Phase 2), calendar time with active days (Phase 2) | `events`, `days`, `metrics`, `attribution` |
 | `setup` | the setup steps and the scheduled ingestion | `platform`, `configuration`, `store`, `adapters`, `ingestion` |
 | `cost` (Phase 2) | list-price cost, the cost source that pays each agent output, actual cost and the division of a subscription; the shipped rows of the price table and of the provider table | `events`, `configuration`, `days`, `declared` |
 | `reports` | reports, their record, the parallel ratio of the agent time, frozen reports and differences, text and JSON output | `events`, `language`, `configuration`, `store`, `selection`, `declared` |
@@ -97,18 +97,16 @@ and in a report of a longer period; the timesheet confirmations, and the manual 
 by their `day`; manual entries with an interval, interval annotations, and declared usage (Phase 2) with an interval
 when the interval intersects the period; declared usage without an interval by the local day of its `timestamp`; and
 retractions, purges, and annotations of a session at any instant. `report period` (Phase 2) is the only report that
-shows calendar time, token usage, list-price cost, actual cost, and the warning on estimates (Phase 4), and the only one
-that also selects: the estimates, at any instant; at any instant, for the calendar time (Phase 2) of each work item with
-an active day in the period and for the check that its estimates come before the work (Phase 4), the events of the
-sessions that a session annotation names with that work item, the events in the intervals of an interval annotation with
-that work item, the events of the sessions whose events a work-item rule gives that work item, and the manual entries,
-the declared usage, and the timesheet confirmations whose entries hold that work item, so that the first and the last
-event of work come from the whole history of the work item in the store; and, for the actual cost of a subscription
-(Phase 2), the agent outputs and the declared usage of every billing period that meets the period
-([metrics.md](metrics.md) › Calendar time, › Cost). No other report reads the whole history of a work item or the
-outputs of a billing period. It leaves out the events that a purge blocks, that a retraction cancels, and that broken
-lines hold, and then computes in the order of the modules: `selection`, `metrics`, `attribution`, `declared`, `cost` for
-`report period` only, and `reports`.
+shows calendar time, token usage, list-price cost, and actual cost, and the only one that also selects: at any instant,
+for the calendar time (Phase 2) of each work item with an active day in the period, the events of the sessions that a
+session annotation names with that work item, the events in the intervals of an interval annotation with that work item,
+the events of the sessions whose events a work-item rule gives that work item, and the manual entries, the declared
+usage, and the timesheet confirmations whose entries hold that work item, so that the first and the last event of work
+come from the whole history of the work item in the store; and, for the actual cost of a subscription (Phase 2), the
+agent outputs and the declared usage of every billing period that meets the period ([metrics.md](metrics.md) › Calendar
+time, › Cost). No other report reads the whole history of a work item or the outputs of a billing period. It leaves out
+the events that a purge blocks, that a retraction cancels, and that broken lines hold, and then computes in the order of
+the modules: `selection`, `metrics`, `attribution`, `declared`, `cost` for `report period` only, and `reports`.
 
 ## Files of a machine
 

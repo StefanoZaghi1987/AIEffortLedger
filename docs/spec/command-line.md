@@ -56,8 +56,6 @@ Values in options:
 - a label (Phase 2) is `<label key>=<text>`, with a label key of the allow-list of the person configuration
   ([configuration.md](configuration.md) › Format); another key, or an empty text, stops the command with a wrong value;
 - the token usage of declared usage (Phase 2) is `<token category>=<whole number>`;
-- a work-item type (Phase 4) is one of the allow-list of the person configuration, and another stops the command with a
-  wrong value; a size class is `XS`, `S`, `M`, `L`, or `XL`; an AI mode is `full`, `partial`, or `none`;
 - the first day of the week (Phase 2) is the name of a day in English or in Italian, with or without its accent, without
   regard to case (`monday`, `lunedì`); in JSON it is the ISO 8601 number of the day, 1 (Monday) to 7 (Sunday);
 - a period and every range of days in an option includes both end days;
@@ -114,14 +112,14 @@ than the measured value, two timesheet confirmations of a day from two machines,
 two launch folders or two folders of native logs of one agent tool (`ambiguous_session_folder`), a billing period that
 has not ended (`billing_period_open`, Phase 2), whose provisional figures are complete and which the JSON document marks
 `provisional`, a key of the person configuration that the version does not know (`configuration_entry_unknown`, Phase
-2), an entry that a machine of the store cannot read (`machine_cannot_read_entry`, Phase 2), and an estimate recorded
-after the work started (Phase 4). Three warnings of actual cost leave a figure unknown and keep the exit code 0: an
-agent output that no cost source pays (`output_without_cost_source`, Phase 2), a billing period whose usage has
-list-price costs in more than one currency (`billing_period_mixed_currency`, Phase 2), and an agent output that an
-imported cost source pays (`imported_cost_unknown`, Phase 2). The actual cost depends on the cost sources that the
-person configures: a person who configures none does not read the exit code 3 on every report. `timesheet confirm` also
-keeps the exit code 0 when it warns about held-back events of the day, because its entries are the declaration of the
-person. `config show`, which computes no figures, completes with exit code 0 also when it shows configuration errors.
+2), an entry that a machine of the store cannot read (`machine_cannot_read_entry`, Phase 2). Three warnings of actual
+cost leave a figure unknown and keep the exit code 0: an agent output that no cost source pays
+(`output_without_cost_source`, Phase 2), a billing period whose usage has list-price costs in more than one currency
+(`billing_period_mixed_currency`, Phase 2), and an agent output that an imported cost source pays
+(`imported_cost_unknown`, Phase 2). The actual cost depends on the cost sources that the person configures: a person who
+configures none does not read the exit code 3 on every report. `timesheet confirm` also keeps the exit code 0 when it
+warns about held-back events of the day, because its entries are the declaration of the person. `config show`, which
+computes no figures, completes with exit code 0 also when it shows configuration errors.
 
 A stop error has a code, values, and one line of text in the output language; with `--json` the envelope carries
 them in `error` (see Output). A value that holds a list, such as `arguments`, is a list in the JSON document and its
@@ -173,9 +171,8 @@ warning `installed_command_not_found`.
 | `declared add annotation [--tool <agent tool>] --session <id> \| --from <instant> --to <instant>` with at least one of `--project`, `--work-item`, and `--label <label>` (repeatable; Phase 2), and an optional `--note` | write an annotation; `--session` takes the identifier that `sessions` shows, and `--tool` names the agent tool when two of them hold the same identifier; a work item without `--project` belongs to the project that attribution gives to the event ([metrics.md](metrics.md) › Attribution) |
 | `declared add manual-entry --from <instant> --to <instant> [--project <project>] --mode overlapping\|additional`, or `declared add manual-entry --day <day> --duration <duration> [--project <project>]` (Phase 2), with `--work-item`, `--label <label>` (repeatable; Phase 2), `--note`; without `--project`, or with `--project -`, the entry declares the unattributed time; `--work-item` without `--project`, or with `--project -`, stops the command with a missing argument that names `--project` | write a manual entry: the first form an entry with an interval, the second an entry without an interval that declares that duration of that local day ([metrics.md](metrics.md) › Declared values); `--day` without `--duration`, or `--duration` without `--day`, stops the command with a missing argument, `--day` or `--duration` with `--from`, `--to`, or `--mode` stops it with arguments that do not go together, and neither form stops it with a missing argument that names the arguments of the first form; arguments that do not go together are checked before a missing argument; a `--duration` of zero, or longer than its local day, stops it with a wrong value that names `--duration`, and a `--day` after today with `day_after_today` |
 | `declared add usage --project <project> --tool <agent tool>` with `--work-item`, `--from <instant> --to <instant>` or `--day <day>`, `--duration <duration>`, `--model <model identifier>`, `--tokens <token usage>` (repeatable; only with `--model`), `--cost <decimal> --currency <currency>`, `--label <label>` (repeatable), and `--note`, and at least one of `--duration`, `--tokens`, and `--cost` (Phase 2) | write declared usage; `--tokens` without `--model`, and `--cost` or `--currency` without the other, stop the command with a wrong value; `--day` gives the interval from the start of that local day to the start of the next one, and without an interval the usage belongs to the local day of its writing ([metrics.md](metrics.md) › Declared values); with `--project -`, the usage belongs to the unattributed bucket, and `--work-item` with `--project -` stops the command with a missing argument that names `--project` |
-| `declared add estimate --project <project> --work-item <work item>` with at least one of `--human-time <duration>`, `--agent-time <duration>`, and `--list-price-cost <decimal> --currency <currency>`, and `--work-item-type <work-item type>`, `--size-class <size class>`, `--ai-mode <AI mode>`, `--note` (Phase 4) | write an estimate, whose instant of recording is the instant at which the command writes it (ADR 0029); `--project -` stops the command with a missing argument that names `--project`, because an estimate needs a project and a work item |
-| `declared list <day>` | list the manual entries with an interval, annotations, declared usage (Phase 2), estimates (Phase 4), and retractions whose `timestamp` is in that local day, and the timesheet confirmations and the manual entries without an interval (Phase 2) whose `day` is that day, with their `event_uid`; declared usage stays under the day of its writing, also when `--day` gives its interval |
-| `declared retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), an estimate (Phase 4), or a retraction, by the `event_uid` that `declared list` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
+| `declared list <day>` | list the manual entries with an interval, annotations, declared usage (Phase 2), and retractions whose `timestamp` is in that local day, and the timesheet confirmations and the manual entries without an interval (Phase 2) whose `day` is that day, with their `event_uid`; declared usage stays under the day of its writing, also when `--day` gives its interval |
+| `declared retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), or a retraction, by the `event_uid` that `declared list` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
 | `report timesheet --from <day> --to <day>` with `--freeze` and `--note` | the daily timesheet of a period (see Reports); with `--freeze`, also keep it as a frozen report (see Frozen reports) |
 | `report day <day>` with `--freeze` and `--note` | human time, agent time and its parallel ratio, blocked time, and activity classes of a day, for the person, each project, and each work item; with `--freeze`, also keep it as a frozen report |
 | `report period --from <day> --to <day> \| --week <day> \| --month <month>` with `--by-label <label key>`, `--freeze`, and `--note` (Phase 2) | the totals of a period for the person, each project, and each work item (see Reports); `--by-label` takes a label key of the allow-list of the person configuration as it is now, and another key stops the command with a wrong value; `--week` gives the week that holds the day, from the first day of the week; with `--freeze`, also keep it as a frozen report |
@@ -191,9 +188,9 @@ warning `installed_command_not_found`.
 | `version` | show the version of the ledger and of `tzdata` |
 | `--help`, `<command> --help` | show the commands, or the options of one command |
 
-`declared add usage` and `declared add manual-entry --day` (Phase 2), and `declared add estimate` (Phase 4), warn
-nothing for a machine of the store whose ledger does not use their event: that machine does not stop, and its reports
-warn `newer_schema_version` ([event-schema.md](event-schema.md) › Encoding).
+`declared add usage` and `declared add manual-entry --day` (Phase 2) warn nothing for a machine of the store whose
+ledger does not use their event: that machine does not stop, and its reports warn `newer_schema_version`
+([event-schema.md](event-schema.md) › Encoding).
 
 `schedule show` and step 6 of `setup` ask the Task Scheduler on Windows for the entry, and on macOS and Linux read the
 files that `setup` or `schedule create` wrote: the plist of the launchd agent, and the timer and the service of the
@@ -277,7 +274,6 @@ warns `machine_cannot_read_entry` (Phase 2) for each machine of the store whose 
 | `cost-source` (Phase 2) | `--name <name> --type <subscription\|metered> --provider <provider> --from <day>`, an optional `--to <day>` and `--tool <agent tool>`, and, for `--type subscription`, also `--fee <decimal> --currency <currency> --billing-period <month\|year>` and an optional `--renewal-day <day>`; a `metered` cost source takes none of those four. The command does not take the type `imported` while its keys are open ([configuration.md](configuration.md) › To be confirmed) |
 | `price` (Phase 2) | `--provider <provider> --model <model identifier> --currency <currency> --from <day>`, an optional `--input-length-above <whole number>`, and at least one of `--token-price <token category>=<decimal>`, `--request-price <request type>=<decimal>`, and `--multiplier <price factor>=<value>:<decimal>`, each repeatable: a `--token-price` gives the price of a token category per million tokens, in `tokens`; a `--request-price` the price of a request type per request, in `requests`; and a `--multiplier` the price multiplier of one value of a price factor, whose decimal follows the last `:`, in `price_factors` (ADR 0028) |
 | `model-provider` (Phase 2) | `--model <model identifier> --provider <provider> --from <day>` |
-| `work-item-type` (Phase 4) | `--name <work-item type>` |
 
 ## Timesheet
 
@@ -365,9 +361,7 @@ source and currency, with a total for each currency, which for a project or a wo
 subscription or the cost of its outputs that a metered cost source pays ([metrics.md](metrics.md) › Cost); and the share
 of the human time and of the agent time that rests on an inferred repository identity, and the share of human signals of
 unknown invocation. When the first day of the week is Monday and the period is one whole week, from Monday to Sunday, as
-`--week` gives it, it also shows the ISO 8601 week, such as `2026-W01`. It warns `estimate_after_work_started` (Phase 4)
-for each work item with an active day in the period that holds estimates that are not retracted, when every one of them
-comes after its first event of work. A work item with no event of work warns not.
+`--week` gives it, it also shows the ISO 8601 week, such as `2026-W01`.
 
 The text of `report period` is built from tables, one for each family of quantities, and each table has a row for the
 person, then a row for each project, then a row for each work item with its project, and the unattributed bucket last;
@@ -485,7 +479,7 @@ of Phase 1 are:
 | `ambiguous_session_folder` | two folders of native logs that the machine configuration records for one agent tool, or two launch folders of one folder of native logs, hold the same session identifier in identical copies; the ledger reads the session once, in the first of the two by the order of the list of the machine configuration or by the order of the launch folder names (see To be confirmed), and counts its new events for the folder of native logs |
 | `session_copies_differ` | two folders of native logs that the machine configuration records for one agent tool hold the same session identifier in copies that differ in size or in content; the ledger reads the session once, in the first of the folders by the order of the list of the machine configuration; the figures are not complete (exit code 3) |
 
-The codes of Phase 2, and of the parts of later phases that are built beside it, are:
+The codes of Phase 2 are:
 
 | Code | Condition |
 |---|---|
@@ -499,7 +493,6 @@ The codes of Phase 2, and of the parts of later phases that are built beside it,
 | `configuration_entry_unknown` | the person configuration holds a key that the version does not know or that the type of its entry does not take: an entry, a single value, a key of the `[report]` table, or a key inside an entry; the key is left out whole and the other keys apply ([configuration.md](configuration.md) › Format); the warning names the key, the file, and the line |
 | `machine_cannot_read_entry` | `config add` appends an entry that a machine of the store cannot read: the `writer_version` of its newest event is below the first version that accepts the entry; the warning names the machine, its label, the version of its newest event, and the entry |
 | `imported_cost_unknown` | a cost source of type `imported` pays agent outputs or declared usage of the report; their actual cost is unknown; the warning names the cost source |
-| `estimate_after_work_started` | a work item with an active day in the period holds estimates that are not retracted and every one of them comes after its first event of work (Phase 4) |
 
 Only `report period` computes cost, so only it gives `cost_source_conflict`, `model_without_price`,
 `model_without_provider`, `output_without_cost_source`, `billing_period_open`, `billing_period_mixed_currency`, and
@@ -523,7 +516,7 @@ the unattributed time and for no work item.
 | `config show` | `parameters`, each with `name`, `value`, and `layer`; `entries`, each with `entry` (such as `time_zone`), its keys, and `layer` |
 | `config add` | `entry` and its keys as appended |
 | `sessions` | `day` and `sessions`, each with `session_id`, `tool`, `start`, `end`, `cwd` and `branch` (those of its last event in the day, when that event holds them), and `parts`, each with `project`, `work_item`, `human_time`, and `agent_time` |
-| `declared add annotation`, `declared add manual-entry`, `declared add usage` (Phase 2), `declared add estimate` (Phase 4), `declared retract`, `timesheet confirm`, `timesheet retract` | `event_uid` of the event that the command wrote; `timesheet confirm` also `entries` as in `timesheet show` |
+| `declared add annotation`, `declared add manual-entry`, `declared add usage` (Phase 2), `declared retract`, `timesheet confirm`, `timesheet retract` | `event_uid` of the event that the command wrote; `timesheet confirm` also `entries` as in `timesheet show` |
 | `timesheet show` | `day`, `state`, `total`, `measured_total`, `with_manual_entries_total` (as in `report timesheet`), `human_time_at_idle_gaps` (measured days only), `unknown_invocation_share`, `proposed_total`, the sum of the proposed values, `entries` as in `report timesheet`, each also with `proposed`, the proposed value in whole seconds, and `context` with `agent_time`, `parallel_ratio` (when the day has agent time), and `presence_span` |
 | `declared list` | `day` and `entries`, each with `event_uid`, `kind`, `timestamp`, and the other fields of the event ([event-schema.md](event-schema.md) › Fields) |
 | `purge` | `keys`, `keys_without_source`, and `written` (true when the command wrote the purge) |
