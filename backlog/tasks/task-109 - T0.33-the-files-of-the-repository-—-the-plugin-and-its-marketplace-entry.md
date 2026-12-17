@@ -1,9 +1,10 @@
 ---
 id: TASK-109
 title: 'T0.33: the files of the repository — the plugin and its marketplace entry'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
+updated_date: '2026-12-17 18:52'
 labels: []
 milestone: m-10
 dependencies:
@@ -38,3 +39,9 @@ Execute Task T0.33 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2c-29, A2c-30; criteria C7
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by fast-forward: the 3 commits of wt/T0.33 as they are (tip 01d3c3d). Review: APPROVED round 2, 1 note closed. After the merge: suite 1129 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
