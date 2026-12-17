@@ -3,10 +3,10 @@ id: TASK-108
 title: >-
   T0.32: tests of ingestion — the copy under the lock, no event of the hook, the
   settle time
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
-updated_date: '2026-12-16 20:40'
+updated_date: '2026-12-17 15:15'
 labels: []
 milestone: m-10
 dependencies:
@@ -37,3 +37,9 @@ Execute Task T0.32 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2c-33; criteria C7
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.32: ...' (squash of 3 commit(s)). Review: APPROVED round 1, 0 findings; 1127 OK on 3.13, 3.11 and WSL. After the merge: suite 1127 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->
