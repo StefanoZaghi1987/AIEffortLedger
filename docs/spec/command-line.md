@@ -478,7 +478,7 @@ of Phase 1 are:
 | `unknown_record_type` | a record type of a native log is not known, or a record of a known type has a structure that the adapter does not know; it gives no event |
 | `invalid_record` | a line of a native log is not valid JSON or holds no JSON object, or a record of a type that gives events has no valid instant, or an `assistant` record holds no `message` object; it gives no event |
 | `invalid_records_summary` | a file of a native log holds more than 10 records that give `invalid_record`: the first 10 are named, and one warning names the count of all of them |
-| `unknown_origin_kind` | an `origin.kind` value is not known; its record gives no event from that key |
+| `unknown_origin_kind` | an `origin.kind` value, or the `turnOrigin` value of a record without `origin`, is not known; its record gives no event from that key |
 | `unknown_permission_source` | a `permissionDecision.source` value is not known; its record gives no decision |
 | `multi_tool_result_permission` | a `permissionDecision` sits on a record with more than one `tool_result` |
 | `record_copies_differ` | two copies of one record differ in a field other than identity |

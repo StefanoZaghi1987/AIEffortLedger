@@ -24,10 +24,11 @@ ENTRYPOINTS: dict[str, str] = {
 
 RECORD_TYPES: frozenset[str] = frozenset({
     "assistant", "user", "queue-operation",
-    "system", "attachment", "api-request", "api-request-shape", "api-request-blob",
-    "permission-mode", "mode", "atis-latch", "file-history-snapshot", "file-history-delta",
-    "tools-used", "cost-state", "agent-name", "session-owner", "bridge-session", "pr-link",
-    "ai-title", "custom-title", "last-prompt",
+    "system", "attachment", "api-request", "api-request-route", "api-request-shape",
+    "api-request-blob", "permission-mode", "mode", "atis-latch", "file-history-snapshot",
+    "file-history-delta", "tools-used", "cost-state", "agent-name", "session-owner",
+    "bridge-session", "pr-link", "ai-title", "custom-title", "last-prompt", "continued-in",
+    "fork-context-ref", "progress",
 })
 """Every record type that the table of records and the list without an event name."""
 

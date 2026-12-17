@@ -17,3 +17,7 @@
 {"type":"ai-title","uuid":"bfbf0000-0000-4000-8000-0000000000c1","timestamp":"2026-11-19T14:00:16.000Z","version":"2.1.0","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product","title":"Invented ombervale title of the tool"}
 {"type":"custom-title","uuid":"bfbf0000-0000-4000-8000-0000000000c2","timestamp":"2026-11-19T14:00:17.000Z","version":"2.1.0","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product","title":"Invented ombervale title of the person"}
 {"type":"last-prompt","uuid":"bfbf0000-0000-4000-8000-0000000000c3","timestamp":"2026-11-19T14:00:18.000Z","version":"2.1.0","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product"}
+{"type":"api-request-route","uuid":"bfbf0000-0000-4000-8000-0000000000c4","timestamp":"2026-11-19T14:00:19.000Z","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product","credential":"invented","provider":"provider-a.example"}
+{"type":"continued-in","uuid":"bfbf0000-0000-4000-8000-0000000000c5","timestamp":"2026-11-19T14:00:20.000Z","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product"}
+{"type":"fork-context-ref","uuid":"bfbf0000-0000-4000-8000-0000000000c6","timestamp":"2026-11-19T14:00:21.000Z","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product"}
+{"type":"progress","uuid":"bfbf0000-0000-4000-8000-0000000000c7","timestamp":"2026-11-19T14:00:22.000Z","version":"2.1.78","sessionId":"bfbfbfbf-bfbf-5fbf-9fbf-bfbfbfbfbfbf","cwd":"D:\\Work\\Product"}

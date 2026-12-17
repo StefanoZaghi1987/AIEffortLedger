@@ -26,6 +26,13 @@ ORIGIN_KINDS: dict[str, str] = {
 }
 """The input origin that each kind of the origin of a record of the person gives."""
 
+TURN_ORIGINS: dict[str, str] = {
+    "peer": "peer",
+    "task_notification": "task_notification",
+}
+"""The input origin that each `turnOrigin` of a record of the person without `origin` gives;
+`human` leaves the record to the text tags."""
+
 INSTANT_RECORD_TYPES: tuple[str, ...] = ("assistant", "user", "queue-operation")
 """The record types that give events; only a record of these types needs an instant."""
 
@@ -97,13 +104,12 @@ class _Call(NamedTuple):
 
 class _Input(NamedTuple):
     """The input event that a record of the person without a result of a tool gives: the kind
-    of the event, its input origin for a notification, its native identifier when the record
-    names one, and the warning when the origin or the structure of the record is not known."""
+    of the event, its input origin for a notification, and its native identifier when the
+    record names one."""
 
     kind: str | None
     origin: str | None
     native_id: str | None
-    warning: dict | None
 
 
 def map_session(
@@ -132,10 +138,11 @@ def map_session(
     A record of the person gives the events of the rows of its kind: the result of each use of a
     tool that it holds, the decision of the person that the result of a question or of a plan
     approval gives, the request of a decision and the decision that a permission gives, the
-    notification of a machine origin, and, without a result of a tool and without a machine
-    origin, its prompt, its notification, or its interruption; a message that the person typed
-    while the agent worked gives a queued message. An origin kind or a permission source that no
-    row names gives one warning that names the value, once per value.
+    notification of a machine origin, by `origin.kind` or by the `turnOrigin` of a record without
+    `origin`, and, without a result of a tool and without a machine origin, its prompt, its
+    notification, or its interruption; a message that the person typed while the agent worked
+    gives a queued message. An origin or a permission source that no row names gives one warning
+    that names the value, once per value.
     """
     identifiers = event_identifiers(records)
     invocations = _record_invocations(records)
@@ -151,7 +158,7 @@ def map_session(
     fallbacks: dict[tuple, int] = {}
     for row in sorted(records, key=lambda item: (item.file_order, item.line)):
         record = row.record
-        if record.get("isMeta"):
+        if _meta_without_event(record):
             continue
         if _instant_of(record) is None:
             if record.get("type") in INSTANT_RECORD_TYPES:
@@ -196,7 +203,7 @@ def event_identifiers(records: Sequence[SessionRecord]) -> dict[tuple[int, int],
     for row in sorted(records, key=lambda item: (item.file_order, item.line)):
         record = row.record
         instant = _instant_of(record)
-        if record.get("isMeta") or instant is None:
+        if _meta_without_event(record) or instant is None:
             continue
         for kind, native_id in _events_of(row, invocations[(row.file_order, row.line)]):
             if native_id is not None:
@@ -289,7 +296,7 @@ def _events_of(row: SessionRecord, invocation: str) -> Iterator[tuple[str, str |
         results = _tool_results_of(record)
         for part in results:
             yield "tool_result", f"tool_result:{part.get('tool_use_id')}"
-        mapped, warning = _machine_origin_of(record)
+        mapped, warning = _origin_of(record)
         if mapped is not None:
             yield "notification", _uuid_of(record)
         elif warning is None and not results:
@@ -383,9 +390,9 @@ def _map_person(
 ) -> None:
     """Map a record of the person: the event of each result of a tool that it holds, the size
     counters that each result gives to the event of its call, the decisions that its results
-    and its permission give, the notification of a machine origin, which every record of the
-    person takes, and, without a result of a tool and without a machine origin, the prompt,
-    notification, or interruption of its input."""
+    and its permission give, the notification of a machine origin (`_origin_of`), which every
+    record of the person takes, and, without a result of a tool and without a machine origin,
+    the prompt, notification, or interruption of its input."""
     record = row.record
     results = _tool_results_of(record)
     use_result = record.get("toolUseResult")
@@ -405,10 +412,9 @@ def _map_person(
     _map_decisions(row, results, tool, machine, invocation, calls, identifiers, events)
     _map_permission(row, results, tool, machine, invocation, calls, identifiers,
                     seen_sources, events, warnings)
-    mapped, warning = _machine_origin_of(record)
-    if warning is not None and warning["values"]["kind"] not in seen_origins:
-        seen_origins.add(warning["values"]["kind"])
-        warnings.append(warning)
+    mapped, warning = _origin_of(record)
+    if warning is not None:
+        _warn_once_by_origin(warning, seen_origins, warnings)
     if mapped is not None:
         event = _skeleton(row, "notification", "system", tool, machine, invocation,
                           identifiers, _uuid_of(record))
@@ -416,8 +422,6 @@ def _map_person(
         events.append(event)
     if not results and mapped is None and warning is None:
         found = _input_of(record, row.agent, invocation)
-        if found.warning is not None:
-            warnings.append(found.warning)
         if found.kind is not None:
             actor = "system" if found.kind == "notification" else "human"
             event = _skeleton(row, found.kind, actor, tool, machine, invocation,
@@ -425,6 +429,16 @@ def _map_person(
             if found.origin is not None:
                 event["input_origin"] = found.origin
             events.append(event)
+
+
+def _warn_once_by_origin(warning: dict, seen_origins: set[str], warnings: list[dict]) -> None:
+    """Keep a warning of the input of a record of the person: an origin value that no row names
+    warns once per value, whether `origin.kind` or `turnOrigin` gives it."""
+    if warning["code"] == "unknown_origin_kind":
+        if warning["values"]["kind"] in seen_origins:
+            return
+        seen_origins.add(warning["values"]["kind"])
+    warnings.append(warning)
 
 
 def _map_decisions(
@@ -465,7 +479,9 @@ def _map_permission(
 ) -> None:
     """The request of a decision and the decision that the permission of the record gives: a
     rule of the configuration gives neither, a source that no row names gives one warning per
-    value, and a permission on a record with more than one result names no use of a tool."""
+    value, a permission on a record with more than one result names no use of a tool, and the
+    permission on the result of a question or of a plan approval is the answer that the
+    decision of its question gives already."""
     decision = row.record.get("permissionDecision")
     if not isinstance(decision, dict):
         return
@@ -484,12 +500,14 @@ def _map_permission(
                 {"code": "unknown_permission_source", "values": {"source": source}})
         return
     tool_use_id = results[0].get("tool_use_id")
+    held = calls.get(tool_use_id)
+    if held is not None and held.decision_type is not None:
+        return
     event = _skeleton(row, "decision", "human", tool, machine, invocation, identifiers,
                       f"decision:permission:{tool_use_id}")
     event["decision_type"] = "permission"
     event["call_id"] = tool_use_id
     events.append(event)
-    held = calls.get(tool_use_id)
     if held is None:
         return
     request = _skeleton(held.row, "decision_request", "agent", tool, machine,
@@ -793,45 +811,76 @@ def _interrupted(record: dict[str, Any]) -> bool:
 
 def _machine_origin_of(record: dict[str, Any]) -> tuple[str | None, dict | None]:
     """The input origin that the kind of the origin of a record of the person gives, and the
-    warning when no row names the kind: every record of the person takes this row, whether or
-    not it holds results of tools (claude-code-adapter.md › Records and events)."""
+    warning when no row names the kind or when the origin is not an object with a text kind; a
+    kind `human` gives neither."""
     origin = record.get("origin")
-    if isinstance(origin, dict):
-        kind = origin.get("kind")
-        if isinstance(kind, str):
-            mapped = ORIGIN_KINDS.get(kind)
-            if mapped is not None:
-                return mapped, None
-            if kind != "human":
-                return None, {"code": "unknown_origin_kind", "values": {"kind": kind}}
-    return None, None
+    kind = origin.get("kind") if isinstance(origin, dict) else None
+    if not isinstance(kind, str):
+        return None, _unknown_structure(record)
+    mapped = ORIGIN_KINDS.get(kind)
+    if mapped is not None or kind == "human":
+        return mapped, None
+    return None, {"code": "unknown_origin_kind", "values": {"kind": kind}}
+
+
+def _turn_origin_of(record: dict[str, Any]) -> tuple[str | None, dict | None]:
+    """The input origin that the `turnOrigin` of a record of the person gives, and the warning
+    when no row names its value or when it is not a text; a `turnOrigin` `human`, or none,
+    gives neither."""
+    if "turnOrigin" not in record:
+        return None, None
+    turn = record["turnOrigin"]
+    if not isinstance(turn, str):
+        return None, _unknown_structure(record)
+    mapped = TURN_ORIGINS.get(turn)
+    if mapped is not None or turn == "human":
+        return mapped, None
+    return None, {"code": "unknown_origin_kind", "values": {"kind": turn}}
+
+
+def _origin_of(record: dict[str, Any]) -> tuple[str | None, dict | None]:
+    """The input origin of a machine that a record of the person gives, and the warning of an
+    origin value that no row names or of an origin whose structure is not known: those of
+    `origin` when the record has `origin`, else those of its `turnOrigin`, whether or not the
+    record holds results of tools; a warning drops the input event alone
+    (claude-code-adapter.md › Records and events)."""
+    if "origin" in record:
+        return _machine_origin_of(record)
+    return _turn_origin_of(record)
+
+
+def _meta_without_event(record: dict[str, Any]) -> bool:
+    """Whether a record is one with `isMeta` that gives no event: every such record but a
+    record of the person of a machine origin, by `origin.kind` or by `turnOrigin`, which Claude
+    Code marks with `isMeta` too and which wakes the agent all the same
+    (claude-code-adapter.md › Records and events, metrics.md › Agent time)."""
+    if not record.get("isMeta"):
+        return False
+    if record.get("type") != "user":
+        return True
+    return _origin_of(record)[0] is None
 
 
 def _input_of(record: dict[str, Any], agent: str, invocation: str) -> _Input:
     """The input event that a record of the person without a result of a tool and without a
     machine origin gives: a prompt of an event of interactive or unknown invocation, the
     notification of a scripted input or of the input that the starting agent gives to a
-    subagent, or the interruption of the person, which replaces the prompt. The caller has taken
-    the machine origins and the warning for a kind that no row names; an origin that gives no
-    kind is a structure of a known type that is not known (claude-code-adapter.md › Records and
-    events)."""
+    subagent, or the interruption of the person, which replaces the prompt. The caller has
+    taken the machine origins and the warning of an origin that no row names or whose structure
+    is not known (`_origin_of`) (claude-code-adapter.md › Records and events)."""
     native = _uuid_of(record)
-    origin = record.get("origin")
-    if "origin" in record and not (
-            isinstance(origin, dict) and isinstance(origin.get("kind"), str)):
-        return _Input(None, None, native, _unknown_structure(record))
     interrupted = _interrupted(record)
     if "origin" not in record:
         text = _text_of(record)
         stripped = text.lstrip() if text is not None else ""
         if stripped.startswith(NOTIFICATION_TAG):
-            return _Input("notification", "task_notification", native, None)
+            return _Input("notification", "task_notification", native)
         if stripped.startswith(NO_ORIGIN_TAGS):
-            return _Input(None, None, native, None)
+            return _Input(None, None, native)
     if agent:
-        return _Input("notification", "parent", native, None)
+        return _Input("notification", "parent", native)
     if interrupted:
-        return _Input("interruption", None, native, None)
+        return _Input("interruption", None, native)
     return _prompt_of(invocation, native)
 
 
@@ -839,8 +888,8 @@ def _prompt_of(invocation: str, native: str | None) -> _Input:
     """The prompt of the person, or the notification of a scripted input in an event whose
     invocation is neither interactive nor unknown (event-schema.md › Keys and invariants)."""
     if invocation in ("interactive", "unknown"):
-        return _Input("prompt", None, native, None)
-    return _Input("notification", "scripted", native, None)
+        return _Input("prompt", None, native)
+    return _Input("notification", "scripted", native)
 
 
 def _queued_of(record: dict[str, Any]) -> bool:

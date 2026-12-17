@@ -106,7 +106,7 @@ no `parent_agent_id`, and a subagent of a subagent links the same way. `subagent
 | a `tool_use` block of `AskUserQuestion` or `ExitPlanMode` | also `decision_request` | native identifier `decision_request:question:` or `decision_request:plan_approval:` and the `id`; `decision_type` `question` or `plan_approval`; `call_id`; at the instant of the tool call |
 | each `tool_result` block of a `user` record | `tool_result` | native identifier `tool_result:` and the `tool_use_id`; `call_id` is the `tool_use_id` |
 | a `tool_result` of `AskUserQuestion` or `ExitPlanMode` | also `decision`, actor `human` | native identifier `decision:question:` or `decision:plan_approval:` and the `tool_use_id`; `call_id` |
-| a `tool_result` in a `user` record whose `permissionDecision.source` starts with `user` (`user_temporary`, `user_permanent`, `user_reject`) | also `decision_request` at the instant of the tool call, and `decision`, actor `human`, at the instant of the result | native identifiers `decision_request:permission:` and `decision:permission:` with the `tool_use_id`; `decision_type` `permission`; `call_id` |
+| a `tool_result` of a tool other than `AskUserQuestion` and `ExitPlanMode`, in a `user` record whose `permissionDecision.source` starts with `user` (`user_temporary`, `user_permanent`, `user_reject`) | also `decision_request` at the instant of the tool call, and `decision`, actor `human`, at the instant of the result | native identifiers `decision_request:permission:` and `decision:permission:` with the `tool_use_id`; `decision_type` `permission`; `call_id` |
 | in the file of the main agent, a `user` record without `tool_result` whose `origin.kind` is `human` and whose text, after leading spaces, does not start with `[Request interrupted by user` | `prompt`, or `notification` with `input_origin` `scripted` when the invocation of the event is neither `interactive` nor `unknown` | native identifier `uuid` |
 | a `user` record whose `origin.kind` is `task-notification`, `coordinator`, or `peer` | `notification` with `input_origin` `task_notification`, `coordinator`, or `peer` | native identifier `uuid` |
 | `queue-operation` with `operation` `enqueue` whose `content` is a text that, after leading spaces, does not start with `<` | `queued_message` | no native identifier: the event identifier of [event-schema.md](event-schema.md) › Keys and invariants |
@@ -119,32 +119,42 @@ identifiers, so the check of complete events and the writing of the events use t
 
 When more than one of these rules matches a `user` record, the first gives its input event: the row of a machine origin
 (`origin.kind` `task-notification`, `coordinator`, or `peer`), whether or not the record holds tool results; the rule of
-the text tags of a record that has no `origin` (see below), in the file of the main agent and in the file of a subagent
-alike; the parent row, in the file of a subagent; the row of the interruption; the row of the prompt. The last four need
-a record without tool results; because the parent row precedes the interruption row in the file of a subagent, an
-interrupted record gives an interruption only in the file of the main agent, and there the interruption replaces the
-prompt and the `scripted` notification of the prompt row.
+`turnOrigin` and of the text tags of a record that has no `origin` (see below), in the file of the main agent and in the
+file of a subagent alike; the parent row, in the file of a subagent; the row of the interruption; the row of the prompt.
+The last four need a record without tool results; because the parent row precedes the interruption row in the file of a
+subagent, an interrupted record gives an interruption only in the file of the main agent, and there the interruption
+replaces the prompt and the `scripted` notification of the prompt row.
 
 A decision that `permissionDecision.source` `config` gives is a configured rule with no time and no human signal; it
-produces no event. A `permissionDecision` on a `user` record with more than one `tool_result` block produces a warning
-and no decision request or decision, because it does not name its tool use. An `origin.kind` or a
-`permissionDecision.source` that this specification does not name produces a warning that names the value, and no
-event from that key. An `assistant` record whose model starts with `<` is a message that Claude Code writes itself, not
-a response of a model, and produces no event; a record whose `message` holds no model, or an empty one, produces no
-event and no warning. A record of a type that gives events whose `timestamp` is absent or is not an instant, and an
-`assistant` record whose `message` is no object, produce no event and the same warning as a record that is not valid
-JSON (see Native logs). Records with `isMeta` produce no event.
+produces no event. The `permissionDecision` on the result of an `AskUserQuestion` or `ExitPlanMode` call is the answer
+to its question or its plan approval, which the row of these two tools gives; it gives no event of its own, so that one
+call gives one decision request and one decision. A `permissionDecision` on a `user` record with more than one
+`tool_result` block produces a warning and no decision request or decision, because it does not name its tool use. An
+`origin.kind`, a `turnOrigin` of a record that has no `origin`, or a `permissionDecision.source` that this specification
+does not name produces a warning that names the value, and no event from that key. An `assistant` record whose model
+starts with `<` is a message that Claude Code writes itself, not a response of a model, and produces no event; a record
+whose `message` holds no model, or an empty one, produces no event and no warning. A record of a type that gives events
+whose `timestamp` is absent or is not an instant, and an `assistant` record whose `message` is no object, produce no
+event and the same warning as a record that is not valid JSON (see Native logs). Records with `isMeta` produce no event,
+except a `user` record of a machine origin (`origin.kind` `task-notification`, `coordinator`, or `peer`, or the
+`turnOrigin` `peer` or `task_notification` of a record that has no `origin`), which gives the events of its rows: Claude
+Code marks the message of another agent with `isMeta`, and that message is an input that wakes the agent
+([metrics.md](metrics.md) › Agent time).
 
-A `user` record that has no `origin` is a prompt, or the `scripted` notification of the prompt row, when its text, after
-leading spaces, does not start with one of the tags `<task-notification`, `<local-command-stdout`,
-`<local-command-caveat`, or `<system-reminder`, or with `[Request interrupted by user`; a `<task-notification` text is a
-notification with `input_origin` `task_notification`, and the other tags produce no event. The adapter reads the text
-only for these tests and drops it.
+A `user` record that has no `origin` and whose `turnOrigin` is `peer` or `task_notification` is a notification with that
+`input_origin`, as a record whose `origin.kind` says the same, whatever its text. With `turnOrigin` `human`, or without
+`turnOrigin`, such a record is a prompt, or the `scripted` notification of the prompt row, when its text, after leading
+spaces, does not start with one of the tags `<task-notification`, `<local-command-stdout`, `<local-command-caveat`, or
+`<system-reminder`, or with `[Request interrupted by user`; a `<task-notification` text is a notification with
+`input_origin` `task_notification`, and the other tags produce no event. The adapter reads the text only for these tests
+and drops it.
 
-The record types `system`, `attachment`, `api-request`, `api-request-shape`, `api-request-blob`, `permission-mode`,
-`mode`, `atis-latch`, `file-history-snapshot`, `file-history-delta`, `tools-used`, `cost-state`, `agent-name`,
-`session-owner`, `bridge-session`, `pr-link`, `ai-title`, `custom-title`, and `last-prompt` produce no event. A record
-type that the table and this list do not name produces one warning for each type and format version.
+The record types `system`, `attachment`, `api-request`, `api-request-route`, `api-request-shape`, `api-request-blob`,
+`permission-mode`, `mode`, `atis-latch`, `file-history-snapshot`, `file-history-delta`, `tools-used`, `cost-state`,
+`agent-name`, `session-owner`, `bridge-session`, `pr-link`, `ai-title`, `custom-title`, `last-prompt`, `continued-in`,
+`fork-context-ref`, and `progress` produce no event. `continued-in` and `fork-context-ref` name another session but no
+fork instant, so a fork is found by the rule of Forks alone. A record type that the table and this list do not name
+produces one warning for each type and format version.
 
 The native log has no record for the start or the end of a session, so the adapter writes no `session_start` or
 `session_end`; a turn that the native log leaves open ends by the stale limit ([metrics.md](metrics.md) › Agent time).
@@ -256,25 +266,3 @@ A result with `is_error` gets no size counters, because the edit changed no file
 - The instant of a permission decision, when a hook gives it: to specify in Phase 3.
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
   provider. To specify with a real sample.
-- Three record types of the native logs that neither the table of Records and events nor the list of the types that
-  produce no event names, so that each gives one warning for each format version: `continued-in`, which names the
-  session in which a session continues; `fork-context-ref`, which names an agent, the session of its parent, and the
-  last record of the context of that session; and `progress`, the event of a hook with the tool call it belongs to.
-  To rule: whether each produces no event, as the other types of that list do, or gives one — a session that
-  continues in another session is one session or a forked session (Forks), and the event of a hook belongs to
-  Phase 3. To specify with a survey of the fields of the three records, by field names only.
-- The record type `api-request-route`: neither the table of Records and events nor the list of the types that produce
-  no event names it, so that it gives one warning for each format version. To rule: whether it produces no event, as
-  the other types of that list do, or gives one. To specify with a survey of its fields, by field names only.
-- The keys `promptSource` and `turnOrigin` of a `user` record, which the table of Records and events does not read. A
-  `user` record that has no `origin` and whose text is plain is a prompt by the rule of the text tags, also when its
-  `turnOrigin` says `peer` or `task_notification`. To rule: the event of a `user` record that has no `origin` and whose
-  `turnOrigin` is not `human`: a prompt, or a notification with `input_origin` `peer` or `task_notification`. To
-  specify with a survey of the values of the two keys, by value names only.
-- The answer of a question, counted twice. Two rows of the table of Records and events match the record of the
-  `tool_result` of an `AskUserQuestion` call, which carries a `permissionDecision.source` that starts with `user`:
-  the row of a `tool_result` of `AskUserQuestion` or `ExitPlanMode`, and the row of a `tool_result` in a `user`
-  record whose `permissionDecision.source` starts with `user`. The core follows the two: one call gives two
-  `decision` events and two `decision_request` events, where the prototype counts one decision. To rule: which row
-  gives the event of the answer of a question, so that one call gives one decision and one decision request. To
-  specify with a validation of the core against the prototype on a real sample.

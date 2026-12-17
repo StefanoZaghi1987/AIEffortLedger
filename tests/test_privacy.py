@@ -75,6 +75,7 @@ MARKERS: dict[str, str] = {
     "prompt_no_origin": "skirbeck",
     "prompt_no_origin_blocks": "hallowfield",
     "prompt_no_uuid": "terswell",
+    "question_permission": "quarrowby",
     "question_tools": "inkwold",
     "queue_blocks": "galewick",
     "queue_tag": "tarnhold",
@@ -86,6 +87,7 @@ MARKERS: dict[str, str] = {
     "size_counters": "marlford",
     "tool_result": "loomfeather",
     "tool_use": "hollowbrook",
+    "turn_origin": "vantersley",
     "unknown_structure": "crowsend",
 }
 """The invented marker word that the text fields of each fixture hold. The copy of the

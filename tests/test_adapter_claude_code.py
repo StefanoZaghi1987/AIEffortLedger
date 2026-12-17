@@ -69,6 +69,8 @@ _PERSON_MARKERS = [
     ("prompt_no_origin_blocks", "hallowfield"),
     ("queue_tag", "tarnhold"),
     ("unknown_structure", "crowsend"),
+    ("question_permission", "quarrowby"),
+    ("turn_origin", "vantersley"),
 ]
 _FORK_PROMPT = "3f1c0000-0000-4000-8000-000000000501"
 _FORK_OWN = "3f1c0000-0000-4000-8000-000000000504"
@@ -1782,11 +1784,65 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(events, [])
         self.assertEqual(warnings, [])
 
+    def test_is_meta_keeps_the_notification_of_a_machine_origin(self) -> None:
+        # the message of another agent carries `isMeta`, and it wakes the agent all the same:
+        # its machine origin gives the notification, in the file of the main agent and in
+        # the file of a subagent alike, by `origin.kind` or by the `turnOrigin` of a record
+        # without `origin`; a meta record of the person still gives nothing
+        def meta(kind: str, line: int) -> dict:
+            record = support.prompt_record(
+                "Invented message of another agent.", f"2026-11-19T09:0{line}:00.000Z",
+                f"6a6a0000-0000-4000-8000-00000000006{line}")
+            return {**record, "origin": {"kind": kind}, "isMeta": True}
+
+        by_turn = meta("peer", 5)
+        del by_turn["origin"], by_turn["uuid"]
+        by_turn["turnOrigin"] = "peer"
+        rows = [adapters.SessionRecord("", 0, 1, meta("peer", 1)),
+                adapters.SessionRecord("", 0, 2, meta("human", 2)),
+                adapters.SessionRecord("b1", 1, 1, meta("coordinator", 3)),
+                adapters.SessionRecord("b1", 1, 2, meta("task-notification", 4)),
+                adapters.SessionRecord("", 0, 3, by_turn)]
+        events, warnings = claude_code.map_session(rows, "claude-code", "machine-one")
+        self.assertEqual(warnings, [])
+        self.assertEqual([(event["kind"], event["input_origin"]) for event in events],
+                         [("notification", "peer"), ("notification", "peer"),
+                          ("notification", "coordinator"),
+                          ("notification", "task_notification")])
+        self.assertEqual([event["event_uid"] for event in events],
+                         ["6a6a0000-0000-4000-8000-000000000061",
+                          "notification:2026-11-19T09:05:00.000Z:0",
+                          "6a6a0000-0000-4000-8000-000000000063",
+                          "6a6a0000-0000-4000-8000-000000000064"])
+        self.assertEqual(claude_code.event_identifiers(rows),
+                         {(0, 3): "notification:2026-11-19T09:05:00.000Z:0"})
+
     def test_unknown_structure_of_known_type_is_unknown_record_type(self) -> None:
         events, warnings = _mapped("unknown_structure")
         self.assertEqual(events, [])
         self.assertEqual(warnings, [{"code": "unknown_record_type",
                                      "values": {"type": "user", "version": support.VERSION}}])
+
+    def test_unknown_structure_of_origin_warns_on_a_record_with_a_result(self) -> None:
+        # an `origin` that is not an object with a text `kind` is a structure that is not
+        # known on every record of the person: a record that holds a result of a tool keeps
+        # the event of its result, warns, and gives no input event; the `origin` key wins
+        # over a `turnOrigin` beside it
+        base = _fixture_records("turn_origin")[1].record
+        warning = {"code": "unknown_record_type",
+                   "values": {"type": "user", "version": "2.1.0"}}
+        for origin in ({"when": "invented"}, "vantersley", {"kind": 7}):
+            with self.subTest(origin=origin):
+                record = dict(base, origin=origin, message={
+                    "role": "user", "content": [{"type": "tool_result",
+                                                 "tool_use_id": "toolu_vt3",
+                                                 "content": "The vantersley scan ended."}]})
+                rows = [adapters.SessionRecord("", 0, 1, record)]
+                events, warnings = claude_code.map_session(rows, "claude-code", "machine-one")
+                self.assertEqual([(event["kind"], event["native_id"]) for event in events],
+                                 [("tool_result", "tool_result:toolu_vt3")])
+                self.assertEqual(warnings, [warning])
+                self.assertEqual(claude_code.event_identifiers(rows), {})
 
     def test_record_types_without_event(self) -> None:
         events, warnings = _mapped("no_event_types")
@@ -1794,9 +1850,127 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(warnings, [])
         records, unread, warnings = claude_code.read_file(
             _FIXTURES / "no_event_types.jsonl", settled=True)
-        self.assertEqual(len(records), 19)
+        self.assertEqual(len(records), 23)
         self.assertFalse(unread)
         self.assertEqual(warnings, [])
+
+    def test_each_ruled_record_type_gives_what_the_ruling_says(self) -> None:
+        # the four ruled types enter the list of the types that produce no event
+        # (claude-code-adapter.md › Records and events): no event, and no warning from the
+        # mapping or from the reading, with or without a format version
+        ruled = ("api-request-route", "continued-in", "fork-context-ref", "progress")
+        rows = [row for row in _fixture_records("no_event_types")
+                if row.record["type"] in ruled]
+        self.assertEqual(sorted(row.record["type"] for row in rows), sorted(ruled))
+        events, warnings = claude_code.map_session(rows, "claude-code", "machine-one")
+        self.assertEqual(events, [])
+        self.assertEqual(warnings, [])
+        with support.TemporaryFolder() as folder:
+            path = folder / "ruled.jsonl"
+            path.write_bytes(b"".join(
+                json.dumps(row.record).encode("utf-8") + b"\n" for row in rows))
+            records, unread, warnings = claude_code.read_file(path, settled=True)
+        self.assertEqual(len(records), 4)
+        self.assertFalse(unread)
+        self.assertEqual(warnings, [])
+
+    def test_answer_of_a_question_gives_one_decision(self) -> None:
+        # the result of an `AskUserQuestion` or `ExitPlanMode` call that carries a
+        # permission of the person gives the decision of the question row alone; a source
+        # that the page does not name still warns
+        events, warnings = _mapped("question_permission")
+        self.assertEqual(
+            warnings,
+            [{"code": "unknown_permission_source", "values": {"source": "sudoers"}}])
+        calls = ["question:toolu_qp1", "plan_approval:toolu_qp2", "question:toolu_qp3",
+                 "question:toolu_qp4"]
+        requests = _of_kind(events, "decision_request")
+        self.assertEqual([request["native_id"] for request in requests],
+                         [f"decision_request:{call}" for call in calls])
+        self.assertEqual({request["timestamp"] for request in requests},
+                         {"2026-11-19T10:20:00.000Z"})
+        decisions = _of_kind(events, "decision")
+        self.assertEqual([decision["native_id"] for decision in decisions],
+                         [f"decision:{call}" for call in calls])
+        self.assertEqual([decision["actor"] for decision in decisions], ["human"] * 4)
+        self.assertEqual(
+            [decision["timestamp"] for decision in decisions],
+            ["2026-11-19T10:20:30.000Z", "2026-11-19T10:21:00.000Z",
+             "2026-11-19T10:21:30.000Z", "2026-11-19T10:22:00.000Z"])
+        self.assertEqual(
+            [event for event in events if event.get("decision_type") == "permission"], [])
+
+    def test_turn_origin_without_origin_gives_the_event_of_the_ruling(self) -> None:
+        # a `user` record without `origin`, in the file of the main agent, by value of
+        # `turnOrigin`: the event and the `input_origin` that the ruling gives
+        # (claude-code-adapter.md › Records and events), and a warning that names a value
+        # the page does not name, once by value, with no event from that key
+        events, warnings = _mapped("turn_origin")
+        self.assertEqual(
+            [(event["kind"], event.get("input_origin"), event["native_id"][-2:])
+             for event in events],
+            [("prompt", None, "e1"), ("notification", "peer", "e2"),
+             ("notification", "task_notification", "e3"), ("prompt", None, "e4"),
+             ("notification", "peer", "e7"), ("prompt", None, "e8")])
+        self.assertEqual(
+            warnings, [{"code": "unknown_origin_kind", "values": {"kind": "relay"}}])
+        # a `turnOrigin` that is not a text is a structure that is not known
+        record = dict(_fixture_records("turn_origin")[1].record, turnOrigin={"kind": "peer"})
+        events, warnings = claude_code.map_session(
+            [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+        self.assertEqual(events, [])
+        self.assertEqual(warnings, [{"code": "unknown_record_type",
+                                     "values": {"type": "user", "version": "2.1.0"}}])
+
+    def test_turn_origin_of_a_record_with_a_result_gives_its_notification(self) -> None:
+        # the `turnOrigin` of a record without `origin` is its origin in every branch, as an
+        # `origin.kind` is: a record that holds a result of a tool gives its result and the
+        # notification of its machine origin (claude-code-adapter.md › Records and events)
+        by_turn = dict(_fixture_records("turn_origin")[1].record, message={
+            "role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_vt1",
+                                         "content": "The vantersley check passed."}]})
+        by_origin = {key: value for key, value in by_turn.items() if key != "turnOrigin"}
+        by_origin["origin"] = {"kind": "peer"}
+
+        def mapped(record: dict) -> tuple[list, list]:
+            events, warnings = claude_code.map_session(
+                [adapters.SessionRecord("", 0, 1, record)], "claude-code", "machine-one")
+            return [(event["kind"], event.get("input_origin"), event["event_uid"])
+                    for event in events], warnings
+
+        self.assertEqual(mapped(by_turn), mapped(by_origin))
+        events, warnings = mapped(by_turn)
+        self.assertEqual(warnings, [])
+        self.assertEqual([(kind, origin) for kind, origin, _ in events],
+                         [("tool_result", None), ("notification", "peer")])
+        self.assertEqual(events[1][2], by_turn["uuid"])
+        # without `uuid`, the notification takes the identifier of its record at both sites
+        anonymous = {key: value for key, value in by_turn.items() if key != "uuid"}
+        identifier = "notification:2026-11-19T16:01:00.000Z:0"
+        self.assertEqual(mapped(anonymous)[0][1], ("notification", "peer", identifier))
+        self.assertEqual(
+            claude_code.event_identifiers([adapters.SessionRecord("", 0, 1, anonymous)]),
+            {(0, 1): identifier})
+
+    def test_unknown_turn_origin_of_a_record_with_a_result_warns(self) -> None:
+        # a `turnOrigin` that the page does not name warns on a record that holds a result
+        # of a tool too, once by value with the record that holds none, and gives no
+        # notification; the result keeps its event
+        relay = _fixture_records("turn_origin")[4].record
+        with_result = dict(relay, uuid="e5e50000-0000-4000-8000-0000000000e9", message={
+            "role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_vt2",
+                                         "content": "The vantersley relay answered."}]})
+        warning = {"code": "unknown_origin_kind", "values": {"kind": "relay"}}
+        alone = [adapters.SessionRecord("", 0, 1, with_result)]
+        events, warnings = claude_code.map_session(alone, "claude-code", "machine-one")
+        self.assertEqual([(event["kind"], event["native_id"]) for event in events],
+                         [("tool_result", "tool_result:toolu_vt2")])
+        self.assertEqual(warnings, [warning])
+        self.assertEqual(claude_code.event_identifiers(alone), {})
+        rows = alone + [adapters.SessionRecord("", 0, 2, relay)]
+        events, warnings = claude_code.map_session(rows, "claude-code", "machine-one")
+        self.assertEqual(len(events), 1)
+        self.assertEqual(warnings, [warning])
 
     def test_prompt_without_origin(self) -> None:
         events, warnings = _mapped("prompt_no_origin")
