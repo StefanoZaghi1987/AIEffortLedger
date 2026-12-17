@@ -1,8 +1,9 @@
 """Throw-away validation of the prototype measurements on a fixed snapshot of real transcripts.
 
-Checks determinism, the prompt heuristic of old formats, turn detection against Claude Code turn_duration, the
-sensitivity to open parameters, token deduplication, and the coverage of human time inside the daily presence span.
-Writes absolute values to prototype/out/ only.
+Checks determinism, the prompt heuristic of old formats against the key `origin` and against the rule of the adapter,
+turn detection against Claude Code turn_duration, the sensitivity to open parameters and to the idle gap, token
+deduplication, the coverage of human time inside the daily presence span, and the quantities by local day that the
+ledger gives for the same copy (human time, agent time, human signals). Writes absolute values to prototype/out/ only.
 
 Usage: python -I prototype/validate.py --snapshot DIR   (DIR holds cc/ and desktop/<n>/ copies of the transcript roots)
 """
@@ -19,8 +20,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import measure as m  # noqa: E402
+import survey as s  # noqa: E402
 
 GAP = m.REFERENCE_GAP_MIN * 60
+GAPS_MIN = m.GAPS_MIN
+MACHINE_ORIGINS = ("task-notification", "coordinator", "peer")
+NO_EVENT_TAGS = ("<local-command-stdout", "<local-command-caveat", "<system-reminder")
+INTERACTIVE = ("cli", "local-agent")
+HEADLESS = ("sdk-cli", "sdk-ts", "sdk-py")
+ADAPTER_EVENTS = ("prompt", "scripted", "notification", "interruption", "none")
+SIGNAL_KINDS = ("prompts", "decisions", "queued_messages")
 
 
 def roots_of(snapshot: Path) -> list[Path]:
@@ -45,11 +54,135 @@ def pct(x: float) -> str:
     return f"{x * 100:.1f} %"
 
 
+def local_day(t: float) -> str:
+    return dt.datetime.fromtimestamp(t).date().isoformat()
+
+
+def invocation_of(entrypoint: object) -> str:
+    """The invocation of an event from the `entrypoint` of its record (claude-code-adapter.md › Session fields)."""
+    if entrypoint in INTERACTIVE:
+        return "interactive"
+    if entrypoint in HEADLESS:
+        return "headless"
+    return "unknown"
+
+
+def has_tool_result(record: dict) -> bool:
+    content = (record.get("message") or {}).get("content")
+    return isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
+
+
+def adapter_input(record: dict, invocation: str) -> str:
+    """The input event that the rule of the adapter gives to a `user` record of the main file
+    (claude-code-adapter.md › Records and events): `prompt`; `scripted`, a prompt in an event of headless
+    invocation; `notification`; `interruption`; or `none`. The rows apply in the order of the page: a machine
+    origin, with or without tool results; the tags of a record without `origin`; the interruption; the prompt."""
+    if record.get("isMeta"):
+        return "none"
+    origin = record.get("origin")
+    has_origin = isinstance(origin, dict)
+    kind = origin.get("kind") if has_origin else None
+    if kind in MACHINE_ORIGINS:
+        return "notification"
+    if has_tool_result(record):
+        return "none"
+    text = m.text_of((record.get("message") or {}).get("content")).lstrip()
+    if not has_origin:
+        if text.startswith("<task-notification"):
+            return "notification"
+        if text.startswith(NO_EVENT_TAGS):
+            return "none"
+    if text.startswith(s.INTERRUPTION_PREFIX):
+        return "interruption"
+    if has_origin and kind != "human":
+        return "none"  # an origin kind the specification does not name: a warning and no event
+    return "prompt" if invocation != "headless" else "scripted"
+
+
+def prompt_agreement(files) -> collections.Counter:
+    """Count, over the `user` records without `tool_result` and without `isMeta` of the main files, the cell of
+    each record: whether `origin` is on it, the event of the adapter, the heuristic of the prototype (`is_human_prompt`,
+    a prompt or not), the class of its text, and its `isSidechain`. The invocation is that of the `entrypoint` of
+    the record or of the last earlier record of its file that shows one, as the adapter reads it."""
+    cells: collections.Counter = collections.Counter()
+    for f in files:
+        if f.is_subagent:
+            continue
+        invocation = "unknown"
+        for o in raw_records(str(f.path)):
+            if o.get("entrypoint"):
+                invocation = invocation_of(o["entrypoint"])
+            if o.get("type") != "user" or o.get("isMeta") or has_tool_result(o):
+                continue
+            cells[(isinstance(o.get("origin"), dict), adapter_input(o, invocation), bool(m.is_human_prompt(o)),
+                   s.class_of_text(m.text_of((o.get("message") or {}).get("content"))),
+                   bool(o.get("isSidechain")))] += 1
+    return cells
+
+
+def agreement_summary(cells: collections.Counter) -> dict[bool, dict[str, int]]:
+    """By presence of `origin` on the record: the records, the event of the adapter by kind, the prompts of the
+    heuristic, and the records where both say `prompt`, where the heuristic alone says prompt, and where the
+    adapter alone gives a `prompt`."""
+    out: dict[bool, dict[str, int]] = {}
+    for with_origin in (True, False):
+        row = dict(records=0, heuristic=0, both=0, heuristic_only=0, adapter_only=0,
+                   **dict.fromkeys(ADAPTER_EVENTS, 0))
+        for (origin, event, heuristic, _, _), n in cells.items():
+            if origin != with_origin:
+                continue
+            row["records"] += n
+            row[event] += n
+            row["heuristic"] += n * heuristic
+            row["both"] += n * (heuristic and event == "prompt")
+            row["heuristic_only"] += n * (heuristic and event != "prompt")
+            row["adapter_only"] += n * (not heuristic and event == "prompt")
+        out[with_origin] = row
+    return out
+
+
+def quantities_by_day(files, M: dict) -> dict[str, dict[str, float]]:
+    """By local day: the human time, the agent time (the sum over the agents, as metrics.md defines it, and the
+    union of the same intervals), and the human signals of the prototype by kind: prompts, decisions of the person,
+    queued messages (seconds and counts)."""
+    human = m.by_local_day(M["human"])
+    agent_sum: collections.Counter = collections.Counter()
+    for f in files:
+        agent_sum.update(m.by_local_day(M["working"][id(f)]))
+    agent_union = m.by_local_day(M["working_union"])
+    kinds: dict[str, collections.Counter] = {kind: collections.Counter() for kind in SIGNAL_KINDS}
+    for f in files:
+        if not f.interactive:
+            continue
+        for t in f.human_prompts:
+            kinds["prompts"][local_day(t)] += 1
+        for _, t in f.decisions:
+            kinds["decisions"][local_day(t)] += 1
+        for t in f.enqueues:
+            kinds["queued_messages"][local_day(t)] += 1
+    days = set(human) | set(agent_union)
+    for kind in SIGNAL_KINDS:
+        days |= set(kinds[kind])
+    return {
+        d: dict(human_time=human.get(d, 0), agent_time=agent_sum.get(d, 0), agent_time_union=agent_union.get(d, 0),
+                prompts=kinds["prompts"][d], decisions=kinds["decisions"][d],
+                queued_messages=kinds["queued_messages"][d],
+                signals=sum(kinds[kind][d] for kind in SIGNAL_KINDS))
+        for d in sorted(days)
+    }
+
+
+def human_time_at_gaps(files, gaps_min=GAPS_MIN) -> dict[int, dict[str, float]]:
+    """The human time of the prototype at each idle gap in minutes, by local day, in seconds."""
+    return {g: m.by_local_day(m.human_time(files, g * 60)) for g in gaps_min}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--snapshot", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "out")
     a = ap.parse_args()
+    begun = dt.datetime.now()
     roots = roots_of(a.snapshot)
     files = m.read_roots(roots)
     L = [f"# Validation — {dt.date.today().isoformat()}\n", f"Snapshot: {len(files)} files.\n"]
@@ -82,6 +215,31 @@ def main() -> None:
     w("## Prompt heuristic for formats without `origin`\n")
     w(f"- Records with `origin`: {tp + fp + fn + tn}; heuristic precision {pct(tp / max(tp + fp, 1))}, "
       f"recall {pct(tp / max(tp + fn, 1))} (true positives {tp}, false positives {fp}, false negatives {fn})\n")
+
+    # 2b. the same heuristic against the rule of the adapter, by counts
+    cells = prompt_agreement(files)
+    w("## Prompt heuristic against the rule of the adapter\n")
+    w("Over the `user` records without `tool_result` and without `isMeta` of the main files. The rule of the adapter "
+      "(`claude-code-adapter.md` › Records and events) gives `prompt`, `scripted` (a prompt in an event of headless "
+      "invocation), `notification`, `interruption`, or no input event (`none`); the heuristic is `is_human_prompt`.\n")
+    w("| `origin` on the record | Records | Adapter `prompt` | `scripted` | `notification` | `interruption` | `none` | "
+      "Heuristic prompt | Both `prompt` | Heuristic only | Adapter only |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|")
+    summary = agreement_summary(cells)
+    for with_origin, title in ((True, "present"), (False, "absent"), (None, "all records")):
+        rows = list(summary.values()) if with_origin is None else [summary[with_origin]]
+        sums = {key: sum(row[key] for row in rows) for key in rows[0]}
+        w(f"| {title} | {sums['records']} | {sums['prompt']} | {sums['scripted']} | {sums['notification']} | "
+          f"{sums['interruption']} | {sums['none']} | {sums['heuristic']} | {sums['both']} | "
+          f"{sums['heuristic_only']} | {sums['adapter_only']} |")
+    w("\nDisagreements by cell (`origin` on the record; the event of the adapter; the heuristic says prompt or not; "
+      "the class of the text; `isSidechain`):\n")
+    for (origin, event, heuristic, text_class, sidechain), n in sorted(cells.items(), key=lambda item: -item[1]):
+        if (heuristic and event == "prompt") or (not heuristic and event != "prompt"):
+            continue
+        w(f"- {'origin' if origin else 'no origin'}, adapter `{event}`, heuristic {'prompt' if heuristic else 'no'}, "
+          f"text {text_class}, isSidechain {sidechain}: {n}")
+    w("")
 
     # 3. turn detection against turn_duration, on windows without blocked time
     ratios, with_blocked = [], 0
@@ -123,6 +281,22 @@ def main() -> None:
         alt = m.metrics(m.read_roots(roots), GAP)["agent_time"]
         w(f"- Stale limit {h} h: agent time {pct(alt / ref_a)} of the 4 h value")
     m.STALE_OPEN_S = keep
+    w("")
+
+    # 4b. sensitivity to the idle gap: the human time at each gap, in total and by local day
+    at_gap = human_time_at_gaps(files)
+    w("### Human time at the idle gaps\n")
+    w("| Idle gap (min) | Total (s) | Ratio to 10 min |")
+    w("|---|---|---|")
+    ref_gap = m.REFERENCE_GAP_MIN
+    for g in GAPS_MIN:
+        total_g = sum(at_gap[g].values())
+        w(f"| {g} | {total_g:.0f} | {total_g / max(sum(at_gap[ref_gap].values()), 1):.3f} |")
+    w("\nBy local day (seconds):\n")
+    w("| Day | " + " | ".join(f"{g} min" for g in GAPS_MIN) + " |")
+    w("|---|" + "---|" * len(GAPS_MIN))
+    for d in sorted(set().union(*(set(at_gap[g]) for g in GAPS_MIN))):
+        w(f"| {d} | " + " | ".join(f"{at_gap[g].get(d, 0):.0f}" for g in GAPS_MIN) + " |")
     w("")
 
     # 5. token deduplication: naive per-line sums against one count per response
@@ -167,10 +341,29 @@ def main() -> None:
     w(f"- Days with agent time and no human signal: {len(agent_only_days)}; agent time on weekends: "
       f"{pct(weekend_agent / max(sum(agent_by_day.values()), 1))} of the total\n")
 
+    # 7. the quantities by local day, for the comparison with the ledger on the same copy
+    by_day = quantities_by_day(files, M)
+    w("## Quantities by local day\n")
+    w("Seconds and counts by local day of the machine: the human time, the agent time (the sum over the agents "
+      "and the union of the same intervals), and the human signals by kind.\n")
+    w("| Day | Human time (s) | Agent time, sum (s) | Agent time, union (s) | Prompts | Decisions | Queued messages "
+      "| Human signals |")
+    w("|---|---|---|---|---|---|---|---|")
+    for d, row in by_day.items():
+        w(f"| {d} | {row['human_time']:.0f} | {row['agent_time']:.0f} | {row['agent_time_union']:.0f} | "
+          f"{row['prompts']} | {row['decisions']} | {row['queued_messages']} | {row['signals']} |")
+    w("| **Sum of the days** | " + " | ".join(
+        f"{sum(row[key] for row in by_day.values()):.0f}" if key.endswith("time") or key.endswith("union")
+        else f"{sum(row[key] for row in by_day.values())}"
+        for key in ("human_time", "agent_time", "agent_time_union", "prompts", "decisions", "queued_messages",
+                    "signals")) + " |")
+    w("")
+
     a.out.mkdir(parents=True, exist_ok=True)
     out = a.out / f"validation-{dt.date.today().isoformat()}.md"
-    out.write_text("\n".join(L) + "\n", encoding="utf-8")
-    print(out.read_text(encoding="utf-8"))
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(L) + "\n")
+    print(f"Wrote {out} in {(dt.datetime.now() - begun).total_seconds():.0f} s")
 
 
 if __name__ == "__main__":
