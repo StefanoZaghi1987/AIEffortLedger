@@ -266,3 +266,8 @@ A result with `is_error` gets no size counters, because the edit changed no file
 - The record type `api-request-route`: neither the table of Records and events nor the list of the types that produce
   no event names it, so that it gives one warning for each format version. To rule: whether it produces no event, as
   the other types of that list do, or gives one. To specify with a survey of its fields, by field names only.
+- The keys `promptSource` and `turnOrigin` of a `user` record, which the table of Records and events does not read. A
+  `user` record that has no `origin` and whose text is plain is a prompt by the rule of the text tags, also when its
+  `turnOrigin` says `peer` or `task_notification`. To rule: the event of a `user` record that has no `origin` and whose
+  `turnOrigin` is not `human`: a prompt, or a notification with `input_origin` `peer` or `task_notification`. To
+  specify with a survey of the values of the two keys, by value names only.
