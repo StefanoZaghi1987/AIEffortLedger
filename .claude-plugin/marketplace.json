@@ -1,0 +1,18 @@
+{
+  "name": "ai-effort-ledger",
+  "owner": {
+    "name": "StefanoZaghi1987"
+  },
+  "plugins": [
+    {
+      "name": "ai-effort-ledger",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/StefanoZaghi1987/AIEffortLedger.git",
+        "path": "plugin",
+        "ref": "feat-phase-2-implementation",
+        "sha": "956fc02091606e284cdac164cd8be055c28ff781"
+      }
+    }
+  ]
+}
