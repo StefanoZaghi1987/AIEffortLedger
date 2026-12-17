@@ -3,6 +3,7 @@ sessions of a folder of native logs, the reading of the files of a session, the 
 that each entrypoint of a record gives, the forked sessions of a reading, and the retention
 that the settings files of Claude Code give each of its agent tools."""
 
+import io
 import json
 import os
 import platform
@@ -15,6 +16,7 @@ import support
 from ai_effort_ledger import adapters
 from ai_effort_ledger.adapters import claude_code
 from ai_effort_ledger.adapters.claude_code import size
+from ai_effort_ledger.cli.output import Outcome, emit
 
 _HOME = Path("/home/person")
 _INSTANT = "2026-03-01T09:15:00.000Z"
@@ -217,6 +219,67 @@ def _complete(rows: list[adapters.SessionRecord], settled: bool) -> tuple[list[d
 _SYSTEM = platform.system()
 
 
+_COPY_RECORDS = {
+    1: ("prompt", "09:15"), 2: ("output", "09:16"), 3: ("prompt", "09:45"),
+    4: ("prompt", "10:15"), 5: ("output", "10:16"), 11: ("prompt", "09:25"),
+    12: ("output", "09:26"), 13: ("prompt", "09:55"), 14: ("prompt", "10:35"),
+    15: ("output", "10:36"),
+}
+"""The records of the cases of one session identifier in two folders, by their number: each
+an invented prompt or output with its own native identifier and its own instant."""
+
+
+def _copy_record(number: int) -> dict:
+    """The record of the given number of `_COPY_RECORDS`."""
+    kind, clock = _COPY_RECORDS[number]
+    instant = f"2026-03-01T{clock}:00.000Z"
+    uuid_value = f"3f1c0000-0000-4000-8000-0000000012{number:02d}"
+    if kind == "prompt":
+        return support.prompt_record(f"Invented prompt {number}.", instant, uuid_value)
+    return support.output_record(f"Invented output {number}.", instant, uuid_value,
+                                 f"msg_copy_{number}")
+
+
+def _copy_native(number: int) -> str:
+    """The native identifier of the event of the record of the given number."""
+    record = _copy_record(number)
+    return record["message"]["id"] if record["type"] == "assistant" else record["uuid"]
+
+
+def _no_uuid_prompt(entrypoint: str | None) -> dict:
+    """A prompt without `uuid` at the instant of the record 4, so that the adapter makes its
+    identifier; an entrypoint, or none, tells two such prompts apart by the invocation of
+    their events."""
+    record = support.prompt_record("Invented prompt without identifier.",
+                                   "2026-03-01T10:15:00.000Z", "unused")
+    del record["uuid"]
+    if entrypoint is not None:
+        record["entrypoint"] = entrypoint
+    return record
+
+
+def _write_copy(folder: Path, launch: str, records: list[dict]) -> Path:
+    """Write one copy of the session `session-1` into a launch folder of a folder of native
+    logs, settled at the moment of the tests, and give the launch folder."""
+    support.write_session(folder, "session-1", records, {}, folder.parent / "work",
+                          launch_folder=launch)
+    past = support.utc(_MOMENT).timestamp() - _SETTLE
+    os.utime(folder / launch / "session-1.jsonl", (past, past))
+    return folder / launch
+
+
+def _exit_code(warnings: list[dict]) -> int:
+    """The exit code that the command gives for an outcome that holds the warnings alone."""
+    return emit(Outcome({}, warnings, [], False), "ingest", False, "en",
+                io.StringIO(), io.StringIO())
+
+
+def _pair_warning(code: str, first: Path, second: Path) -> dict:
+    """The warning of one pair of copies of the session `session-1`."""
+    return {"code": code,
+            "values": {"session_id": "session-1", "first": str(first), "second": str(second)}}
+
+
 def _write_settings(path: Path, values: dict[str, int]) -> Path:
     """Write one settings file of Claude Code, with the given values, into its folder."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -272,7 +335,7 @@ class TestSurface(unittest.TestCase):
         context = adapters.ReadContext("machine-one", moment, _SETTLE, _no_owner)
         self.assertEqual(context, ("machine-one", moment, _SETTLE, _no_owner))
         self.assertEqual(
-            adapters.ReadResult([], set(), [], set()), ([], set(), [], set()))
+            adapters.ReadResult([], set(), [], set()), ([], set(), [], set(), ()))
         self.assertEqual(
             adapters.SessionFiles("claude-code", "session-1", Path("/logs"), None, {}),
             ("claude-code", "session-1", Path("/logs"), None, {}))
@@ -721,14 +784,58 @@ class TestReadSessions(unittest.TestCase):
             result.warnings,
             [{"code": "native_log_gone", "values": {"file": str(gone)}}])
 
-    def test_a_session_of_two_folders_of_one_tool_is_read_once(self) -> None:
-        """Two folders of native logs that the machine configuration records for one agent
-        tool can hold the same session identifier, one with the newer records and one with an
-        older copy: the reading of the folder recorded first wins and loses nothing, and the
-        reading of the later folder is skipped with one warning that names both folders and
-        the session, so the loss of the later reading is never silent."""
+    def _context(self) -> adapters.ReadContext:
+        return adapters.ReadContext("machine-one", support.utc(_MOMENT), _SETTLE, _no_owner)
+
+    def test_two_launch_folders_with_the_same_events_give_one_event_by_key(self) -> None:
+        """Two launch folders of one folder of native logs hold the same session identifier
+        in copies that give the same events: the reading reads both, keeps one event by
+        event key, and warns `ambiguous_session_folder` with the two launch folders; the
+        figures are complete (ingestion.md › Adapters)."""
         adapter = claude_code.ClaudeCodeAdapter()
-        context = adapters.ReadContext("machine-one", support.utc(_MOMENT), _SETTLE, _no_owner)
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            first = _write_copy(projects, "launch-a", [_copy_record(n) for n in (1, 2, 3)])
+            second = _write_copy(projects, "launch-b", [_copy_record(n) for n in (1, 2, 3)])
+            result = adapter.read_sessions(
+                adapter.sessions("claude-code", projects), self._context())
+        self.assertEqual([event["native_id"] for event in result.events],
+                         [_copy_native(n) for n in (1, 2, 3)])
+        self.assertEqual(result.warnings,
+                         [_pair_warning("ambiguous_session_folder", first, second)])
+        self.assertEqual(result.copies, (0, 0, 0))
+        self.assertEqual(_exit_code(result.warnings), 0)
+
+    def test_copies_that_differ_keep_the_events_of_both(self) -> None:
+        """Two copies of one session identifier, each with events that the other lacks: the
+        reading keeps the events of both, in either order of the sessions given, and warns
+        `session_copies_differ`, whose `first` is the copy given first; the figures are not
+        complete."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            first = _write_copy(projects, "launch-a", [_copy_record(n) for n in (1, 2, 3)])
+            second = _write_copy(projects, "launch-b",
+                                 [_copy_record(n) for n in (11, 12, 13)])
+            found = adapter.sessions("claude-code", projects)
+            in_order = adapter.read_sessions(found, self._context())
+            reversed_order = adapter.read_sessions(found[::-1], self._context())
+        expected = sorted(_copy_native(n) for n in (1, 2, 3, 11, 12, 13))
+        self.assertEqual(sorted(event["native_id"] for event in in_order.events), expected)
+        self.assertEqual(sorted(event["native_id"] for event in reversed_order.events),
+                         expected)
+        self.assertEqual(in_order.warnings,
+                         [_pair_warning("session_copies_differ", first, second)])
+        self.assertEqual(reversed_order.warnings,
+                         [_pair_warning("session_copies_differ", second, first)])
+        self.assertEqual(in_order.copies, (0, 0, 0, 1, 1, 1))
+        self.assertEqual(_exit_code(in_order.warnings), 3)
+
+    def test_a_copy_that_holds_the_other_warns_nothing(self) -> None:
+        """Two folders of native logs that the machine configuration records for one agent
+        tool hold one session identifier, one copy with the events of the other and more:
+        in either order the reading gives the events of both once and warns nothing."""
+        adapter = claude_code.ClaudeCodeAdapter()
         older = support.prompt_record(
             "Invented text of the person with the rayfield word.",
             "2026-03-01T09:00:00.000Z", _TWO_FOLDERS_OLD)
@@ -737,35 +844,123 @@ class TestReadSessions(unittest.TestCase):
         with support.TemporaryFolder() as folder:
             live = folder / "live"
             stale = folder / "stale"
-            live.mkdir()
-            stale.mkdir()
-            support.write_session(live, "session-1", [older, newer], {}, folder / "work")
-            support.write_session(stale, "session-1", [dict(older)], {}, folder / "work")
-            past = support.utc(_MOMENT).timestamp() - _SETTLE
-            for projects in (live, stale):
-                for session in adapter.sessions("claude-code", projects):
-                    for path in [session.main, *session.subagents.values()]:
-                        if path is not None:
-                            os.utime(path, (past, past))
+            _write_copy(live, support.LAUNCH_FOLDER, [older, newer])
+            _write_copy(stale, support.LAUNCH_FOLDER, [dict(older)])
             live_first = adapter.read_sessions(
                 adapter.sessions("claude-code", live)
-                + adapter.sessions("claude-code", stale), context)
+                + adapter.sessions("claude-code", stale), self._context())
             stale_first = adapter.read_sessions(
                 adapter.sessions("claude-code", stale)
-                + adapter.sessions("claude-code", live), context)
-        self.assertEqual(
-            [event["native_id"] for event in live_first.events],
-            [_TWO_FOLDERS_OLD, _TWO_FOLDERS_NEW])
-        self.assertEqual(live_first.warnings, [{
-            "code": "ambiguous_session_folder",
-            "values": {"session_id": "session-1",
-                       "first": str(live), "second": str(stale)}}])
-        self.assertEqual(
-            [event["native_id"] for event in stale_first.events], [_TWO_FOLDERS_OLD])
-        self.assertEqual(stale_first.warnings, [{
-            "code": "ambiguous_session_folder",
-            "values": {"session_id": "session-1",
-                       "first": str(stale), "second": str(live)}}])
+                + adapter.sessions("claude-code", live), self._context())
+        self.assertEqual([event["native_id"] for event in live_first.events],
+                         [_TWO_FOLDERS_OLD, _TWO_FOLDERS_NEW])
+        self.assertEqual([event["native_id"] for event in stale_first.events],
+                         [_TWO_FOLDERS_OLD, _TWO_FOLDERS_NEW])
+        self.assertEqual(stale_first.copies, (0, 1))
+        self.assertEqual(live_first.warnings, [])
+        self.assertEqual(stale_first.warnings, [])
+
+    def test_the_names_of_the_launch_folders_decide_nothing(self) -> None:
+        """A copy with three events and a copy with those and two more give the five events
+        and no warning, whichever copy comes first."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            _write_copy(projects, "launch-a", [_copy_record(n) for n in (1, 2, 3)])
+            _write_copy(projects, "launch-b", [_copy_record(n) for n in (1, 2, 3, 4, 5)])
+            found = adapter.sessions("claude-code", projects)
+            results = [adapter.read_sessions(found, self._context()),
+                       adapter.read_sessions(found[::-1], self._context())]
+        for result in results:
+            self.assertEqual(sorted(event["native_id"] for event in result.events),
+                             sorted(_copy_native(n) for n in (1, 2, 3, 4, 5)))
+            self.assertEqual(result.warnings, [])
+
+    def test_two_projects_folders_of_claude_desktop_are_two_folders(self) -> None:
+        """Two `.claude/projects/` folders below one recorded folder of Claude Desktop hold
+        the same session identifier in copies that give the same events: one event by key,
+        and `ambiguous_session_folder` names the two `.claude/projects/` folders."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            recorded = folder / "recorded"
+            one = recorded / "one" / ".claude" / "projects"
+            two = recorded / "two" / ".claude" / "projects"
+            for projects in (one, two):
+                _write_copy(projects, support.LAUNCH_FOLDER,
+                            [_copy_record(n) for n in (1, 2, 3)])
+            result = adapter.read_sessions(
+                adapter.sessions("claude-desktop", recorded), self._context())
+        self.assertEqual([event["native_id"] for event in result.events],
+                         [_copy_native(n) for n in (1, 2, 3)])
+        self.assertEqual(result.warnings,
+                         [_pair_warning("ambiguous_session_folder", one, two)])
+
+    def test_a_made_identifier_after_the_difference_can_count_twice(self) -> None:
+        """The limit of the made identifiers: a prompt S without native identifier comes
+        after the copies differ, at a position among the prompts of its instant that differs
+        between the copies, and a prompt W without native identifier stands before it in
+        the second copy alone. The adapter makes the identifier of S end in `:0` in the first
+        copy and in `:1` in the second, and that of W end in `:0`: one event by key keeps S
+        twice and W never. The pair differs, so `session_copies_differ` names it and the
+        figures are not complete (exit code 3)."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            first = _write_copy(projects, "launch-a",
+                                [_copy_record(n) for n in (1, 2, 3, 14, 15)]
+                                + [_no_uuid_prompt("cli")])
+            second = _write_copy(projects, "launch-b",
+                                 [_copy_record(n) for n in (1, 2, 3, 4, 5)]
+                                 + [_no_uuid_prompt(None), _no_uuid_prompt("cli")])
+            result = adapter.read_sessions(
+                adapter.sessions("claude-code", projects), self._context())
+        self.assertEqual(len(result.events), 9)
+        made = [event for event in result.events if "native_id" not in event]
+        self.assertEqual([(event["event_uid"][-2:], event["invocation"]) for event in made],
+                         [(":0", "interactive"), (":1", "interactive")])
+        self.assertEqual(result.warnings,
+                         [_pair_warning("session_copies_differ", first, second)])
+        self.assertEqual(_exit_code(result.warnings), 3)
+
+    def test_two_events_under_one_made_identifier_make_the_copies_differ(self) -> None:
+        """Two copies with the same event keys, whose prompt without native identifier is S
+        in one copy and W in the other under one made identifier, differ: the warning is
+        `session_copies_differ`, never `ambiguous_session_folder`, and the figures are not
+        complete."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            first = _write_copy(projects, "launch-a",
+                                [_copy_record(n) for n in (1, 2, 3)] + [_no_uuid_prompt("cli")])
+            second = _write_copy(projects, "launch-b",
+                                 [_copy_record(n) for n in (1, 2, 3)]
+                                 + [_no_uuid_prompt(None)])
+            result = adapter.read_sessions(
+                adapter.sessions("claude-code", projects), self._context())
+        self.assertEqual(len(result.events), 4)
+        self.assertEqual([event["invocation"] for event in result.events
+                          if "native_id" not in event], ["interactive"])
+        self.assertEqual(result.warnings,
+                         [_pair_warning("session_copies_differ", first, second)])
+        self.assertEqual(_exit_code(result.warnings), 3)
+
+    def test_three_copies_give_one_warning_by_pair(self) -> None:
+        """Three launch folders that hold one session identifier in copies that give the
+        same events: one event by key, and one warning by pair of copies, in the order of the
+        copies."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            launches = [_write_copy(projects, name, [_copy_record(n) for n in (1, 2, 3)])
+                        for name in ("launch-a", "launch-b", "launch-c")]
+            result = adapter.read_sessions(
+                adapter.sessions("claude-code", projects), self._context())
+        self.assertEqual(len(result.events), 3)
+        a, b, c = launches
+        self.assertEqual(result.warnings, [
+            _pair_warning("ambiguous_session_folder", a, b),
+            _pair_warning("ambiguous_session_folder", a, c),
+            _pair_warning("ambiguous_session_folder", b, c)])
 
 
 class TestRecordsWithoutInstant(unittest.TestCase):

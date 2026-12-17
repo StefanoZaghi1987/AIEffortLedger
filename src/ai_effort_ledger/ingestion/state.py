@@ -126,13 +126,17 @@ def sessions_to_read(
     held back, or named by a purge whose corrected version the machine applies. `purged`
     holds each such session as its agent tool and its session identifier; the ingestion
     passes what `PurgeSet.sessions_to_read` gives for its own version and its applied purges
-    (ingestion.md › Store)."""
+    (ingestion.md › Store). `found` can hold one session identifier of one agent tool more
+    than once, a copy in each folder that holds it: when one copy is selected, every copy
+    is, so that the reading compares them all (ingestion.md › Adapters)."""
     named = set(purged)
     for tool, sessions in state.held_back.items():
         named.update((tool, session_id) for session_id in sessions)
-    return [session for session in found
-            if (session.tool, session.session_id) in named
-            or _changed(state, session, writer)]
+    for session in found:
+        key = (session.tool, session.session_id)
+        if key not in named and _changed(state, session, writer):
+            named.add(key)
+    return [session for session in found if (session.tool, session.session_id) in named]
 
 
 def lost_events(

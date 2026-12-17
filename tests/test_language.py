@@ -101,6 +101,7 @@ class TestLanguage(unittest.TestCase):
                 "record_copies_differ",
                 "shallow_clone",
                 "scheduler_failed",
+                "session_copies_differ",
                 "unknown_entrypoint",
                 "unknown_origin_kind",
                 "unknown_permission_source",
@@ -366,6 +367,20 @@ class TestLanguage(unittest.TestCase):
                          "l'attenzione minima delle figure")
         self.assertEqual(label("unknown_invocation_share", "it"),
                          "quota di modalità di avvio non nota")
+
+    def test_two_texts_of_one_session_identifier_use_the_glossary_terms(self) -> None:
+        """The Italian texts of the two warnings of a session identifier that two folders of
+        one agent tool hold name the session identifier and the event key by the Italian of
+        their glossary terms (command-line.md › JSON documents)."""
+        root = Path(__file__).resolve().parents[1]
+        glossary = (root / "GLOSSARY.md").read_text(encoding="utf-8")
+        values = {"session_id": "session-one", "first": "first", "second": "second"}
+        for code in ("ambiguous_session_folder", "session_copies_differ"):
+            self.assertIn(_italian_of(glossary, "Session identifier"),
+                          message(code, values, "it"), code)
+            self.assertNotIn("cartelle di log nativi", message(code, values, "it"), code)
+        self.assertIn(_italian_of(glossary, "Event key"),
+                      message("ambiguous_session_folder", values, "it"))
 
     def test_labels_of_the_differences(self) -> None:
         """The labels of the two sections that a report against a frozen report adds, and

@@ -23,7 +23,7 @@ INCOMPLETE = 3
 
 INCOMPLETE_CODES = frozenset(
     {"lost_events", "broken_line", "newer_schema_version", "held_back_events",
-     "native_log_gone"})
+     "native_log_gone", "session_copies_differ"})
 """The warning codes whose figures are not complete; one of them, or a configuration
 error, gives the exit code 3 (command-line.md › Exit codes)."""
 

@@ -124,12 +124,12 @@ every answer, so a scheduler, a hook, or a script never waits for a person.
 | 0 | the command completed |
 | 1 | the command stopped with an error and wrote no partial line; events that it appended before the error stay, complete. For example: a configuration file that the ledger cannot read, an instant without a local day, a lock not available within 10 minutes, or a development version that may not write to the store ([architecture.md](architecture.md) › Runtime) |
 | 2 | wrong use: no command, an argument missing, an argument not known, arguments that do not go together, a value in a wrong format, or an event of a kind that the command cannot act on |
-| 3 | the command completed, but some figures are not complete: a configuration error, a model in use without a valid price or a model identifier without a provider (`model_without_price`, `model_without_provider`, Phase 2), a broken line in a segment, events of a newer schema version that the ledger reads in part, leaves out, or does not use ([event-schema.md](event-schema.md) › Encoding), held-back events of a day that its figures cover, events lost because a native log was deleted before ingestion or between the selection and the read, or a session that two folders of native logs of one agent tool hold in copies that differ (`session_copies_differ`); the last two set exit code 3 for the command whose ingestion finds them, also the first ingestion of `setup` |
+| 3 | the command completed, but some figures are not complete: a configuration error, a model in use without a valid price or a model identifier without a provider (`model_without_price`, `model_without_provider`, Phase 2), a broken line in a segment, events of a newer schema version that the ledger reads in part, leaves out, or does not use ([event-schema.md](event-schema.md) › Encoding), held-back events of a day that its figures cover, events lost because a native log was deleted before ingestion or between the selection and the read, or a session identifier that two folders of one agent tool hold in copies that differ (`session_copies_differ`); the last two set exit code 3 for the command whose ingestion finds them, also the first ingestion of `setup` |
 
 A warning that leaves no figure incomplete keeps the exit code 0, such as an unknown tool name, a declared value lower
-than the measured value, two timesheet confirmations of a day from two machines, two identical copies of a session in
-two launch folders or two folders of native logs of one agent tool (`ambiguous_session_folder`), a billing period that
-has not ended (`billing_period_open`, Phase 2), whose provisional figures are complete and which the JSON document marks
+than the measured value, two timesheet confirmations of a day from two machines, a session identifier that two folders
+of one agent tool hold in copies that give the same events (`ambiguous_session_folder`), a billing period that has not
+ended (`billing_period_open`, Phase 2), whose provisional figures are complete and which the JSON document marks
 `provisional`, a key of the person configuration that the version does not know (`configuration_entry_unknown`, Phase
 2), an entry that a machine of the store cannot read (`machine_cannot_read_entry`, Phase 2). Three warnings of actual
 cost leave a figure unknown and keep the exit code 0: an agent output that no cost source pays
@@ -502,8 +502,8 @@ of Phase 1 are:
 | `machine_label_unreadable` | the store metadata of a machine that the command names cannot be read, or its `label` is not text: its path in the store folder; the output shows the machine identifier |
 | `native_log_gone` | a file of a session that the agent tool deleted between the selection and the read; it gives no event |
 | `ambiguous_folder` | the machine configuration records one folder of native logs for a second agent tool of one adapter, or a second time for the same tool; the ledger reads it once, for the first of the recordings |
-| `ambiguous_session_folder` | two folders of native logs that the machine configuration records for one agent tool, or two launch folders of one folder of native logs, hold the same session identifier in identical copies; the ledger reads the session once, in the first of the two by the order of the list of the machine configuration or by the order of the launch folder names (see To be confirmed), and counts its new events for the folder of native logs |
-| `session_copies_differ` | two folders of native logs that the machine configuration records for one agent tool hold the same session identifier in copies that differ in size or in content; the ledger reads the session once, in the first of the folders by the order of the list of the machine configuration; the figures are not complete (exit code 3) |
+| `ambiguous_session_folder` | two folders of one agent tool hold the same session identifier in copies that give the same events; the ledger keeps one event by event key ([ingestion.md](ingestion.md) › Adapters) |
+| `session_copies_differ` | two folders of one agent tool hold the same session identifier in copies that differ: each holds events that the other lacks, or they give two different events under one identifier that the adapter makes; the ledger keeps the events of both, one by event key; the figures are not complete (exit code 3) |
 
 The codes of Phase 2 are:
 
@@ -564,17 +564,3 @@ message of `frozen_other_machine`. `setup` and `machine label` show the machine 
 the store holds one. A document keeps the identifier under `machine`. A label that is blank counts as no label. Store
 metadata that the ledger cannot read counts as no label too, and the command warns `machine_label_unreadable` once for
 each such file; in that case, the stop error `frozen_other_machine` names the identifier and carries no warning.
-
-## To be confirmed
-
-- A session identifier that two launch folders of one folder of native logs hold
-  ([claude-code-adapter.md](claude-code-adapter.md) › Native logs): the name of a launch folder plays no part in the
-  identity of a session, so the adapter finds the session twice. Of the sessions that an ingestion selects, the ledger
-  reads the first, by the order of the launch folder names, and skips the later one with `ambiguous_session_folder`,
-  whose text names the folder of native logs twice; when the files of one copy alone changed, that copy is read and no
-  warning comes. To rule: the launch folder that wins, and how the warning names the two; the evidence is whether the
-  native logs of an agent tool hold such a pair. A third case is in neither part of the row of
-  `ambiguous_session_folder` (Warnings): two `.claude/projects/` folders below one recorded folder of Claude Desktop,
-  each a folder of native logs ([claude-code-adapter.md](claude-code-adapter.md) › Native logs) that the machine
-  configuration does not record by itself. To rule: whether such a pair is two folders of native logs, whose copies
-  are compared, or one, whose copies give `ambiguous_session_folder`.

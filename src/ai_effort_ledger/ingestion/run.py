@@ -154,7 +154,13 @@ def _ingest(
     index: LocalIndex,
 ) -> IngestionResult:
     """The ingestion under the lock, from the update of the index (step 3) to the copies that
-    a purge blocks (step 10); the caller releases the lock (step 11)."""
+    a purge blocks (step 10); the caller releases the lock (step 11).
+
+    Each new event counts for the folder of native logs that the machine configuration
+    records and that holds the copy that gave the event; a session with held-back events
+    counts once, for the folder of its first copy in the order of the reading
+    (ingestion.md › Adapters). A reading that names no copy gives each event to the first
+    copy of its session; an event of no session read counts for no folder."""
     state = SourcesState.load(sources_path(machine_folder, store_folder, system))
     index.update(store_folder)                                              # step 3
     purge_events = index.purge_events()
@@ -166,14 +172,15 @@ def _ingest(
     root_commits.load(machine_folder / REPOSITORIES_FILE)
     warnings: list[dict] = []
     read: list[Event] = []
+    folder_of_event: list[str | None] = []
+    held_of_folder: dict[str, int] = {}
     held: set[tuple[str, str]] = set()
     unknown: set[str] = set()
-    read_of_folder: dict[str, set[tuple[str, str]]] = {}
     sessions_read: list[SessionFiles] = []
     scanned: list[tuple[str, str, str]] = []
     for adapter in adapters:                                                # steps 4 and 5
         found: list[SessionFiles] = []
-        folder_of: dict[tuple[str, str], str] = {}
+        recorded_of: dict[tuple[str, Path], str] = {}
         scanner: dict[str, str] = {}
         for tool in adapter.tools:
             for folder in machine.native_logs.get(tool, []):
@@ -184,7 +191,7 @@ def _ingest(
                 scanned.append((adapter.source, tool, folder))
                 for session in adapter.sessions(tool, Path(folder)):
                     found.append(session)
-                    folder_of[(session.tool, session.session_id)] = folder
+                    recorded_of[(session.tool, session.folder)] = folder
         selected = sessions_to_read(state, found, purged_sessions, writer)
         _record_files(state, selected, writer)
         result = adapter.read_sessions(
@@ -193,13 +200,25 @@ def _ingest(
                         lambda session, native: index.native_id_owner(
                             adapter.source, native, purges=purges)))
         read.extend(result.events)
+        first_folder: dict[tuple[str, str], str] = {}
+        for session in selected:
+            first_folder.setdefault((session.tool, session.session_id),
+                                    recorded_of[(session.tool, session.folder)])
+        if result.copies:
+            folder_of_event.extend(
+                recorded_of[(selected[position].tool, selected[position].folder)]
+                for position in result.copies)
+        else:
+            folder_of_event.extend(
+                first_folder.get((event.get("tool"), event.get("session_id")))
+                for event in result.events)
+        for key in result.held_back:
+            folder = first_folder[key]
+            held_of_folder[folder] = held_of_folder.get(folder, 0) + 1
         held |= result.held_back
         unknown |= result.unknown_tools
         warnings.extend(warning for warning in result.warnings
                         if warning["code"] != "unknown_tool_name")
-        for session in selected:
-            key = (session.tool, session.session_id)
-            read_of_folder.setdefault(folder_of[key], set()).add(key)
         sessions_read.extend(selected)
     warnings.extend(_unknown_tools(unknown, person))
     resolved, named = _resolve_folders(read, home, system, person, root_commits)  # step 6
@@ -212,15 +231,17 @@ def _ingest(
             event["repo_hint"] = identity.hint
             event["repo_basis"] = identity.basis
         event["writer_version"] = writer
-    kept = [event for event in read                                          # step 7
-            if not purges.blocks(event) and not index.has_key(event_key(event), purges)]
+    kept: list[Event] = []                                                   # step 7
+    new_of_folder: dict[str, int] = {}
+    for event, folder in zip(read, folder_of_event, strict=True):
+        if not purges.blocks(event) and not index.has_key(event_key(event), purges):
+            kept.append(event)
+            if folder is not None:
+                new_of_folder[folder] = new_of_folder.get(folder, 0) + 1
     if kept:
         append_events(store_folder, machine.machine, kept, now)              # step 8
-    new_by_session = _new_by_session(kept)
     sources = [
-        SourceResult(source, folder,
-                     sum(new_by_session.get(key, 0) for key in read_of_folder.get(folder, ())),
-                     sum(1 for key in read_of_folder.get(folder, ()) if key in held))
+        SourceResult(source, folder, new_of_folder.get(folder, 0), held_of_folder.get(folder, 0))
         for source, _, folder in scanned
     ]
     index.update(store_folder)                                               # step 9
@@ -308,17 +329,6 @@ def _recorded_again(folder: str, first: str, second: str) -> dict:
     folder (ingestion.md › Adapters)."""
     return {"code": "ambiguous_folder",
             "values": {"folder": folder, "tools": [first, second]}}
-
-
-def _new_by_session(kept: Sequence[Event]) -> dict[tuple[str, str], int]:
-    """The number of new events of each session of the reading, as its agent tool and its
-    session identifier; an event that names neither counts for no folder of native logs."""
-    counts: dict[tuple[str, str], int] = {}
-    for event in kept:
-        held = (event.get("tool"), event.get("session_id"))
-        if None not in held:
-            counts[held] = counts.get(held, 0) + 1
-    return counts
 
 
 def _project_folders(

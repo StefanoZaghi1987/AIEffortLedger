@@ -1,10 +1,10 @@
 ---
 id: TASK-85
 title: 'T0.9: adapter, ingestion, language, cli — two folders that hold one session'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-15 08:23'
-updated_date: '2026-12-17 19:33'
+updated_date: '2026-12-17 20:56'
 labels: []
 milestone: m-10
 dependencies: []
@@ -41,3 +41,9 @@ Execute Task T0.9 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: debt Q-06; criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.9: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 2 findings fixed (F1 blocking, F2 minor); WSL 1153 OK. After the merge: suite 1153 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

@@ -80,6 +80,7 @@ WARNING_CODES: frozenset[str] = frozenset({
     "native_log_gone",
     "ambiguous_folder",
     "ambiguous_session_folder",
+    "session_copies_differ",
 })
 
 CONFIGURATION_ERROR_CODES: frozenset[str] = frozenset({
@@ -297,12 +298,21 @@ _TEXTS: dict[str, dict[str, str]] = {
               " una sola volta, per la prima delle registrazioni: {tools}.",
     },
     "ambiguous_session_folder": {
-        "en": "The session {session_id} is held by two folders of native logs of one agent"
-              " tool, {first} and {second}; the ledger reads it once, in the first of the"
-              " two.",
-        "it": "La sessione {session_id} è presente in due cartelle di log nativi di uno"
-              " stesso strumento agentico, {first} e {second}; il ledger la legge una sola"
-              " volta, nella prima delle due.",
+        "en": "The session identifier {session_id} is held by two folders, {first} and"
+              " {second}, in copies that give the same events; the ledger keeps one event by"
+              " event key.",
+        "it": "L'identificativo di sessione {session_id} è presente in due cartelle, {first}"
+              " e {second}, in copie che danno gli stessi eventi; il ledger tiene un solo"
+              " evento per chiave dell'evento.",
+    },
+    "session_copies_differ": {
+        "en": "The session identifier {session_id} is held by two folders, {first} and"
+              " {second}, in copies that differ: each holds events that the other lacks; the"
+              " ledger keeps the events of both, and the figures of the session are not"
+              " complete.",
+        "it": "L'identificativo di sessione {session_id} è presente in due cartelle, {first}"
+              " e {second}, in copie diverse: ciascuna ha eventi che l'altra non ha; il ledger"
+              " tiene gli eventi di entrambe, e la sessione non è completa.",
     },
     "lock_unavailable": {
         "en": "The lock of the store is not available: another process holds {path}.",

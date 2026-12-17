@@ -226,6 +226,34 @@ def settle(paths: Sequence[Path]) -> None:
         os.utime(path, (moment, moment))
 
 
+_COPY_RECORDS = {
+    1: ("prompt", "09:15"), 2: ("output", "09:16"), 3: ("prompt", "09:45"),
+    11: ("prompt", "09:25"), 12: ("output", "09:26"), 13: ("prompt", "09:55"),
+}
+"""The records of the cases of one session identifier in two folders, by their number: each
+an invented prompt or output with its own native identifier and its own instant."""
+
+
+def write_copy(folder: Path, numbers: Sequence[int],
+               launch: str = support.LAUNCH_FOLDER) -> Path:
+    """Write one settled copy of the session `session-one` with the records of the numbers
+    into a launch folder of a folder of native logs, and give the launch folder."""
+    records = []
+    for number in numbers:
+        kind, clock = _COPY_RECORDS[number]
+        instant = f"2026-11-20T{clock}:00.000Z"
+        uuid_value = f"3f1c0000-0000-4000-8000-0000000012{number:02d}"
+        records.append(
+            support.prompt_record(f"Invented prompt {number}.", instant, uuid_value)
+            if kind == "prompt" else
+            support.output_record(f"Invented output {number}.", instant, uuid_value,
+                                  f"msg_copy_{number}"))
+    support.write_session(folder, "session-one", records, {}, folder.parent / "work",
+                          launch_folder=launch)
+    settle([folder / launch / "session-one.jsonl"])
+    return folder / launch
+
+
 def write_session(world: World, logs: Path) -> Path:
     """Write one settled session that holds one prompt of the person into the folder of
     native logs, and give the path of its file."""
@@ -600,6 +628,15 @@ class TestEmit(unittest.TestCase):
             stdout, stderr = io.StringIO(), io.StringIO()
             outcome = Outcome({}, [{"code": code, "values": AnyValues()}], [], False)
             self.assertEqual(emit(outcome, "ingest", False, "en", stdout, stderr), 3, code)
+
+    def test_the_two_warnings_of_one_session_identifier_give_their_exit_codes(self) -> None:
+        """An outcome whose only warning is `ambiguous_session_folder` exits 0, and one whose
+        only warning is `session_copies_differ` exits 3 (command-line.md › Exit codes)."""
+        for code, expected in (("ambiguous_session_folder", 0), ("session_copies_differ", 3)):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            outcome = Outcome({}, [{"code": code, "values": AnyValues()}], [], False)
+            self.assertEqual(emit(outcome, "ingest", False, "en", stdout, stderr), expected,
+                             code)
 
     def test_json_document_composes_the_document_once(self) -> None:
         """`json_document` composes the JSON document of a command from the outcome: the
@@ -2986,6 +3023,77 @@ class TestIngestAction(unittest.TestCase):
             self.assertEqual(stderr.getvalue(),
                              f"warning: The native log {path} is gone; it gives no"
                              " event.\n")
+
+    def test_ingest_of_one_session_in_two_recorded_folders_exits_0(self) -> None:
+        """Two folders of native logs that the machine configuration records hold one
+        session identifier in copies that give the same events: the new events count for
+        the folder of the copy that gave them, the first, and the warning
+        `ambiguous_session_folder` leaves the figures complete (command-line.md › Exit
+        codes, › JSON documents)."""
+        for as_json in (True, False):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                first, second = base / "projects-a", base / "projects-b"
+                for folder in (first, second):
+                    write_copy(folder, (1, 2, 3))
+                set_up(world, world.store, recorded=str(world.store), logs=[first, second])
+                stdout, stderr = io.StringIO(), io.StringIO()
+                words = ["ingest", "--json"] if as_json else ["ingest"]
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    code = main(words, build_context(world))
+                text = (f"The session identifier session-one is held by two folders, {first}"
+                        f" and {second}, in copies that give the same events; the ledger"
+                        " keeps one event by event key.")
+                self.assertEqual(code, 0)
+                self.assertEqual(stderr.getvalue(), f"warning: {text}\n")
+                if not as_json:
+                    self.assertEqual(
+                        stdout.getvalue(),
+                        f"Source: claude-code-jsonl\nFolder: {first}\nNew events: 3\n"
+                        "Sessions held back: 0\n\n"
+                        f"Source: claude-code-jsonl\nFolder: {second}\nNew events: 0\n"
+                        "Sessions held back: 0\n")
+                    continue
+                envelope = json.loads(stdout.getvalue())
+                self.assertEqual(envelope["sources"], [
+                    {"source": "claude-code-jsonl", "folder": str(first),
+                     "new_events": 3, "sessions_held_back": 0},
+                    {"source": "claude-code-jsonl", "folder": str(second),
+                     "new_events": 0, "sessions_held_back": 0}])
+                self.assertEqual(envelope["warnings"], [{
+                    "code": "ambiguous_session_folder",
+                    "values": {"session_id": "session-one", "first": str(first),
+                               "second": str(second)},
+                    "message": text}])
+
+    def test_ingest_of_copies_that_differ_exits_3(self) -> None:
+        """Two launch folders of one folder of native logs hold one session identifier in
+        copies that differ: the events of both enter the store, and the warning
+        `session_copies_differ` gives the exit code 3 (command-line.md › Exit codes)."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            logs = world.home / ".claude" / "projects"
+            first = write_copy(logs, (1, 2, 3), "launch-a")
+            second = write_copy(logs, (11, 12, 13), "launch-b")
+            set_up(world, world.store, recorded=str(world.store), logs=[logs])
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["ingest", "--json"], build_context(world))
+            text = (f"The session identifier session-one is held by two folders, {first} and"
+                    f" {second}, in copies that differ: each holds events that the other"
+                    " lacks; the ledger keeps the events of both, and the figures of the"
+                    " session are not complete.")
+            self.assertEqual(code, 3)
+            envelope = json.loads(stdout.getvalue())
+            self.assertEqual(envelope["sources"], [{
+                "source": "claude-code-jsonl", "folder": str(logs),
+                "new_events": 6, "sessions_held_back": 0}])
+            self.assertEqual(envelope["warnings"], [{
+                "code": "session_copies_differ",
+                "values": {"session_id": "session-one", "first": str(first),
+                           "second": str(second)},
+                "message": text}])
+            self.assertEqual(stderr.getvalue(), f"warning: {text}\n")
 
 
 class FakeStart:

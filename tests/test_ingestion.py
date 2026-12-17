@@ -4,6 +4,7 @@ deleted, the sessions with events held back that a report names, and the ingesti
 native logs of all adapters into the store (architecture.md › Data flow, ingestion.md ›
 Frequency)."""
 
+import io
 import json
 import os
 import unittest
@@ -23,6 +24,7 @@ from ai_effort_ledger.adapters import (
     Retention,
     SessionFiles,
 )
+from ai_effort_ledger.cli.output import Outcome, emit
 
 READ_AT = "2026-11-20T12:00:00.000Z"
 """The instant that the tests record as the last ingestion of a folder of native logs."""
@@ -176,6 +178,37 @@ class SessionsToRead(unittest.TestCase):
             self.assertEqual(ingestion.sessions_to_read(state, [session], [], READ_BY), [])
             with self.assertRaises(ValueError):
                 ingestion.sessions_to_read(state, [session], [], "not a version")
+
+    def test_one_selected_copy_selects_every_copy_of_its_session(self) -> None:
+        """Two folders of native logs hold copies of one session: when one copy is selected —
+        a changed file, a file that the record never saw, a session held back or named by a
+        purge — every copy of the session is selected, in the order of `found`
+        (ingestion.md › Adapters)."""
+        with support.TemporaryFolder() as base:
+            first = session_files(base / "logs-a", "session-one", ())
+            second = session_files(base / "logs-b", "session-one", ())
+            other = session_files(base / "logs-b", "session-two", ())
+            for session in (first, second, other):
+                write_log(session.main, "records of the main agent, invented\n")
+            found = [first, second, other]
+            state = state_with_files(first)
+            for path in (second.main, other.main):
+                state.files[str(path)] = ingestion.file_stamp(path)
+                state.file_versions[str(path)] = READ_BY
+            self.assertEqual(ingestion.sessions_to_read(state, found, [], READ_BY), [])
+            del state.files[str(second.main)]
+            self.assertEqual(ingestion.sessions_to_read(state, found, [], READ_BY),
+                             [first, second])
+            state.files[str(second.main)] = ingestion.file_stamp(second.main)
+            write_log(first.main, "records of the main agent, invented\nmore records\n")
+            self.assertEqual(ingestion.sessions_to_read(state, found, [], READ_BY),
+                             [first, second])
+            state.files[str(first.main)] = ingestion.file_stamp(first.main)
+            self.assertEqual(ingestion.sessions_to_read(
+                state, found, [("claude-code", "session-one")], READ_BY), [first, second])
+            state.held_back["claude-code"] = ["session-one"]
+            self.assertEqual(ingestion.sessions_to_read(state, found, [], READ_BY),
+                             [first, second])
 
 
 class LostEvents(unittest.TestCase):
@@ -1070,3 +1103,340 @@ class RunIngestion(unittest.TestCase):
             state = ingestion.SourcesState.load(ingestion.sources_path(
                 world.machine_folder, world.store_folder, running_system()))
         self.assertEqual(state.files, {str(subagent): stamp})
+
+
+_COPY_RECORDS = {
+    1: ("prompt", "09:15"), 2: ("output", "09:16"), 3: ("prompt", "09:45"),
+    4: ("prompt", "10:15"), 5: ("output", "10:16"), 6: ("prompt", "10:45"),
+    11: ("prompt", "09:25"), 12: ("output", "09:26"), 13: ("prompt", "09:55"),
+    14: ("prompt", "10:35"), 15: ("output", "10:36"),
+}
+"""The records of the cases of one session identifier in two folders, by their number: each
+an invented prompt or output with its own native identifier and its own instant."""
+
+
+def copy_record(number: int) -> dict:
+    """The record of the given number of `_COPY_RECORDS`."""
+    kind, clock = _COPY_RECORDS[number]
+    instant = f"2026-11-19T{clock}:00.000Z"
+    uuid_value = f"3f1c0000-0000-4000-8000-0000000012{number:02d}"
+    if kind == "prompt":
+        return support.prompt_record(f"Invented prompt {number}.", instant, uuid_value)
+    return support.output_record(f"Invented output {number}.", instant, uuid_value,
+                                 f"msg_copy_{number}")
+
+
+def write_copy(folder: Path, numbers: Sequence[int],
+               launch: str = support.LAUNCH_FOLDER) -> Path:
+    """Write one copy of the session `session-one` with the records of the numbers into a
+    launch folder of a folder of native logs, settle its file, and give the launch folder."""
+    support.write_session(folder, "session-one", [copy_record(n) for n in numbers], {},
+                          folder.parent / "work", launch_folder=launch)
+    settle([folder / launch / "session-one.jsonl"])
+    return folder / launch
+
+
+def counts_of(result: "ingestion.IngestionResult") -> list[tuple[str, int, int]]:
+    """The folder, the new events, and the sessions held back of each row of the sources."""
+    return [(row.folder, row.new_events, row.sessions_held_back) for row in result.sources]
+
+
+def exit_code_of(result: "ingestion.IngestionResult") -> int:
+    """The exit code that `ingest` gives for the warnings of the ingestion."""
+    return emit(Outcome({}, result.warnings, [], False), "ingest", False, "en",
+                io.StringIO(), io.StringIO())
+
+
+def pair_warning(code: str, first: Path, second: Path) -> dict:
+    """The warning of one pair of copies of the session `session-one`."""
+    return {"code": code, "values": {"session_id": "session-one", "first": str(first),
+                                     "second": str(second)}}
+
+
+def rows_and_keys(world: World) -> tuple[int, int]:
+    """The number of rows of the store, each copy of a key on its own, and of event keys."""
+    stored = support.stored_events(world.store_folder)
+    return len(stored), len({events.event_key(event) for event, _ in stored})
+
+
+class OneSessionInTwoFolders(unittest.TestCase):
+    """One session identifier that two folders of one agent tool hold: every copy is read,
+    one event by event key enters the store, each new event counts for the folder that
+    holds its copy, and the event keys of each pair of copies decide the warning
+    (ingestion.md › Adapters; command-line.md › Exit codes)."""
+
+    def test_one_copy_changes_nothing(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            write_copy(world.logs, (1, 2, 3, 4, 5), "launch-a")
+            result = ingest(world)
+            self.assertEqual(counts_of(result), [(str(world.logs), 5, 0)])
+            self.assertEqual(result.warnings, [])
+            self.assertEqual(exit_code_of(result), 0)
+            self.assertEqual(rows_and_keys(world), (5, 5))
+
+    def test_two_launch_folders_with_the_same_events(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            first = write_copy(world.logs, (1, 2, 3), "launch-a")
+            second = write_copy(world.logs, (1, 2, 3), "launch-b")
+            result = ingest(world)
+            self.assertEqual(counts_of(result), [(str(world.logs), 3, 0)])
+            self.assertEqual(result.warnings,
+                             [pair_warning("ambiguous_session_folder", first, second)])
+            self.assertEqual(exit_code_of(result), 0)
+            self.assertEqual(rows_and_keys(world), (3, 3))
+            again = ingest(world)
+            self.assertEqual(counts_of(again), [(str(world.logs), 0, 0)])
+            self.assertEqual(again.warnings, [])
+            self.assertEqual(exit_code_of(again), 0)
+            self.assertEqual(rows_and_keys(world), (3, 3))
+            write_copy(world.logs, (1, 2, 3, 4, 5), "launch-a")
+            write_copy(world.logs, (1, 2, 3, 4, 5), "launch-b")
+            both = ingest(world)
+            self.assertEqual(counts_of(both), [(str(world.logs), 2, 0)])
+            self.assertEqual(both.warnings,
+                             [pair_warning("ambiguous_session_folder", first, second)])
+            self.assertEqual(exit_code_of(both), 0)
+            self.assertEqual(rows_and_keys(world), (5, 5))
+
+    def test_the_copy_that_gains_events_holds_the_other(self) -> None:
+        for gains in ("launch-b", "launch-a"):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                write_copy(world.logs, (1, 2, 3), "launch-a")
+                write_copy(world.logs, (1, 2, 3), "launch-b")
+                ingest(world)
+                write_copy(world.logs, (1, 2, 3, 4, 5), gains)
+                result = ingest(world)
+                self.assertEqual(counts_of(result), [(str(world.logs), 2, 0)], gains)
+                self.assertEqual(result.warnings, [], gains)
+                self.assertEqual(exit_code_of(result), 0, gains)
+                self.assertEqual(rows_and_keys(world), (5, 5), gains)
+
+    def test_two_launch_folders_that_differ(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            first = write_copy(world.logs, (1, 2, 3), "launch-a")
+            second = write_copy(world.logs, (11, 12, 13), "launch-b")
+            result = ingest(world)
+            self.assertEqual(counts_of(result), [(str(world.logs), 6, 0)])
+            self.assertEqual(result.warnings,
+                             [pair_warning("session_copies_differ", first, second)])
+            self.assertEqual(exit_code_of(result), 3)
+            self.assertEqual(rows_and_keys(world), (6, 6))
+            again = ingest(world)
+            self.assertEqual(counts_of(again), [(str(world.logs), 0, 0)])
+            self.assertEqual(again.warnings, [])
+            self.assertEqual(exit_code_of(again), 0)
+
+    def test_copies_that_gain_events_of_their_own(self) -> None:
+        """Both copies give the same three events, then each gains two of its own: the
+        second ingestion stores the four new events of both, and the warning names the
+        copies by the order of the launch folder names, never by the gains."""
+        for gains_a, gains_b in (((4, 5), (14, 15)), ((14, 15), (4, 5))):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                write_copy(world.logs, (1, 2, 3), "launch-a")
+                write_copy(world.logs, (1, 2, 3), "launch-b")
+                ingest(world)
+                first = write_copy(world.logs, (1, 2, 3, *gains_a), "launch-a")
+                second = write_copy(world.logs, (1, 2, 3, *gains_b), "launch-b")
+                result = ingest(world)
+                self.assertEqual(counts_of(result), [(str(world.logs), 4, 0)], gains_a)
+                self.assertEqual(result.warnings,
+                                 [pair_warning("session_copies_differ", first, second)])
+                self.assertEqual(exit_code_of(result), 3, gains_a)
+                self.assertEqual(rows_and_keys(world), (7, 7), gains_a)
+
+    def test_two_recorded_folders_count_for_the_folder_of_each_copy(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            first, second = base / "projects-a", base / "projects-b"
+            write_copy(first, (1, 2, 3))
+            write_copy(second, (1, 2, 3))
+            machine = machine_for([first, second])
+            result = ingest(world, machine=machine)
+            self.assertEqual(counts_of(result), [(str(first), 3, 0), (str(second), 0, 0)])
+            self.assertEqual(result.warnings,
+                             [pair_warning("ambiguous_session_folder", first, second)])
+            self.assertEqual(exit_code_of(result), 0)
+        for gains, expected in ((1, [0, 2]), (0, [2, 0])):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                folders = [base / "projects-a", base / "projects-b"]
+                for folder in folders:
+                    write_copy(folder, (1, 2, 3))
+                machine = machine_for(folders)
+                ingest(world, machine=machine)
+                write_copy(folders[gains], (1, 2, 3, 4, 5))
+                result = ingest(world, machine=machine)
+                self.assertEqual(counts_of(result),
+                                 [(str(folders[0]), expected[0], 0),
+                                  (str(folders[1]), expected[1], 0)], gains)
+                self.assertEqual(result.warnings, [], gains)
+                self.assertEqual(exit_code_of(result), 0, gains)
+                self.assertEqual(rows_and_keys(world), (5, 5), gains)
+
+    def test_two_recorded_folders_that_differ(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            first, second = base / "projects-a", base / "projects-b"
+            write_copy(first, (1,))
+            write_copy(second, (1,))
+            machine = machine_for([first, second])
+            ingest(world, machine=machine)
+            write_copy(second, (11,))
+            result = ingest(world, machine=machine)
+            self.assertEqual(counts_of(result), [(str(first), 0, 0), (str(second), 1, 0)])
+            self.assertEqual(result.warnings,
+                             [pair_warning("session_copies_differ", first, second)])
+            self.assertEqual(exit_code_of(result), 3)
+            self.assertEqual(rows_and_keys(world), (2, 2))
+
+    def test_two_projects_folders_of_claude_desktop_count_for_the_recorded_folder(
+        self
+    ) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            recorded = base / "recorded"
+            one = recorded / "one" / ".claude" / "projects"
+            two = recorded / "two" / ".claude" / "projects"
+            write_copy(one, (1, 2, 3))
+            write_copy(two, (1, 2, 3))
+            machine = configuration.MachineConfiguration(
+                machine=MACHINE, installation=None, salt=None, store=None,
+                native_logs={"claude-desktop": [str(recorded)]})
+            result = ingest(world, machine=machine)
+            self.assertEqual(counts_of(result), [(str(recorded), 3, 0)])
+            self.assertEqual(result.warnings,
+                             [pair_warning("ambiguous_session_folder", one, two)])
+            self.assertEqual(exit_code_of(result), 0)
+            write_copy(two, (1, 2, 3, 4, 5))
+            gained = ingest(world, machine=machine)
+            self.assertEqual(counts_of(gained), [(str(recorded), 2, 0)])
+            self.assertEqual(gained.warnings, [])
+            self.assertEqual(exit_code_of(gained), 0)
+            self.assertEqual(rows_and_keys(world), (5, 5))
+
+    def test_the_active_copy_holds_back_the_events_of_the_session(self) -> None:
+        """The head of a session settled in one launch folder and the active copy, still
+        written, in another: both are read at every ingestion, the session is not settled
+        while the active copy changes, its last line without a line break waits, and its
+        last response is held back; the first ingestion after the settle time stores the
+        rest, although no file changed."""
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            write_copy(world.logs, (1, 2, 3), "launch-a")
+            active = world.logs / "launch-b" / "session-one.jsonl"
+            write_copy(world.logs, (1, 2, 3, 4, 5, 6), "launch-b")
+            active.write_bytes(active.read_bytes().rstrip(b"\n"))
+            touch([active])
+            first = ingest(world)
+            self.assertEqual(counts_of(first), [(str(world.logs), 4, 1)])
+            self.assertEqual(first.warnings, [])
+            self.assertEqual(exit_code_of(first), 0)
+            stored = {event["native_id"] for event, _ in
+                      support.stored_events(world.store_folder)}
+            self.assertNotIn("msg_copy_5", stored)
+            second = ingest(world, now=NOW + timedelta(seconds=SETTLE))
+            self.assertEqual(counts_of(second), [(str(world.logs), 2, 0)])
+            self.assertEqual(second.warnings, [])
+            self.assertEqual(exit_code_of(second), 0)
+            self.assertEqual(rows_and_keys(world), (6, 6))
+
+    def test_a_response_waits_for_the_file_of_the_copy_that_gives_it(self) -> None:
+        """The first copy is still written in the middle of a response, and a later copy
+        holds the whole response and a later prompt: the response is the event of the first
+        copy, and it waits until the file of that copy holds a later record
+        (claude-code-adapter.md › Native logs); it then enters whole, as one copy gives it."""
+        def write(logs: Path, launch: str, records: list[dict], active: bool) -> None:
+            support.write_session(logs, "session-one", records, {}, logs.parent / "work",
+                                  launch_folder=launch)
+            (touch if active else settle)([logs / launch / "session-one.jsonl"])
+
+        prompt, later = copy_record(1), copy_record(3)
+        parts = [support.output_record(f"Invented block {number}.", instant,
+                                       f"3f1c0000-0000-4000-8000-0000000013{number:02d}",
+                                       "msg_copy_streamed")
+                 for number, instant in ((1, "2026-11-19T09:16:00.000Z"),
+                                         (2, "2026-11-19T09:16:05.000Z"))]
+        for part, tokens in zip(parts, (5, 50)):
+            part["message"]["usage"] = {"input_tokens": 3, "output_tokens": tokens}
+        whole = [prompt, *parts, later]
+        stored: dict[str, object] = {}
+        for second_copy in (True, False):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                write(world.logs, "launch-a", [prompt, parts[0]], True)
+                if second_copy:
+                    write(world.logs, "launch-b", whole, False)
+                first = ingest(world)
+                if second_copy:
+                    self.assertEqual(counts_of(first), [(str(world.logs), 2, 1)])
+                    self.assertEqual(first.warnings, [])
+                responses = [event for event, _ in support.stored_events(world.store_folder)
+                             if event["kind"] == "agent_output"]
+                self.assertEqual(responses, [], second_copy)
+                write(world.logs, "launch-a", whole, False)
+                ingest(world, now=NOW + timedelta(seconds=2 * SETTLE))
+                responses = [event for event, _ in support.stored_events(world.store_folder)
+                             if event["kind"] == "agent_output"]
+                self.assertEqual(len(responses), 1, second_copy)
+                stored[str(second_copy)] = responses[0]["tokens"]
+        self.assertEqual(stored["True"], stored["False"])
+
+    def test_a_made_identifier_is_complete_by_the_file_of_its_own_copy(self) -> None:
+        """Responses without a native identifier at one instant: each is complete when the
+        file of the copy that gives it holds a later record, whatever the other copies hold
+        under the same made names."""
+        def write(logs: Path, launch: str, records: list[dict]) -> None:
+            support.write_session(logs, "session-one", records, {}, logs.parent / "work",
+                                  launch_folder=launch)
+            touch([logs / launch / "session-one.jsonl"])
+
+        outputs = [support.output_record("Invented output.", "2026-11-19T10:00:00.000Z",
+                                         f"3f1c0000-0000-4000-8000-0000000014{number:02d}", "")
+                   for number in (1, 2)]
+        for output, tokens in zip(outputs, (7, 99)):
+            output["message"]["usage"] = {"input_tokens": 1, "output_tokens": tokens}
+        prompt, later = copy_record(1), copy_record(14)
+        for copies, figures in (
+                ([("launch-a", [prompt, outputs[0]]),
+                  ("launch-b", [prompt, *outputs])], [(1, 1), (2, 0)]),
+                ([("launch-a", [prompt, outputs[0]]), ("launch-b", [prompt, outputs[0]]),
+                  ("launch-c", [prompt, *outputs, later])], [(3, 1), (1, 0)])):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                for launch, records in copies:
+                    write(world.logs, launch, records)
+                first = ingest(world)
+                second = ingest(world, now=NOW + timedelta(seconds=SETTLE))
+                self.assertEqual(counts_of(first), [(str(world.logs), *figures[0])], copies)
+                self.assertEqual(counts_of(second), [(str(world.logs), *figures[1])], copies)
+
+    def test_a_reading_without_copies_counts_for_the_first_copy(self) -> None:
+        """An adapter whose result names no copy gives every event to the first copy of its
+        session: the events enter, and the new events count for the folder of that copy."""
+        class WithoutCopies:
+            def __init__(self, inner: ClaudeCodeAdapter) -> None:
+                self._inner = inner
+
+            def __getattr__(self, name: str) -> Any:
+                return getattr(self._inner, name)
+
+            def read_sessions(self, sessions: Sequence[SessionFiles],
+                              context: ReadContext) -> ReadResult:
+                return self._inner.read_sessions(sessions, context)._replace(copies=())
+
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            first, second = base / "projects-a", base / "projects-b"
+            write_copy(first, (1, 2, 3))
+            write_copy(second, (1, 2, 3, 4, 5))
+            result = ingestion.run_ingestion(
+                machine_for([first, second]), world.machine_folder, world.store_folder,
+                person_with(), [WithoutCopies(support.adapters_for_tests(world.home))], NOW,
+                world.home, running_system(), DEVELOPMENT, None)
+            self.assertEqual(counts_of(result), [(str(first), 5, 0), (str(second), 0, 0)])
+            self.assertEqual(rows_and_keys(world), (5, 5))

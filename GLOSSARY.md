@@ -114,6 +114,11 @@ The folder of the native logs that holds the files of the sessions that an agent
 folder; its name plays no part in the identity of a session.
 _Italian_: cartella di avvio
 
+**Session identifier**:
+The identifier that an agent tool gives to a session; the name of the files of the session holds it. Two folders of one
+agent tool can hold the same session identifier, each with a copy of its files.
+_Italian_: identificativo di sessione
+
 **Original**:
 Of a forked session and the session whose history it copies, the one that holds records of its own, without a copy in
 the other, inside the time range of the shared records; the shared events belong to it. When both sessions or neither
@@ -418,6 +423,12 @@ _Italian_: sorgente
 **Native log**:
 The files in which an agent tool records its own sessions, in a format that the agent tool defines.
 _Italian_: log nativo
+
+**Folder of native logs**:
+A folder that holds the native logs of one agent tool; the machine configuration records one for an agent tool, and an
+adapter can read several that it holds (`claude-code-adapter.md` › Native logs). The files of a session sit in a launch
+folder of a folder of native logs.
+_Italian_: cartella di log nativi
 
 **Retention period**:
 The time after which an agent tool deletes its native logs.

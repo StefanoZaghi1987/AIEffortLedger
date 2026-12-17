@@ -37,12 +37,18 @@ Matching); a category rule such as `mcp__*` → `other` stops the warnings for a
 
 Each adapter reads the folders of native logs that the machine configuration lists for each of its agent tools: setup
 writes there the folders that each agent tool uses on the machine, and the person can add more
-([command-line.md](command-line.md) › Setup). When two folders that the machine configuration records for one agent tool
-hold the same session identifier, the ledger reads the session in the first of the two folders by the order of the list
-of the machine configuration and skips the reading of the later folder, with a warning that names both folders and the
-session, counts the new events of the session for the first folder, and, when the copies of the session differ,
-completes with the exit code for incomplete figures ([command-line.md](command-line.md) › JSON documents). The ledger
-has these adapters:
+([command-line.md](command-line.md) › Setup). A session identifier can be held by more than one folder of one agent
+tool: two folders of native logs that the machine configuration records, two launch folders of one folder of native
+logs, or two folders of native logs below one folder that the machine configuration records as well. When one copy of
+such a session is selected, the ledger reads every copy and keeps one event by event key: a record that two copies give
+is one event, given by the first copy by the order of the list of the machine configuration and then of the folder
+names. Each new event counts for the folder that the machine configuration records for its agent tool and that holds its
+copy; a session with held-back events counts once, for the first of those folders by that order
+([command-line.md](command-line.md) › JSON documents). The ledger compares each pair of copies by their event keys: when
+they give the same events, it warns `ambiguous_session_folder`; when one holds the events of the other, it warns
+nothing; otherwise it warns `session_copies_differ` and completes with the exit code for incomplete figures. Under a key
+that both copies hold, an event whose identifier the adapter makes is one event only when the two copies give the same
+event ([command-line.md](command-line.md) › Exit codes). The ledger has these adapters:
 
 | Adapter (`source`) | Sources | Specification | Phase |
 |---|---|---|---|
@@ -219,8 +225,3 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   To confirm with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
 - How an adapter recognizes sessions that an orchestrator drives, and the session that started them: the native log
   of Claude Code shows no known sign. To specify with a real sample.
-- The new events of a session that two folders of the machine configuration record are counted for the last of the two
-  by the order of the list, although Adapters above and the row of `ambiguous_session_folder`
-  ([command-line.md](command-line.md) › JSON documents) say the first folder; the session is read from the first. To
-  rule with the first item of the To be confirmed of `command-line.md`: one rule for a session that two folders or
-  more hold.
