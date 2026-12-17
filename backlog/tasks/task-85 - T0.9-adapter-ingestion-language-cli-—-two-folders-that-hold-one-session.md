@@ -1,9 +1,10 @@
 ---
 id: TASK-85
 title: 'T0.9: adapter, ingestion, language, cli — two folders that hold one session'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:23'
+updated_date: '2026-12-17 19:33'
 labels: []
 milestone: m-10
 dependencies: []
