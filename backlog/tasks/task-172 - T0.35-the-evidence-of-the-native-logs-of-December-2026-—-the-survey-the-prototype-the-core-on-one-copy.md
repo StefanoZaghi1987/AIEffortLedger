@@ -3,9 +3,10 @@ id: TASK-172
 title: >-
   T0.35: the evidence of the native logs of December 2026 — the survey, the
   prototype, the core on one copy
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17 15:24'
+updated_date: '2026-12-17 16:10'
 labels: []
 milestone: m-10
 dependencies:

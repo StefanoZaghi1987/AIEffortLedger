@@ -3,9 +3,10 @@ id: TASK-173
 title: >-
   T0.36: the projects of Claude — the dated note and the list of the check of
   the owner
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17 15:24'
+updated_date: '2026-12-17 19:12'
 labels: []
 milestone: m-10
 dependencies: []
@@ -36,3 +37,9 @@ Execute Task T0.36 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #1 Each step of Task T0.36 of the plan is done as written
 - [ ] #2 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+FLAG at the review (2026-12-17, session [39c889]): F1. CLAUDE.md Documents says ratios only for docs/research; the plan of this task says names and counts. The note on wt/T0.36 = 98f2683 holds twelve absolute counts of the folders of native logs of the machine. The owner rules: (a) keep the counts and name in the note the allowance of the plan; (b) the three totals and the rest as shares. The task blocks nothing else. Escalations line 1353; X/reports/T0.36-review-1.md. Its three minor findings are fixed in 98f2683.
+<!-- SECTION:NOTES:END -->
