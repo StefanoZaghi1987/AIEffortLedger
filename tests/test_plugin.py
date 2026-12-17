@@ -38,6 +38,7 @@ class TestPluginFiles(unittest.TestCase):
         self.assertEqual(sorted(source), ["path", "ref", "sha", "source", "url"])
         self.assertEqual((market["name"], sorted(market)),
                          ("ai-effort-ledger", ["name", "owner", "plugins"]))
+        self.assertEqual(sorted(market["owner"]), ["name"])
         self.assertTrue(source["url"].startswith("https://github.com/"),
                         "a person without a key on the host installs")
         self.assertRegex(source["sha"], r"^[0-9a-f]{40}$")
