@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${user_config.ledger_command}",
+            "args": ["ingest", "--detach"],
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

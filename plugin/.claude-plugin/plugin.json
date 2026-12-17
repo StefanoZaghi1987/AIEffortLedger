@@ -1,0 +1,13 @@
+{
+  "name": "ai-effort-ledger",
+  "version": "0.1.2.dev0",
+  "description": "At the end of a session of Claude Code, starts an ingestion of the native logs of the machine into the store of the AI Effort Ledger.",
+  "userConfig": {
+    "ledger_command": {
+      "type": "string",
+      "title": "Ledger command",
+      "description": "The command of the ledger that the hook runs at the end of a session: ai-effort-ledger by default; a person whose PATH does not hold the command gives the absolute path of the installed command, which setup shows.",
+      "default": "ai-effort-ledger"
+    }
+  }
+}
