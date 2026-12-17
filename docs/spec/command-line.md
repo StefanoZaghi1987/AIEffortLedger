@@ -100,18 +100,19 @@ on the error, so a redirected run never dies of an output character.
   is 0.
 - **Shares and the parallel ratio** are numbers in JSON (see JSON documents); a table shows them with two decimals, with
   a decimal point in English and a decimal comma in Italian, as a cost.
-- **A report for a person** (Phase 2) has three parts, in this order. The summary ([GLOSSARY.md](../../GLOSSARY.md) ›
-  Summary) gives the answer first. The tables are the evidence: the figures of the person and of each holder, one table
-  for each family of quantities. The method ([GLOSSARY.md](../../GLOSSARY.md) › Method) holds the definition of each
-  quantity at its first use, among them each activity class under its name of today; the sentence that human time and
-  agent time are different quantities; the sensitivity of the human time to the idle gap ([metrics.md](metrics.md) ›
-  Uncertainty); the coverage of the report, that is the machines whose segments the report read and the sentence that
-  work without a native log is not in the report; and what the report does not claim. The figures of the summary and of
-  the method are those of the JSON document of the command: a figure that they name and the document does not hold is
-  added to the document.
+- **A report for a person** (Phase 2), the output of `report timesheet`, `report day`, `report period`, `timesheet
+  show`, and `frozen show`, has three parts, in this order. The summary ([GLOSSARY.md](../../GLOSSARY.md) › Summary)
+  gives the answer first (Phase 2). The tables are the evidence, one table for each family of quantities, with the
+  figures of the person and of each holder (Phase 2). The method ([GLOSSARY.md](../../GLOSSARY.md) › Method) comes last
+  (Phase 2): it holds the definition of each quantity at its first use, among them each activity class under its name of
+  today; the sentence that human time and agent time are different quantities; the sensitivity of the human time to the
+  idle gap ([metrics.md](metrics.md) › Uncertainty); the coverage of the report, that is the machines whose segments the
+  report read and the sentence that work without a native log is not in the report; and what the report does not claim.
+  The figures of the summary and of the method are those of the JSON document of the command (Phase 2): a figure that
+  they name and the document does not hold is added to the document.
 - In the output formats `markdown` and `html` (Phase 2) the warnings, the configuration errors, and the notes are parts
-  of the document, and the command writes none of them on standard error; in `text` they stay where the bullet on
-  standard error puts them.
+  of the document, and the command writes none of them on standard error; in `text` the warnings and the configuration
+  errors go to standard error, as the first bullet says, and the notes stay in the text.
 
 A command asks a question only in `setup` and `purge`, and only when standard input is a terminal. An option gives
 every answer, so a scheduler, a hook, or a script never waits for a person.
@@ -370,8 +371,8 @@ measured human time with manual entries, the agent time of the day with its para
 Beside the agent time of the person, of each project, and of each work item, `report day` shows its parallel ratio
 ([metrics.md](metrics.md) › Agent time), and `timesheet show <day>` shows the parallel ratio of the day beside its
 agent time; the text shows it with two decimals, and no value where the holder has no agent time. The summary of
-`timesheet show <day>` (Phase 2) gives the day, the state of the proposal, and its proposed total beside the total human
-time that the day measures.
+`timesheet show <day>` (Phase 2) gives the day, the state of the day, the total human time of the day, and the sum of
+the proposed values.
 
 `report period` (Phase 2) shows the totals of its period for the person, for each project, for each work item with its
 project, and for the unattributed bucket: the human time of the days of the period added up, as `report timesheet` gives
