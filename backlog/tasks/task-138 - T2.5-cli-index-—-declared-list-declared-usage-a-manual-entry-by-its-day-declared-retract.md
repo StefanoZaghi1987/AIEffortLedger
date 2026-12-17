@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-15 08:42'
+updated_date: '2026-12-17 15:42'
 labels: []
 milestone: m-12
 dependencies:
@@ -39,12 +40,12 @@ Execute Task T2.5 of `docs/plans/phase-2-implementation.md` (Milestone 2); the t
 
 **Spec:** `command-line.md` › Commands (`declared list`: the manual entries without an interval under their `day`; `declared retract`), › JSON documents (`declared list`), › Output (durations and costs in a table); `event-schema.md` › Keys and invariants (the key of an event that a command writes); ADR 0034.
 
-**Covers:** behaviours A2b-16, A2b-17 (the part declared usage; T4.4 adds the estimate); debt —; criteria C5; depends on T2.4a, T2.4, T1.15, T0.14, T0.0a; marks — (O-5: a manual entry without an interval is listed under its `day`).
+**Covers:** behaviours A2b-16, A2b-17 (the part declared usage); debt —; criteria C5; depends on T2.4a, T2.4, T1.15, T0.14, T0.0a; marks — (O-5: a manual entry without an interval is listed under its `day`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Each step of Task T2.5 of the plan is done as written
-- [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2b-16, A2b-17 (the part declared usage; T4.4 adds the estimate); criteria C5
+- [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2b-16, A2b-17 (the part declared usage); criteria C5
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->

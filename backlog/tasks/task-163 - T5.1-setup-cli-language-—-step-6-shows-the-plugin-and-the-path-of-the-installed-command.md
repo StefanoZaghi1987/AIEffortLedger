@@ -6,11 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-15 08:49'
+updated_date: '2026-12-17 15:44'
 labels: []
 milestone: m-15
 dependencies:
   - TASK-110
-  - TASK-162
 documentation:
   - docs/plans/phase-2-implementation.md
   - docs/spec/command-line.md
@@ -38,7 +38,7 @@ Execute Task T5.1 of `docs/plans/phase-2-implementation.md` (Milestone 5); the t
 
 **Spec:** `command-line.md` › Setup (the paragraph that starts "From the release that ends Phase 2"), › JSON documents (`setup`); `ingestion.md` › Frequency (the hook and its option `ledger_command`); `architecture.md` › Release; ADR 0026.
 
-**Covers:** behaviours A2b-44; debt —; criteria C7, P1-9; depends on T0.34, T4.5; marks —.
+**Covers:** behaviours A2b-44; debt —; criteria C7, P1-9; depends on T0.34; marks —.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

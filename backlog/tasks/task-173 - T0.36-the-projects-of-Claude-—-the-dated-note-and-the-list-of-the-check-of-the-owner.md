@@ -1,0 +1,38 @@
+---
+id: TASK-173
+title: >-
+  T0.36: the projects of Claude — the dated note and the list of the check of
+  the owner
+status: To Do
+assignee: []
+created_date: '2026-12-17 15:24'
+labels: []
+milestone: m-10
+dependencies: []
+documentation:
+  - docs/plans/phase-2-implementation.md
+  - docs/spec/product.md
+  - docs/spec/claude-code-adapter.md
+  - docs/spec/ingestion.md
+  - GLOSSARY.md
+  - CLAUDE.md
+modified_files:
+  - docs/research/claude-projects-2026-12.md
+ordinal: 17300
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Execute Task T0.36 of `docs/plans/phase-2-implementation.md` (Milestone 0); the title of this task is the heading of the task in the plan without its code marks. The plan holds the steps, the tests, the interfaces and the files of the task, and wins over this text; `## Global Constraints` and `## Execution` of the plan hold.
+
+**Spec:** `product.md` › Phase 2 › Problem (work that leaves no native log on the machine stays out of each figure until the person declares it; a session that runs on a machine of the person counts, whatever device drives it and whatever starts it), › Non-goals (no network access: the ledger opens no connection in any phase); `claude-code-adapter.md` › Native logs (the folders of native logs and the session files that the adapter reads); `ingestion.md` › Frequency (the hook of Phase 3); `GLOSSARY.md` › Session, › Machine, › Project (a project of Claude, a conversation with threads at claude.ai, is not a project of the ledger), › Adapter; the handbook of Claude Code as it was fetched on 2026-12-17 (Projects, Remote Control, cloud sessions), quoted with its date; `CLAUDE.md` › Documents, › Privacy; D41.
+
+**Covers:** behaviours —; debt —; criteria —; depends on D41 (nothing that is not on `HEAD`: the note reads the pages of the specification and the three pages of the handbook as they were fetched); marks [master] (the master of the execution with a helper subagent; the task blocks nothing — its check is not a gate, and its result goes to the card of M0).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Each step of Task T0.36 of the plan is done as written
+- [ ] #2 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
+<!-- AC:END -->

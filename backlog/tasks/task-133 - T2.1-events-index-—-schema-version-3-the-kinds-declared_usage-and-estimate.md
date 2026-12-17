@@ -1,9 +1,10 @@
 ---
 id: TASK-133
-title: 'T2.1: events, index — schema version 3: the kinds declared_usage and estimate'
+title: 'T2.1: events, index — schema version 3: the kind declared_usage'
 status: To Do
 assignee: []
 created_date: '2026-12-15 08:41'
+updated_date: '2026-12-17 15:42'
 labels: []
 milestone: m-12
 dependencies:
@@ -14,8 +15,7 @@ documentation:
   - docs/spec/event-schema.md
   - docs/spec/architecture.md
   - docs/adr/0023-event-keys-come-from-source-facts-and-the-schema-only-grows.md
-  - >-
-    docs/adr/0029-an-estimate-is-an-event-so-its-instant-shows-that-it-precedes-the-work.md
+  - docs/adr/0035-no-estimate-is-recorded-a-work-item-is-read-not-forecast.md
 modified_files:
   - src/ai_effort_ledger/events.py
   - tests/test_events.py
@@ -29,9 +29,9 @@ ordinal: 13300
 <!-- SECTION:DESCRIPTION:BEGIN -->
 Execute Task T2.1 of `docs/plans/phase-2-implementation.md` (Milestone 2); the title of this task is the heading of the task in the plan without its code marks. The plan holds the steps, the tests, the interfaces and the files of the task, and wins over this text; `## Global Constraints` and `## Execution` of the plan hold.
 
-**Spec:** `event-schema.md` › Fields (the rows `schema_version`, `duration`, `human_time` and `agent_time`, `cost`, `list_price_cost`, `work_item_type`, `size_class`, `ai_mode`), › Encoding, › Keys and invariants (the last two bullets: what a declared usage holds, and the companion fields); `architecture.md` › Local index; ADR 0023, ADR 0029.
+**Spec:** `event-schema.md` › Kinds (the row `declared_usage`), › Fields (the rows `schema_version`, `duration`, `cost`, `currency`), › Encoding ("`3` for declared usage and for a manual entry without an interval"), › Keys and invariants (the bullet that begins "A declared usage (Phase 2) holds at least one of", and the bullet of the companion fields); `architecture.md` › Local index; ADR 0023, ADR 0035.
 
-**Covers:** behaviours A2b-49, A2b-50, A2c-19; debt Q-53 (the half of the reader); criteria C6; depends on T0.2, T0.16, D10, D17, D19; marks —.
+**Covers:** behaviours A2b-49, A2b-50, A2c-19; debt Q-53 (the half of the reader); criteria C6; depends on T0.2, T0.16, D10, D17, D38; marks —.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

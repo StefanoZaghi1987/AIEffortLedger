@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-15 08:49'
+updated_date: '2026-12-17 15:44'
 labels: []
 milestone: m-15
 dependencies:
@@ -19,7 +20,6 @@ dependencies:
   - TASK-151
   - TASK-152
   - TASK-159
-  - TASK-162
 documentation:
   - docs/plans/phase-2-implementation.md
   - docs/spec/command-line.md
@@ -41,7 +41,7 @@ Execute Task T5.2 of `docs/plans/phase-2-implementation.md` (Milestone 5); the t
 
 **Spec:** `command-line.md` › JSON documents (the table of Phase 2 and the paragraph after it), › Exit codes; `configuration.md` › Matching (the work-item rule); `product.md` › Phase 2 (criterion 6); `architecture.md` › Tests (report tests, fixture stores); ADR 0033.
 
-**Covers:** behaviours A2b-09; debt —; criteria C6; depends on T5.1, T1.1, T1.4b, T1.8, T1.10, T1.14, T2.12, T2.16, T2.17, T4.2, T4.5, D31; marks —.
+**Covers:** behaviours A2b-09; debt —; criteria C6; depends on T5.1, T1.1, T1.4b, T1.8, T1.10, T1.14, T2.12, T2.16, T2.17, T4.2, D31; marks —.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
