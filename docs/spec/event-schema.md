@@ -235,3 +235,8 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   session is tested yet. To specify with a real sample.
 - Which source has precedence for each kind when two sources record the same session (for example hooks for human
   signals, native logs for token usage). To specify with the first source other than native logs (Phase 3).
+- Which copy is the one of "the agent that the record names" (Keys and invariants) when a record of the person sits in
+  the file of the main agent without `agentId` and in the file of a subagent with it: the adapter keeps the copy with
+  `agentId`, so the event is the `parent` notification of the subagent and the prompt of the main agent is lost. Found
+  by the validation of December 2026 on records of a format without `origin`. To specify with the format of Claude
+  Code that writes such copies.
