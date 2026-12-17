@@ -3,9 +3,10 @@ id: TASK-108
 title: >-
   T0.32: tests of ingestion — the copy under the lock, no event of the hook, the
   settle time
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:34'
+updated_date: '2026-12-16 20:40'
 labels: []
 milestone: m-10
 dependencies:
