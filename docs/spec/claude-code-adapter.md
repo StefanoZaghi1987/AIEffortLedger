@@ -271,3 +271,10 @@ A result with `is_error` gets no size counters, because the edit changed no file
   `turnOrigin` says `peer` or `task_notification`. To rule: the event of a `user` record that has no `origin` and whose
   `turnOrigin` is not `human`: a prompt, or a notification with `input_origin` `peer` or `task_notification`. To
   specify with a survey of the values of the two keys, by value names only.
+- The answer of a question, counted twice. Two rows of the table of Records and events match the record of the
+  `tool_result` of an `AskUserQuestion` call, which carries a `permissionDecision.source` that starts with `user`:
+  the row of a `tool_result` of `AskUserQuestion` or `ExitPlanMode`, and the row of a `tool_result` in a `user`
+  record whose `permissionDecision.source` starts with `user`. The core follows the two: one call gives two
+  `decision` events and two `decision_request` events, where the prototype counts one decision. To rule: which row
+  gives the event of the answer of a question, so that one call gives one decision and one decision request. To
+  specify with a validation of the core against the prototype on a real sample.
