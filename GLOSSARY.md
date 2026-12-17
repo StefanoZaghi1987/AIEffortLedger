@@ -649,8 +649,9 @@ _Italian_: versione di formato
 ## Attribution
 
 **Project**:
-A body of work to which effort is attributed, such as a product or a contract; identity rules resolve it, and by
-default one repository is one project.
+A body of work to which effort is attributed, such as a product or a contract; identity rules resolve it, and by default
+one repository is one project. A project of Claude (a conversation with threads at claude.ai) is not a project of the
+ledger.
 _Italian_: progetto
 
 **Project identifier**:
@@ -851,6 +852,26 @@ The part of a report that tells how it was computed: the version of the ledger, 
 (identity rules, category rules, work-item rules), the dated facts, the configuration errors, and the state of the
 store that it read; a frozen report keeps it with the figures.
 _Italian_: traccia del report
+
+**Summary**:
+The first part of a report for a person (Phase 2): a short text that gives the answer first — the period or the day, and
+for the person the figures that the report computes —, then, each in one sentence, the warnings and the configuration
+errors that leave a figure incomplete, unknown, or provisional. It never gives one figure in hours, and it never adds
+human time and agent time. A reader who stops after the summary is not misled.
+_Italian_: riepilogo
+
+**Method**:
+The last part of a report for a person (Phase 2): the definition of each quantity of the report at its first use, in the
+words of this glossary; the sentence that human time and agent time are different quantities; the sensitivity of the
+human time to the idle gap; the coverage of the report, that is the machines whose segments the report read and the
+sentence that work without a native log is not in the report; and what the report does not claim.
+_Italian_: metodo
+
+**Output format**:
+The form in which a command writes a report for a person: `text`, `markdown`, or `html` (Phase 2). The option `--format`
+chooses it, and `text` is the value in use when the option is absent. The JSON document of `--json` is not an output
+format.
+_Italian_: formato di output
 
 **Effort**:
 The human time, agent time, blocked time, calendar time, token usage, and cost of a work item, reported as separate

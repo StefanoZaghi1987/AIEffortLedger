@@ -33,6 +33,11 @@ Report parameters are options of the commands that compute figures: `--idle-gap`
 `--stale-limit`, `--headless-prompts yes|no`, and `--timesheet-granularity`; `--first-day-of-week` joins them in
 Phase 2; an option overrides the person configuration for one command ([configuration.md](configuration.md) › Order).
 
+`report timesheet`, `report day`, `report period`, and `frozen show` take `--format text|markdown|html` (Phase 2), which
+chooses the output format ([GLOSSARY.md](../../GLOSSARY.md) › Output format); `text` is the value in use when the option
+is absent; and `--format` with `--json` stops the command with arguments that do not go together, the exit code for
+wrong use (see Exit codes).
+
 Values in options:
 
 - a duration uses the format of [configuration.md](configuration.md) › Format (`"1h30min"`), or `H:MM`;
@@ -58,6 +63,7 @@ Values in options:
 - the token usage of declared usage (Phase 2) is `<token category>=<whole number>`;
 - the first day of the week (Phase 2) is the name of a day in English or in Italian, with or without its accent, without
   regard to case (`monday`, `lunedì`); in JSON it is the ISO 8601 number of the day, 1 (Monday) to 7 (Sunday);
+- an output format (Phase 2) is `text`, `markdown`, or `html`;
 - a period and every range of days in an option includes both end days;
 - a value of the form `<left>=<right>` splits at its first `=` when its right part is free text, such as the folder of
   `--native-logs` and the text of a label (Phase 2). It splits at its last `=` when its left part is free text, such as
@@ -94,6 +100,18 @@ on the error, so a redirected run never dies of an output character.
   is 0.
 - **Shares and the parallel ratio** are numbers in JSON (see JSON documents); a table shows them with two decimals, with
   a decimal point in English and a decimal comma in Italian, as a cost.
+- **A report for a person** (Phase 2) has three parts, in this order. The summary ([GLOSSARY.md](../../GLOSSARY.md) ›
+  Summary) gives the answer first. The tables are the evidence: the figures of the person and of each holder, one table
+  for each family of quantities. The method ([GLOSSARY.md](../../GLOSSARY.md) › Method) holds the definition of each
+  quantity at its first use, among them each activity class under its name of today; the sentence that human time and
+  agent time are different quantities; the sensitivity of the human time to the idle gap ([metrics.md](metrics.md) ›
+  Uncertainty); the coverage of the report, that is the machines whose segments the report read and the sentence that
+  work without a native log is not in the report; and what the report does not claim. The figures of the summary and of
+  the method are those of the JSON document of the command: a figure that they name and the document does not hold is
+  added to the document.
+- In the output formats `markdown` and `html` (Phase 2) the warnings, the configuration errors, and the notes are parts
+  of the document, and the command writes none of them on standard error; in `text` they stay where the bullet on
+  standard error puts them.
 
 A command asks a question only in `setup` and `purge`, and only when standard input is a terminal. An option gives
 every answer, so a scheduler, a hook, or a script never waits for a person.
@@ -173,10 +191,10 @@ warning `installed_command_not_found`.
 | `declared add usage --project <project> --tool <agent tool>` with `--work-item`, `--from <instant> --to <instant>` or `--day <day>`, `--duration <duration>`, `--model <model identifier>`, `--tokens <token usage>` (repeatable; only with `--model`), `--cost <decimal> --currency <currency>`, `--label <label>` (repeatable), and `--note`, and at least one of `--duration`, `--tokens`, and `--cost` (Phase 2) | write declared usage; `--tokens` without `--model`, and `--cost` or `--currency` without the other, stop the command with a wrong value; `--day` gives the interval from the start of that local day to the start of the next one, and without an interval the usage belongs to the local day of its writing ([metrics.md](metrics.md) › Declared values); with `--project -`, the usage belongs to the unattributed bucket, and `--work-item` with `--project -` stops the command with a missing argument that names `--project` |
 | `declared list <day>` | list the manual entries with an interval, annotations, declared usage (Phase 2), and retractions whose `timestamp` is in that local day, and the timesheet confirmations and the manual entries without an interval (Phase 2) whose `day` is that day, with their `event_uid`; declared usage stays under the day of its writing, also when `--day` gives its interval |
 | `declared retract <event_uid>` | write a retraction of a manual entry, an annotation, a timesheet confirmation, declared usage (Phase 2), or a retraction, by the `event_uid` that `declared list` shows; a retraction of a retraction brings the event back; an `event_uid` of another kind, such as a purge, stops the command with the exit code for wrong use |
-| `report timesheet --from <day> --to <day>` with `--freeze` and `--note` | the daily timesheet of a period (see Reports); with `--freeze`, also keep it as a frozen report (see Frozen reports) |
-| `report day <day>` with `--freeze` and `--note` | human time, agent time and its parallel ratio, blocked time, and activity classes of a day, for the person, each project, and each work item; with `--freeze`, also keep it as a frozen report |
-| `report period --from <day> --to <day> \| --week <day> \| --month <month>` with `--by-label <label key>`, `--freeze`, and `--note` (Phase 2) | the totals of a period for the person, each project, and each work item (see Reports); `--by-label` takes a label key of the allow-list of the person configuration as it is now, and another key stops the command with a wrong value; `--week` gives the week that holds the day, from the first day of the week; with `--freeze`, also keep it as a frozen report |
-| `frozen list`, `frozen show <id>`, `frozen remove <id>` | list the frozen reports; show one with its differences against a report of now; remove one (see Frozen reports) |
+| `report timesheet --from <day> --to <day>` with `--freeze`, `--note`, and `--format` (Phase 2) | the daily timesheet of a period (see Reports); with `--freeze`, also keep it as a frozen report (see Frozen reports) |
+| `report day <day>` with `--freeze`, `--note`, and `--format` (Phase 2) | human time, agent time and its parallel ratio, blocked time, and activity classes of a day, for the person, each project, and each work item; with `--freeze`, also keep it as a frozen report |
+| `report period --from <day> --to <day> \| --week <day> \| --month <month>` with `--by-label <label key>`, `--freeze`, `--note`, and `--format` (Phase 2) | the totals of a period for the person, each project, and each work item (see Reports); `--by-label` takes a label key of the allow-list of the person configuration as it is now, and another key stops the command with a wrong value; `--week` gives the week that holds the day, from the first day of the week; with `--freeze`, also keep it as a frozen report |
+| `frozen list`, `frozen show <id>` with `--format` (Phase 2), `frozen remove <id>` | list the frozen reports; show one with its differences against a report of now; remove one (see Frozen reports) |
 | `config show` | show the value of each parameter and dated fact with the layer that gives it, and every configuration error that the person configuration gives alone; a rule conflict needs an event that the two rules match, so the reports show it |
 | `config add <entry> <options>` | append an entry to the person configuration (see Configuration entries) |
 | `ingest` with `--detach` | run an ingestion; show the number of new events of each folder of native logs; with `--detach` (Phase 3), start a copy of the command without `--detach` that is fully detached with the means of the standard library — a new process session on macOS and Linux, a detached process without a console on Windows, started through the GUI launcher when it is beside the command — with the machine-local data folder as its working folder, and return at once, showing that the ingestion runs in the background; with `--detach`, the JSON document of the command and that of its copy go to the file `last_detached.json` of the folder of the store in the machine-local data folder, each in place of the last; a copy that the operating system refuses to start stops the command with exit code 1 and names the error; the command checks, before it starts the copy, what every command that writes checks, so a machine without setup or a development version stops with `setup_required` or `development_version` and no copy starts; a machine where the ledger finds no absolute path of the installed command stops with `installed_command_not_found` and no copy starts; the copy takes the lock as every ingestion does, and the hook of the plugin runs it ([ingestion.md](ingestion.md) › Frequency) |
@@ -325,7 +343,9 @@ Every command that shows the human time of a day — `report timesheet`, `report
 the share of human signals of unknown invocation and, for a measured day, the human time at idle gaps of 5, 10, and 15
 minutes and at the idle gap in use ([metrics.md](metrics.md) › Uncertainty); each project and work item shows the share
 of its human time and of its agent time that rests on an inferred repository identity. The command writes its warnings
-and configuration errors before it writes the table.
+and configuration errors before it writes the table. The summary of `report timesheet` (Phase 2) gives the period, the
+number of its measured days and of its declared days, and the human time of the period, which is that of its days added
+up, as `report period` gives it.
 
 `report day` shows, for the person, for each project, and for each work item, the measured human time with manual
 entries, on a measured day and on a declared day alike: on a measured day it is the human time of the day, and on a
@@ -344,11 +364,14 @@ into whole seconds, the report divides the whole seconds of that human time, les
 and person only, and for the person the whole seconds that remain of the day among unattended, blocked, and idle, with
 the largest-remainder method ([metrics.md](metrics.md) › Declared values), between equal remainders to the class that
 comes first in the table of the activity classes; the unattended and the blocked of a project or work item are rounded
-each alone.
+each alone. The summary of `report day` (Phase 2) gives the day, its state, the total human time of the person, the
+measured human time with manual entries, the agent time of the day with its parallel ratio, and the blocked time.
 
 Beside the agent time of the person, of each project, and of each work item, `report day` shows its parallel ratio
 ([metrics.md](metrics.md) › Agent time), and `timesheet show <day>` shows the parallel ratio of the day beside its
-agent time; the text shows it with two decimals, and no value where the holder has no agent time.
+agent time; the text shows it with two decimals, and no value where the holder has no agent time. The summary of
+`timesheet show <day>` (Phase 2) gives the day, the state of the proposal, and its proposed total beside the total human
+time that the day measures.
 
 `report period` (Phase 2) shows the totals of its period for the person, for each project, for each work item with its
 project, and for the unattributed bucket: the human time of the days of the period added up, as `report timesheet` gives
@@ -361,7 +384,8 @@ source and currency, with a total for each currency, which for a project or a wo
 subscription or the cost of its outputs that a metered cost source pays ([metrics.md](metrics.md) › Cost); and the share
 of the human time and of the agent time that rests on an inferred repository identity, and the share of human signals of
 unknown invocation. When the first day of the week is Monday and the period is one whole week, from Monday to Sunday, as
-`--week` gives it, it also shows the ISO 8601 week, such as `2026-W01`.
+`--week` gives it, it also shows the ISO 8601 week, such as `2026-W01`. The summary of `report period` (Phase 2) gives
+the period and, for the person, each figure that the report computes for the person, as its tables show it.
 
 The text of `report period` is built from tables, one for each family of quantities, and each table has a row for the
 person, then a row for each project, then a row for each work item with its project, and the unattributed bucket last;
@@ -413,24 +437,25 @@ version of the ledger of the frozen report does not compute. A `report period` h
 only with the latest frozen `report period` of the same first and last day, and a report of another command does not
 compare with a frozen `report period`. `frozen show` of a frozen `report period` computes the report of now on the
 `from` and the `to` of its document, grouped by its `label_key` when the allow-list still holds that key; otherwise it
-stops with a wrong value that names `label_key` and the key. The differences of a work item are keyed by its project and
-its identifier; a work item of a frozen report that holds no `project` matches the work item of now with the same
+stops with a wrong value that names `label_key` and the key. The summary of `frozen show` (Phase 2) is that of the
+frozen report, beside its differences against a report of now. The differences of a work item are keyed by its project
+and its identifier; a work item of a frozen report that holds no `project` matches the work item of now with the same
 identifier when only one project holds that identifier in that day. `changed` also shows the version of the ledger when
 the two report records differ in it, and leaves out the language, which changes no figure. `changed` compares only the
 members that both report records hold: a member that the report record of an earlier version does not hold, such as the
-first day of the week in a frozen report of 0.1.1, is not a change. `frozen remove <id>` deletes
-the file of a frozen report. The identifier of a frozen report is one file name below the frozen folder of a machine —
-text that holds no `/` and no `\` and is neither empty nor `.` nor `..` — so a word of another shape stops `frozen
-remove` as a wrong value. Only the machine that wrote the file removes it, because each file of the store has one
-writer; on another machine the command stops with exit code 1 and names the machine that wrote it. A frozen report of a
-machine that no longer exists stays: no command removes it, and the person deletes its file,
-`frozen/<machine>/<id>.json` of the store folder, by hand. A file of a frozen report that the ledger cannot read as one
-stops every command that reads the frozen reports with exit code 1 and names the file; `frozen remove` reads no file, so
-it removes such a file too. `frozen show` stops with exit code 1 when the frozen report is of a command that the version
-of the ledger does not know. A version reads as one the frozen report of a command that it does not know, such as
-`report period` for versions 0.1.0 and 0.1.1, while each key of the document whose name it knows — `person`, `projects`,
-`work_items`, and `record` among them — has the kind that it gives to that key, and while the document holds neither
-`differences` nor `changed`. A version that adds a command keeps both conditions.
+first day of the week in a frozen report of 0.1.1, is not a change. `frozen remove <id>` deletes the file of a frozen
+report. The identifier of a frozen report is one file name below the frozen folder of a machine — text that holds no `/`
+and no `\` and is neither empty nor `.` nor `..` — so a word of another shape stops `frozen remove` as a wrong value.
+Only the machine that wrote the file removes it, because each file of the store has one writer; on another machine the
+command stops with exit code 1 and names the machine that wrote it. A frozen report of a machine that no longer exists
+stays: no command removes it, and the person deletes its file, `frozen/<machine>/<id>.json` of the store folder, by
+hand. A file of a frozen report that the ledger cannot read as one stops every command that reads the frozen reports
+with exit code 1 and names the file; `frozen remove` reads no file, so it removes such a file too. `frozen show` stops
+with exit code 1 when the frozen report is of a command that the version of the ledger does not know. A version reads as
+one the frozen report of a command that it does not know, such as `report period` for versions 0.1.0 and 0.1.1, while
+each key of the document whose name it knows — `person`, `projects`, `work_items`, and `record` among them — has the
+kind that it gives to that key, and while the document holds neither `differences` nor `changed`. A version that adds a
+command keeps both conditions.
 
 ## JSON documents
 

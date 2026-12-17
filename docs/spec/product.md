@@ -112,9 +112,11 @@ install; every other open point of Phase 2 closes at the start of Phase 2.
 
 **Problem.** After Phase 1, the person sees the effort of one day at a time and no cost: they cannot see the effort and
 the cost of a project over a week, a month, or a period of their choice, nor the part of a subscription that each
-project uses. Work in an agent tool that leaves no native log on the machine, such as a cloud session or a web chat,
-stays out of each figure until the person declares it (ADR 0025). And the person cannot see the effort and the cost of
-one client or of one kind of work, which are not projects or work items.
+project uses. Work in an agent tool that leaves no native log on the machine, such as a cloud session, a web chat, a
+thread of a project of Claude, and its coordinating conversation, stays out of each figure until the person declares it
+(ADR 0025). A session that runs on a machine of the person counts, whatever device drives it and whatever starts it
+(Phase 2). And the person cannot see the effort and the cost of one client or of one kind of work, which are not
+projects or work items.
 
 **Scope.** The content of Phase 2 in the table of Phases, and the part of a later phase that is built beside it.
 The first tasks of Phase 2 complete the contract of Phase 1 where the specifications state more than the code of Phase 1
