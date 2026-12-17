@@ -3,10 +3,10 @@ id: TASK-108
 title: >-
   T0.32: tests of ingestion — the copy under the lock, no event of the hook, the
   settle time
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
-updated_date: '2026-12-17 20:22'
+updated_date: '2026-12-17 21:25'
 labels: []
 milestone: m-10
 dependencies:
@@ -42,4 +42,6 @@ Execute Task T0.32 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 
 <!-- SECTION:NOTES:BEGIN -->
 Landed on feat-phase-2-implementation by the commit 'Task T0.32: ...' (squash of 3 commit(s)). Review: APPROVED round 1, 0 findings; 1127 OK on 3.13, 3.11 and WSL. After the merge: suite 1127 tests OK; style exit 0.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.32: ...' (squash of 3 commit(s)). Review: fix round: APPROVED on the measures in round 2; finding 1 fixed (sysconfig scripts); finding 2 (docstring) applied in the words of the reviewer, round 3. After the merge: suite 1153 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

@@ -16,6 +16,8 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import sysconfig
 import tempfile
 import unittest
 import zlib
@@ -454,9 +456,33 @@ def copy_fixture(name: str, folder: Path, cwd: Path) -> Path:
 
 def adapters_for_tests(home: Path) -> ClaudeCodeAdapter:
     """The adapter of Claude Code whose managed settings file is in the temporary home: every
-    test that ingests or builds a context passes the home of its temporary folder, so that no
-    test reads the managed settings file of the machine that runs the tests."""
+    test that ingests or builds a context passes the home of its temporary folder, and every
+    child process of the ledger takes the same file in its own home (`CHILD_MAIN`), so that
+    no test reads the managed settings file of the machine that runs the tests."""
     return ClaudeCodeAdapter(managed_file=home / "managed-settings.json")
+
+
+CHILD_MAIN = '''\
+import sys
+from pathlib import Path
+
+from ai_effort_ledger.adapters.claude_code import ClaudeCodeAdapter
+from ai_effort_ledger.cli import _running_context, main
+
+adapters = (ClaudeCodeAdapter(managed_file=Path.home() / "managed-settings.json"),)
+raise SystemExit(main(sys.argv[1:], _running_context()._replace(adapters=adapters)))
+'''
+"""The source of a child process of the ledger: one run of `main` on the words that follow
+it, with the context of the running process and the adapter of `adapters_for_tests` on the
+home of the child, which the test gives in `HOME` and `USERPROFILE`."""
+
+
+def child_path() -> str:
+    """The PATH of a child process of the ledger: the folder where an install of the tree under
+    test into the interpreter of the tests writes its command (`sysconfig` › scripts), before
+    the PATH of the tests, so that the child finds that command before any other that the
+    machine holds."""
+    return os.pathsep.join([sysconfig.get_path("scripts"), os.environ.get("PATH", "")])
 
 
 SCENARIO_PARAMETERS = MetricsParameters(

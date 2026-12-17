@@ -1593,16 +1593,8 @@ class TestOptionsBeforeTheParse(unittest.TestCase):
                 self.assertTrue(stderr.getvalue().startswith("error: "))
 
 
-# The child of the probes of the outputs and of the installed command: one run of the
-# ledger, or of its context, in a second process, as a scheduler or a redirection holds it.
-_UTF8_CHILD = '''\
-import sys
-
-from ai_effort_ledger.cli import main
-
-raise SystemExit(main(sys.argv[1:]))
-'''
-
+# The child of the probe of the installed command: the context of the ledger in a second
+# process, as a scheduler or a redirection holds it.
 _EXECUTABLE_CHILD = '''\
 import sys
 
@@ -1636,15 +1628,16 @@ def child_environ(world: World) -> dict[str, str]:
 def run_child(words: list[str], environ: Mapping[str, str], out: Path,
               cwd: Path | None = None,
               stdin: int | None = None) -> subprocess.CompletedProcess:
-    """One run of the child in a second process, whose standard output is the file that
+    """One run of the ledger in a second process, whose standard output is the file that
     `out` holds, whose working directory is the one given, and whose streams the variable
     `PYTHONIOENCODING` forces to cp1252, as a redirection on a machine of the Windows code
     page holds them; the environment of the child is the one given over the environment of
     the tests. Its standard input is the one of the tests, or the one that `stdin` names, as
-    `subprocess.DEVNULL`."""
+    `subprocess.DEVNULL`; its PATH is `support.child_path()`."""
     with out.open("wb") as stdout:
-        return subprocess.run([sys.executable, "-I", "-c", _UTF8_CHILD, *words],
-                              env={**os.environ, **environ, "PYTHONIOENCODING": "cp1252"},
+        return subprocess.run([sys.executable, "-I", "-c", support.CHILD_MAIN, *words],
+                              env={**os.environ, **environ, "PYTHONIOENCODING": "cp1252",
+                                   "PATH": support.child_path()},
                               cwd=None if cwd is None else str(cwd),
                               stdin=stdin, stdout=stdout, stderr=subprocess.PIPE,
                               check=False)
@@ -1671,8 +1664,11 @@ class TestUtf8Outputs(unittest.TestCase):
         settle([support.session_file(logs, "session-one")])
         set_up(world, world.store, recorded=str(world.store), logs=[logs])
         stdout, stderr = io.StringIO(), io.StringIO()
+        # on the real clock, as the child: an ingestion at `NOW` would leave a gap that
+        # outgrows the retention period with the calendar, and warn `lost_events`
+        real = build_context(world)._replace(now=datetime.now(timezone.utc))
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            self.assertEqual(main(["ingest"], build_context(world)), 0)
+            self.assertEqual(main(["ingest"], real), 0)
         return world, logs
 
     def test_the_child_finds_the_machine_folder_of_the_parent_on_every_system(self) -> None:
@@ -1747,7 +1743,9 @@ class TestRecordedStore(unittest.TestCase):
 
     def _environ(self, base: Path, home: Path) -> dict[str, str]:
         """The environment of the children of the probe: the data folders and the home of
-        the person inside `base`, so no child reads the machine that runs the tests."""
+        the person inside `base`, so no child reads the data or the home of the person on the
+        machine that runs the tests (the installation identifier and the time zone of the
+        system stay those of the machine)."""
         return {DEVELOPMENT_VARIABLE: "1",
                 "LOCALAPPDATA": str(base / "app-data"),
                 "XDG_STATE_HOME": str(base / "state"),
@@ -7029,8 +7027,9 @@ class TestNoTerminal(unittest.TestCase):
     def _child_environ(self, base: Path, world: World) -> dict[str, str]:
         """The environment of the children: the one of the world, the folder of the
         application data inside the temporary folder, and the folder of configuration of
-        Claude Code inside the home of the world, so that no child reads a folder of the
-        machine that runs the tests."""
+        Claude Code inside the home of the world, so that no child reads a folder of data or
+        of configuration of the machine that runs the tests (the installation identifier and
+        the time zone of the system stay those of the machine)."""
         return {**child_environ(world), "APPDATA": str(base / "app-data" / "roaming"),
                 "CLAUDE_CONFIG_DIR": str(world.home / ".claude")}
 

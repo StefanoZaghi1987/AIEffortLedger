@@ -63,10 +63,10 @@ def _start_copy(world: support.World) -> subprocess.Popen:
     the copy. Its standard input is the null device, so that it reads no terminal, and its
     console, where it gets one, has no window."""
     environ = {**os.environ, **support.world_environ(world.home), "HOME": str(world.home),
-               "USERPROFILE": str(world.home), DETACHED_VARIABLE: "1"}
-    script = ("import sys; from ai_effort_ledger.cli import main; "
-              "sys.exit(main(['ingest', '--store', sys.argv[1]]))")
-    return subprocess.Popen([sys.executable, "-I", "-c", script, str(world.store)],
+               "USERPROFILE": str(world.home), "PATH": support.child_path(),
+               DETACHED_VARIABLE: "1"}
+    return subprocess.Popen([sys.executable, "-I", "-c", support.CHILD_MAIN, "ingest",
+                             "--store", str(world.store)],
                             env=environ, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, creationflags=_NO_WINDOW)
 
