@@ -240,3 +240,8 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   no rule for a reading that names none. The code counts each event of such a reading for the first copy of its
   session, in the order of the reading (`ingestion/run.py` › `_ingest`); the adapter of Claude Code names a copy of
   each event of its reading. To decide: the page states the rule, or it stays in the code.
+- A `config` with a line that git refuses (Repository identity): the page says that the ledger reads the remote URL from
+  its `config` and says nothing of a file that git does not read. Git refuses the whole file (`fatal: bad config line`);
+  the reader skips the line it cannot read and reads the other remotes, so the repository takes a remote identity where
+  git gives none (`repository/discovery.py` › `_read_remotes`). To decide: the page says it, or the reader reads no
+  remote of a file that git refuses.
