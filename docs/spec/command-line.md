@@ -564,3 +564,9 @@ message of `frozen_other_machine`. `setup` and `machine label` show the machine 
 the store holds one. A document keeps the identifier under `machine`. A label that is blank counts as no label. Store
 metadata that the ledger cannot read counts as no label too, and the command warns `machine_label_unreadable` once for
 each such file; in that case, the stop error `frozen_other_machine` names the identifier and carries no warning.
+
+## To be confirmed
+
+- Whether `schedule show` stops with `installed_command_not_found` wherever the ledger finds no absolute path of the
+  installed command, as the row of `schedule show|create|remove` in JSON documents says, or only where only cron
+  exists, as Exit codes says and the code does: two sentences of this page differ (the review of milestone M0).
