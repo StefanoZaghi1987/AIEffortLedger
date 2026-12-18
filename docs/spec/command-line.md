@@ -503,7 +503,7 @@ of Phase 1 are:
 | `native_log_gone` | a file of a session that the agent tool deleted between the selection and the read; it gives no event |
 | `ambiguous_folder` | the machine configuration records one folder of native logs for a second agent tool of one adapter, or a second time for the same tool; the ledger reads it once, for the first of the recordings |
 | `ambiguous_session_folder` | two folders of one agent tool hold the same session identifier in copies that give the same events; the ledger keeps one event by event key ([ingestion.md](ingestion.md) › Adapters) |
-| `session_copies_differ` | two folders of one agent tool hold the same session identifier in copies that differ: each holds events that the other lacks, or they give two different events under one identifier that the adapter makes; the ledger keeps the events of both, one by event key; the figures are not complete (exit code 3) |
+| `session_copies_differ` | two folders of one agent tool hold the same session identifier in copies of which neither is behind the other ([ingestion.md](ingestion.md) › Adapters); the ledger keeps one event by event key; the figures are not complete (exit code 3) |
 
 The codes of Phase 2 are:
 

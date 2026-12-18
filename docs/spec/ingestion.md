@@ -40,15 +40,18 @@ writes there the folders that each agent tool uses on the machine, and the perso
 ([command-line.md](command-line.md) › Setup). A session identifier can be held by more than one folder of one agent
 tool: two folders of native logs that the machine configuration records, two launch folders of one folder of native
 logs, or two folders of native logs below one folder that the machine configuration records as well. When one copy of
-such a session is selected, the ledger reads every copy and keeps one event by event key: a record that two copies give
-is one event, given by the first copy by the order of the list of the machine configuration and then of the folder
-names. Each new event counts for the folder that the machine configuration records for its agent tool and that holds its
-copy; a session with held-back events counts once, for the first of those folders by that order
-([command-line.md](command-line.md) › JSON documents). The ledger compares each pair of copies by their event keys: when
-they give the same events, it warns `ambiguous_session_folder`; when one holds the events of the other, it warns
-nothing; otherwise it warns `session_copies_differ` and completes with the exit code for incomplete figures. Under a key
-that both copies hold, an event whose identifier the adapter makes is one event only when the two copies give the same
-event ([command-line.md](command-line.md) › Exit codes). The ledger has these adapters:
+such a session is selected, the ledger reads every copy and keeps one event by event key. Under one key, the copy that
+reads more records of the native log for that event gives it, and a record counts for every event to which it gives a
+field, such as the result of a tool call for its call and the result that links a subagent for the events of that
+subagent; at equal counts, the first copy by the order of the list of the machine configuration and then of the folder
+names gives it. Each new event counts for the folder that the machine configuration records for its agent tool and that
+holds the copy that gives it; a session with held-back events counts once, for the first of those folders by that order
+([command-line.md](command-line.md) › JSON documents). A copy is behind another when the other gives every event key
+that it gives, as the same event or as an event that reads more records, and the copy holds no key that the other lacks.
+When each of two copies is behind the other, they give the same events and the ledger warns `ambiguous_session_folder`;
+when one alone is behind the other, as a copy that stopped earlier, it warns nothing; otherwise it warns
+`session_copies_differ` and completes with the exit code for incomplete figures ([command-line.md](command-line.md) ›
+Exit codes). The ledger has these adapters:
 
 | Adapter (`source`) | Sources | Specification | Phase |
 |---|---|---|---|

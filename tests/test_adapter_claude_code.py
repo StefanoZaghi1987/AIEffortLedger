@@ -260,10 +260,45 @@ def _no_uuid_prompt(entrypoint: str | None) -> dict:
     return record
 
 
-def _write_copy(folder: Path, launch: str, records: list[dict]) -> Path:
+def _response_lines(message_id: str, outputs: Sequence[int]) -> list[dict]:
+    """The lines of one response of the model under one native identifier, one by content
+    block a minute apart, each with its own `uuid` and its output tokens; the text is
+    invented."""
+    lines = []
+    for number, tokens in enumerate(outputs):
+        instant = f"2026-03-01T09:{20 + number:02d}:00.000Z"
+        record = support.output_record(f"Invented block {number}.", instant,
+                                       f"3f1c0000-0000-4000-8000-0000000013{number:02d}",
+                                       message_id)
+        record["message"]["usage"] = {"input_tokens": 3, "output_tokens": tokens}
+        lines.append(record)
+    return lines
+
+
+def _edit_call_and_result() -> tuple[dict, dict]:
+    """A use of `Edit` and the record of the person that holds its result with a patch: the
+    two records of the case of a copy stopped between a call and its result; the texts are
+    invented."""
+    call = support.tool_use(
+        "Edit", "toolu_invented_edit",
+        {"file_path": "D:\\Work\\Product\\invented.py", "old_string": "alpha",
+         "new_string": "beta"},
+        "2026-03-01T09:20:00.000Z", "3f1c0000-0000-4000-8000-0000000014a1", "msg_copy_edit")
+    result = support.tool_result_record(
+        "toolu_invented_edit", "2026-03-01T09:20:05.000Z",
+        "3f1c0000-0000-4000-8000-0000000014a2",
+        {"structuredPatch": [{"lines": ["-alpha", "+beta"]}]})
+    return call, result
+
+
+def _write_copy(folder: Path, launch: str, records: list[dict],
+                cwd: Path | None = None) -> Path:
     """Write one copy of the session `session-1` into a launch folder of a folder of native
-    logs, settled at the moment of the tests, and give the launch folder."""
-    support.write_session(folder, "session-1", records, {}, folder.parent / "work",
+    logs, settled at the moment of the tests, and give the launch folder. The records take
+    the `cwd` given, or a working folder beside the folder of native logs; two copies of one
+    session take the same, because a copy holds the same records."""
+    support.write_session(folder, "session-1", records, {},
+                          folder.parent / "work" if cwd is None else cwd,
                           launch_folder=launch)
     past = support.utc(_MOMENT).timestamp() - _SETTLE
     os.utime(folder / launch / "session-1.jsonl", (past, past))
@@ -880,8 +915,8 @@ class TestReadSessions(unittest.TestCase):
 
     def test_two_projects_folders_of_claude_desktop_are_two_folders(self) -> None:
         """Two `.claude/projects/` folders below one recorded folder of Claude Desktop hold
-        the same session identifier in copies that give the same events: one event by key,
-        and `ambiguous_session_folder` names the two `.claude/projects/` folders."""
+        the same session identifier in two copies of the same records: one event by key, and
+        `ambiguous_session_folder` names the two `.claude/projects/` folders."""
         adapter = claude_code.ClaudeCodeAdapter()
         with support.TemporaryFolder() as folder:
             recorded = folder / "recorded"
@@ -889,7 +924,7 @@ class TestReadSessions(unittest.TestCase):
             two = recorded / "two" / ".claude" / "projects"
             for projects in (one, two):
                 _write_copy(projects, support.LAUNCH_FOLDER,
-                            [_copy_record(n) for n in (1, 2, 3)])
+                            [_copy_record(n) for n in (1, 2, 3)], cwd=folder / "work")
             result = adapter.read_sessions(
                 adapter.sessions("claude-desktop", recorded), self._context())
         self.assertEqual([event["native_id"] for event in result.events],
@@ -963,6 +998,100 @@ class TestReadSessions(unittest.TestCase):
             _pair_warning("ambiguous_session_folder", a, b),
             _pair_warning("ambiguous_session_folder", a, c),
             _pair_warning("ambiguous_session_folder", b, c)])
+
+    def test_a_copy_stopped_in_a_response_gives_place_to_the_whole_copy(self) -> None:
+        """A copy stopped after the first line of a response of two lines, and a later copy
+        with the whole response and a later prompt: in either order the response is the event
+        of the copy with more lines of it, with the output tokens of the whole response, and
+        the pair warns nothing: the stopped copy is behind the other, as a copy that holds
+        fewer events is (ingestion.md › Adapters)."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        stopped = [_copy_record(1)] + _response_lines("msg_copy_streamed", (5,))
+        later = ([_copy_record(1)] + _response_lines("msg_copy_streamed", (5, 50))
+                 + [_copy_record(3)])
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            _write_copy(projects, "launch-a", stopped)
+            _write_copy(projects, "launch-b", later)
+            found = adapter.sessions("claude-code", projects)
+            results = [adapter.read_sessions(found, self._context()),
+                       adapter.read_sessions(found[::-1], self._context())]
+        for result in results:
+            self.assertEqual([event["tokens"] for event in result.events
+                              if event["native_id"] == "msg_copy_streamed"],
+                             [{"input": 3, "output": 50}])
+            self.assertEqual(len(result.events), 3)
+            self.assertEqual(result.warnings, [])
+            self.assertEqual(_exit_code(result.warnings), 0)
+        self.assertEqual(results[0].copies, (0, 1, 1))
+        self.assertEqual(results[1].copies, (0, 0, 0))
+
+    def test_a_whole_response_beside_its_stopped_copy_warns_nothing(self) -> None:
+        """The stopped copy and a later copy that ends after the whole response give the same
+        event keys and two events under the key of the response: the pair is not one that
+        gives the same events, and the stopped copy is behind the other, so it warns
+        nothing, as the pair of the test before."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        stopped = [_copy_record(1)] + _response_lines("msg_copy_streamed", (5,))
+        later = [_copy_record(1)] + _response_lines("msg_copy_streamed", (5, 50))
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            _write_copy(projects, "launch-a", stopped)
+            _write_copy(projects, "launch-b", later)
+            found = adapter.sessions("claude-code", projects)
+            results = [adapter.read_sessions(found, self._context()),
+                       adapter.read_sessions(found[::-1], self._context())]
+        for result in results:
+            self.assertEqual([event["tokens"] for event in result.events
+                              if event["native_id"] == "msg_copy_streamed"],
+                             [{"input": 3, "output": 50}])
+            self.assertEqual(result.warnings, [])
+            self.assertEqual(_exit_code(result.warnings), 0)
+
+    def test_a_copy_stopped_between_a_call_and_its_result_is_behind_the_other(self) -> None:
+        """A copy that holds a use of a tool of the edit category without its result, and a
+        copy with the result: the call is the event of the copy with the result, which holds
+        more records of it, with its size counters, in either order, and the pair warns
+        nothing."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        call, result = _edit_call_and_result()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            _write_copy(projects, "launch-a", [call])
+            _write_copy(projects, "launch-b", [call, result])
+            found = adapter.sessions("claude-code", projects)
+            results = [adapter.read_sessions(found, self._context()),
+                       adapter.read_sessions(found[::-1], self._context())]
+        for result_of in results:
+            calls = [event for event in result_of.events if event["kind"] == "tool_call"]
+            self.assertEqual(len(calls), 1)
+            self.assertEqual({name: calls[0].get(name) for name in (
+                "lines_added", "lines_removed", "size_basis", "file_ext")},
+                {"lines_added": 1, "lines_removed": 1, "size_basis": "patch",
+                 "file_ext": "py"})
+            self.assertEqual(result_of.warnings, [])
+            self.assertEqual(_exit_code(result_of.warnings), 0)
+
+    def test_two_different_events_with_the_same_records_make_the_copies_differ(self) -> None:
+        """Two copies with the same event keys whose response has one line in each and two
+        different outputs: no count of records tells the copies apart, so the pair differs:
+        `session_copies_differ`, and the figures are not complete (exit code 3)."""
+        adapter = claude_code.ClaudeCodeAdapter()
+        with support.TemporaryFolder() as folder:
+            projects = folder / "projects"
+            first = _write_copy(projects, "launch-a",
+                                [_copy_record(1), *_response_lines("msg_copy_one", (5,)),
+                                 _copy_record(3)])
+            second = _write_copy(projects, "launch-b",
+                                 [_copy_record(1), *_response_lines("msg_copy_one", (50,)),
+                                  _copy_record(3)])
+            found = adapter.sessions("claude-code", projects)
+            results = [adapter.read_sessions(found, self._context()),
+                       adapter.read_sessions(found[::-1], self._context())]
+        for result, (one, other) in zip(results, ((first, second), (second, first))):
+            self.assertEqual(result.warnings,
+                             [_pair_warning("session_copies_differ", one, other)])
+            self.assertEqual(_exit_code(result.warnings), 3)
 
 
 class TestRecordsWithoutInstant(unittest.TestCase):

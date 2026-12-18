@@ -1,6 +1,7 @@
 """The completeness of the events of a session: an event enters the store only when no later
 record of the source can change it, and every event of a session whose files have not changed
-for the settle time is complete
+for the settle time is complete; and the count of the records of the session that each event
+reads, which tells which of two copies of a session read further for it
 (claude-code-adapter.md › Complete events; ingestion.md › Adapters; ADR 0020)."""
 
 from collections.abc import Sequence
@@ -21,13 +22,14 @@ ResponseKey = tuple[str, ...]
 
 class _Facts(NamedTuple):
     """What the records of a session show about the completeness of its events: the last line
-    of each file, the place of the last line of each response, the response that each use of a
-    tool of the provider belongs to, the uses whose result exists, the subagents that a result
-    links, the subagents of the files, and the place of the record of each event identifier
-    that no native identifier names."""
+    of each file, the place of the last line of each response and the count of its lines, the
+    response that each use of a tool of the provider belongs to, the uses whose result exists,
+    the subagents that a result links, the subagents of the files, and the place of the record
+    of each event identifier that no native identifier names."""
 
     last_lines: dict[int, int]
     responses: dict[ResponseKey, Place]
+    lines: dict[ResponseKey, int]
     provider: dict[str, ResponseKey]
     results: set[str]
     linked: set[str]
@@ -53,6 +55,33 @@ def complete_events(
     facts = _facts_of(records)
     complete = [event for event in events if _is_complete(event, facts)]
     return complete, len(complete) < len(events)
+
+
+def records_of(events: list[Event], records: Sequence[SessionRecord]) -> list[int]:
+    """The number of records of the session that each event reads, in the order of the events.
+    Of two copies of a session, the one that reads more records of an event read the session
+    further for it (ingestion.md › Adapters)."""
+    facts = _facts_of(records)
+    return [_records_of(event, facts) for event in events]
+
+
+def _records_of(event: Event, facts: _Facts) -> int:
+    """The number of records of the session that give the event a field: its own records, the
+    record of the result of a tool call for its call, and the record of the result that links
+    a subagent for every event of that subagent."""
+    return (_own_records_of(event, facts)
+            + int(event["kind"] == "tool_call" and event.get("call_id") in facts.results)
+            + int(event.get("agent_id") in facts.linked))
+
+
+def _own_records_of(event: Event, facts: _Facts) -> int:
+    """The records that the event maps: every line of its response for an output of the model
+    that names its native identifier, its one record for every other event."""
+    if event["kind"] == "agent_output":
+        native = event.get("native_id")
+        if native is not None:
+            return facts.lines.get(("id", advised_response(native) or native), 1)
+    return 1
 
 
 def _is_complete(event: Event, facts: _Facts) -> bool:
@@ -104,6 +133,7 @@ def _facts_of(records: Sequence[SessionRecord]) -> _Facts:
     """What the records of the session show, in one reading of the rows."""
     last_lines: dict[int, int] = {}
     responses: dict[ResponseKey, Place] = {}
+    lines: dict[ResponseKey, int] = {}
     provider: dict[str, ResponseKey] = {}
     results: set[str] = set()
     linked: set[str] = set()
@@ -132,9 +162,10 @@ def _facts_of(records: Sequence[SessionRecord]) -> _Facts:
             known = responses.get(response)
             if known is None or place > known:
                 responses[response] = place
+            lines[response] = lines.get(response, 0) + 1
     subagents = {row.agent for row in records if row.agent}
     derived = {name: place for place, name in event_identifiers(records).items()}
-    return _Facts(last_lines, responses, provider, results, linked, subagents, derived)
+    return _Facts(last_lines, responses, lines, provider, results, linked, subagents, derived)
 
 
 def _response_of(row: SessionRecord) -> ResponseKey | None:

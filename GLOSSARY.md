@@ -119,6 +119,12 @@ The identifier that an agent tool gives to a session; the name of the files of t
 agent tool can hold the same session identifier, each with a copy of its files.
 _Italian_: identificativo di sessione
 
+**Behind**:
+Of two copies of one session in two folders of one agent tool, a copy is behind the other when the other gives every
+event key that it gives, as the same event or as an event that reads more records of the native log, and it holds no
+key that the other lacks. A copy that stopped earlier is behind the later one.
+_Italian_: arretrata
+
 **Original**:
 Of a forked session and the session whose history it copies, the one that holds records of its own, without a copy in
 the other, inside the time range of the shared records; the shared events belong to it. When both sessions or neither

@@ -3093,6 +3093,51 @@ class TestIngestAction(unittest.TestCase):
                 "message": text}])
             self.assertEqual(stderr.getvalue(), f"warning: {text}\n")
 
+    def test_ingest_of_a_stopped_copy_beside_its_whole_copy_exits_0(self) -> None:
+        """A copy stopped after the first line of a response, in the launch folder that comes
+        first by its name, and a copy with the whole response and a later prompt: the stored
+        response is the event of the copy with more lines of it, the ingestion warns nothing,
+        and the exit code is 0 (ingestion.md › Adapters)."""
+        def write_records(logs: Path, launch: str, outputs: tuple[int, ...],
+                          with_later_prompt: bool) -> Path:
+            records = [support.prompt_record("Invented prompt one.", "2026-11-20T09:15:00.000Z",
+                                             "3f1c0000-0000-4000-8000-000000001201")]
+            for number, tokens in enumerate(outputs):
+                record = support.output_record(
+                    f"Invented block {number}.", f"2026-11-20T09:{16 + number:02d}:00.000Z",
+                    f"3f1c0000-0000-4000-8000-00000000131{number:02d}", "msg_copy_streamed")
+                record["message"]["usage"] = {"input_tokens": 3, "output_tokens": tokens}
+                records.append(record)
+            if with_later_prompt:
+                records.append(support.prompt_record(
+                    "Invented prompt three.", "2026-11-20T09:45:00.000Z",
+                    "3f1c0000-0000-4000-8000-000000001203"))
+            support.write_session(logs, "session-one", records, {}, logs.parent / "work",
+                                  launch_folder=launch)
+            settle([logs / launch / "session-one.jsonl"])
+            return logs / launch
+
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            logs = world.home / ".claude" / "projects"
+            write_records(logs, "launch-a", (5,), False)
+            write_records(logs, "launch-b", (5, 50), True)
+            set_up(world, world.store, recorded=str(world.store), logs=[logs])
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = main(["ingest", "--json"], build_context(world))
+            self.assertEqual(code, 0)
+            envelope = json.loads(stdout.getvalue())
+            self.assertEqual(envelope["sources"], [{
+                "source": "claude-code-jsonl", "folder": str(logs),
+                "new_events": 3, "sessions_held_back": 0}])
+            self.assertEqual(envelope["warnings"], [])
+            self.assertEqual(stderr.getvalue(), "")
+            outputs = [event["tokens"]["output"] for event, _ in
+                       support.stored_events(world.store)
+                       if event["kind"] == "agent_output"]
+            self.assertEqual(outputs, [50])
+
 
 class FakeStart:
     """A fake of `platform.start_detached`, which the action of `ingest --detach` calls by

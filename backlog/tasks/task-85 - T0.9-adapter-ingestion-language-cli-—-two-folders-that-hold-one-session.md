@@ -4,7 +4,7 @@ title: 'T0.9: adapter, ingestion, language, cli — two folders that hold one se
 status: Done
 assignee: []
 created_date: '2026-12-15 08:23'
-updated_date: '2026-12-17 20:56'
+updated_date: '2026-12-18 06:33'
 labels: []
 milestone: m-10
 dependencies: []
@@ -46,4 +46,6 @@ Execute Task T0.9 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 
 <!-- SECTION:NOTES:BEGIN -->
 Landed on feat-phase-2-implementation by the commit 'Task T0.9: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 2 findings fixed (F1 blocking, F2 minor); WSL 1153 OK. After the merge: suite 1153 tests OK; style exit 0.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.9: ...' (squash of 3 commit(s)). Review: APPROVED round 4 of the stale copy (reviews 3 and 4), 1 blocking finding fixed; suite 1169 OK on Windows and WSL. After the merge: suite 1169 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

@@ -6,13 +6,13 @@ the records of a session become the complete events that their rows give
 ingestion.md › Adapters)."""
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from ...events import Event, EventKey, event_key
-from .completeness import complete_events
+from .completeness import complete_events, records_of
 from .discovery import SessionFiles
 from .forks import assign_forks
 from .mapping import SessionRecord, map_session
@@ -123,20 +123,24 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
 
     The sessions of the reading that name the same agent tool and the same session
     identifier are the copies of one session, one in each folder that holds it, and are read
-    as one session (ingestion.md › Adapters): each copy is mapped on its own, the session
-    keeps one event by event key, from the first copy that gives it in the order of the
-    sessions given, and is settled when no file of any copy changed for the settle time; each
-    event of that one list is complete by the files of the copy that gives it, and the
-    session holds an event back when any copy does. The event keys of each pair of copies, before
-    the settle time keeps any event back, decide one warning by pair: the same keys warn
-    `ambiguous_session_folder`, keys that each copy holds without the other warn
-    `session_copies_differ`, and keys of one copy that the other holds all warn nothing.
-    Under a key that both copies hold, an event whose identifier the adapter makes is the
-    same event only when both copies give it alike; otherwise the pair warns
-    `session_copies_differ`. The events that two sessions of the reading share move to the
-    original of their pair, and the events that stay in a forked session name the session
-    and the instant that its history was copied from. The result names, for each event, the
-    copy that gave it.
+    as one session (ingestion.md › Adapters): each copy is mapped on its own, and the session
+    keeps one event by event key, from the copy that reads more records of the event — the
+    lines of its response, the record of its call and that of its result, or its own record —
+    or, when the counts are equal, from the first copy that gives it in the order of the
+    sessions given. The session is settled when no file of any copy changed for the settle
+    time; each event of that one list is complete by the files of the copy that gives it,
+    and the session holds an event back when any copy does. A copy is behind another when
+    the other gives every event key that it gives, as the same event or as one that reads
+    more records, and it holds no key that the other lacks. Each pair of copies, before the
+    settle time keeps any event back, gives one warning: `ambiguous_session_folder` when each
+    copy is behind the other, the same events; nothing when one copy is behind the other;
+    `session_copies_differ` when neither is, because each holds a key that the other lacks,
+    or because under a key that both hold they give two different events that read the same
+    number of records — two different events under one identifier that the adapter makes
+    among them. The events that two sessions of the reading share move to the original of
+    their pair, and the events that stay in a forked session name the session and the
+    instant that its history was copied from. The result names, for each event, the copy
+    that gave it.
     """
     events: list[Event] = []
     warnings: list[dict] = []
@@ -154,6 +158,7 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
         files: list[tuple[str, Path]] = []
         rows: list[list[SessionRecord]] = []
         mapped: list[list[Event]] = []
+        counted: list[list[int]] = []
         unread = False
         for copy in copies:
             copy_files = _files_of(copy)
@@ -171,6 +176,7 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
             link_subagents(copy_events, copy_rows)
             rows.append(copy_rows)
             mapped.append(copy_events)
+            counted.append(records_of(copy_events, copy_rows))
             for warning in copy_warnings:
                 _add_warning(warning, seen, warnings)
             for warning in session_warnings:
@@ -179,8 +185,8 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
                 _add_warning(warning, seen, warnings)
                 if warning["code"] == "unknown_tool_name":
                     unknown_tools.add(warning["values"]["tool"])
-        warnings.extend(_compare_copies(copies, mapped))
-        merged = _merge_copies(mapped, places, origin)
+        warnings.extend(_compare_copies(copies, mapped, counted))
+        merged = _merge_copies(mapped, counted, places, origin)
         complete: set[int] = set()
         waiting = False
         for position, copy_rows in zip(places, rows):
@@ -200,54 +206,77 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
 
 
 def _merge_copies(
-    mapped: Sequence[list[Event]], positions: Sequence[int], origin: dict[int, int]
+    mapped: Sequence[list[Event]],
+    counted: Sequence[list[int]],
+    positions: Sequence[int],
+    origin: dict[int, int],
 ) -> list[Event]:
-    """One list of the events of the copies of one session: every event of the first copy,
-    then the events of each later copy whose event key no earlier copy gives; `origin`
-    records, by the identity of each event, the position of the copy that gave it among the
-    sessions of the reading."""
+    """One list of the events of the copies of one session: under each event key, the events
+    of the copy that reads the most records of it, or of the first copy by the order of the
+    sessions given when the counts are equal; the events keep the order of the copies and of
+    their events. `origin` records, by the identity of each event, the position of the copy
+    that gave it among the sessions of the reading."""
+    giver: dict[EventKey, tuple[int, int]] = {}
+    for copy_events, counts, position in zip(mapped, counted, positions):
+        for event, count in zip(copy_events, counts):
+            key = event_key(event)
+            known = giver.get(key)
+            if known is None or count > known[0]:
+                giver[key] = (count, position)
     merged: list[Event] = []
-    given: set[EventKey] = set()
-    for copy_events, position in zip(mapped, positions):
-        keys = {event_key(event) for event in copy_events}
+    for copy_events, counts, position in zip(mapped, counted, positions):
         for event in copy_events:
-            if event_key(event) not in given:
+            if giver[event_key(event)][1] == position:
                 merged.append(event)
                 origin[id(event)] = position
-        given |= keys
     return merged
 
 
-def _compare_copies(copies: Sequence[SessionFiles], mapped: Sequence[list[Event]]) -> list[dict]:
+def _compare_copies(
+    copies: Sequence[SessionFiles], mapped: Sequence[list[Event]], counted: Sequence[list[int]]
+) -> list[dict]:
     """One warning for each pair of copies of one session whose events call for one, in the
-    order of the copies: `ambiguous_session_folder` when the copies give the same event keys,
-    `session_copies_differ` when each gives a key that the other lacks, or when, under a key
-    that both give, they give two different events whose identifier the adapter makes."""
-    by_key: list[dict[EventKey, Event]] = []
-    for copy_events in mapped:
-        keyed: dict[EventKey, Event] = {}
-        for event in copy_events:
-            keyed.setdefault(event_key(event), event)
-        by_key.append(keyed)
+    order of the copies: `ambiguous_session_folder` when each copy is behind the other, so
+    they give the same events; nothing when one copy is behind the other; `session_copies_differ`
+    when neither is (`_behind`)."""
+    by_key = [_by_key(copy_events, counts)
+              for copy_events, counts in zip(mapped, counted)]
     warnings: list[dict] = []
     for one in range(len(copies)):
         for other in range(one + 1, len(copies)):
             first, second = by_key[one], by_key[other]
-            made_differ = any(
-                "native_id" not in event and second[key] != event
-                for key, event in first.items() if key in second)
-            if made_differ or not (first.keys() <= second.keys()
-                                   or second.keys() <= first.keys()):
-                code = "session_copies_differ"
-            elif first.keys() == second.keys():
+            one_behind = _behind(first, second)
+            other_behind = _behind(second, first)
+            if one_behind and other_behind:
                 code = "ambiguous_session_folder"
-            else:
+            elif one_behind or other_behind:
                 continue
+            else:
+                code = "session_copies_differ"
             first_folder, second_folder = _folders_of(copies[one], copies[other])
             warnings.append({"code": code, "values": {
                 "session_id": copies[one].session_id,
                 "first": str(first_folder), "second": str(second_folder)}})
     return warnings
+
+
+def _by_key(events: Sequence[Event], counts: Sequence[int]) -> dict[EventKey, tuple[Event, int]]:
+    """The events of one copy by event key, each with the number of records of the session
+    that it reads; a key that the copy gives twice keeps the first event."""
+    keyed: dict[EventKey, tuple[Event, int]] = {}
+    for event, count in zip(events, counts):
+        keyed.setdefault(event_key(event), (event, count))
+    return keyed
+
+
+def _behind(
+    first: Mapping[EventKey, tuple[Event, int]], second: Mapping[EventKey, tuple[Event, int]]
+) -> bool:
+    """Whether the copy of `first` is behind the copy of `second`: it holds no event key that
+    the other lacks, and under each key that both hold the two give the same event, or the
+    first reads fewer records of it."""
+    return all(key in second and (event == second[key][0] or count < second[key][1])
+               for key, (event, count) in first.items())
 
 
 def _folders_of(first: SessionFiles, second: SessionFiles) -> tuple[Path, Path]:
