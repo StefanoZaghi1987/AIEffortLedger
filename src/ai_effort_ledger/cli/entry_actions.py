@@ -49,7 +49,7 @@ from .figures import (
     report_options,
     report_warnings,
 )
-from .output import Outcome, write_lines
+from .output import Outcome, configured, write_lines
 
 RETRACTABLE_KINDS = frozenset(
     {"manual_entry", "annotation", "timesheet_confirmation", "retraction"})
@@ -148,7 +148,7 @@ def declared_add_annotation(context: Context, options: argparse.Namespace) -> Ou
                              new_uid=context.new_uid, version=context.version)
         append_events(store, machine.machine, [event], context.now)
         _update_index(inside, store)
-    return _outcome(event, options)
+    return _outcome(event, options, person)
 
 
 def declared_add_manual_entry(context: Context, options: argparse.Namespace) -> Outcome:
@@ -183,7 +183,7 @@ def declared_add_manual_entry(context: Context, options: argparse.Namespace) -> 
                              fields, new_uid=context.new_uid, version=context.version)
         append_events(store, machine.machine, [event], context.now)
         _update_index(inside, store)
-    return _outcome(event, options)
+    return _outcome(event, options, person)
 
 
 def declared_list(context: Context, options: argparse.Namespace) -> Outcome:
@@ -213,7 +213,7 @@ def declared_list(context: Context, options: argparse.Namespace) -> Outcome:
     labels, warnings = machine_labels(store, [event["machine"] for event in held])
     if not options.json:
         print(render(document, options.language, machine_labels=labels))
-    return Outcome(document, warnings, [], False)
+    return configured(Outcome(document, warnings, [], False), person)
 
 
 def declared_retract(context: Context, options: argparse.Namespace) -> Outcome:
@@ -222,7 +222,7 @@ def declared_retract(context: Context, options: argparse.Namespace) -> Outcome:
     shows; a retraction of a retraction brings the event back (command-line.md ›
     Commands). An `event_uid` that the store does not hold names the target and stops; one
     of another kind, such as a purge, stops with `wrong_kind`."""
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
     inside = inside_folder(context, store)
@@ -245,7 +245,7 @@ def declared_retract(context: Context, options: argparse.Namespace) -> Outcome:
             index.update(store)
         finally:
             index.close()
-    return _outcome(event, options)
+    return _outcome(event, options, person)
 
 
 def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
@@ -263,7 +263,7 @@ def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
     identifier of the confirmation and the entries of the day as `timesheet show` shows
     them once the confirmation is written, through the same document and the same
     proposed values, and writes its warning lines before them (command-line.md › JSON
-    documents, › Reports)."""
+    documents, › Reports). The warnings of the person configuration come first."""
     _, person, store = context.require_setup(options.store)
     options.held_back_is_incomplete = False
     local = days.LocalDays(person.time_zones, person.day_starts)
@@ -299,7 +299,7 @@ def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
         after, proposed_values(after, parameters.timesheet_granularity),
         report_names(figures, person, [event]))
     document = {"event_uid": event["event_uid"], "entries": shown["entries"]}
-    warnings = report_warnings(figures, [after])
+    warnings = [*person.warnings, *report_warnings(figures, [after])]
     errors = figures.attribution.configuration_errors
     if not options.json:  # the lines before the table, as `timesheet show` writes them
         write_lines(warnings, errors, options.language, sys.stderr)
@@ -339,7 +339,7 @@ def timesheet_retract(context: Context, options: argparse.Namespace) -> Outcome:
             index.update(store)
         finally:
             index.close()
-    return _outcome(event, options)
+    return _outcome(event, options, person)
 
 
 def purge(context: Context, options: argparse.Namespace) -> Outcome:
@@ -356,8 +356,9 @@ def purge(context: Context, options: argparse.Namespace) -> Outcome:
     ingestion takes the lock while the person answers; a corrected version names the
     sessions that hold the keys (ADR 0015), and after the write the copies that the
     purge blocks leave the segments of the machine, as step 10 of an ingestion does
-    (ADR 0008)."""
-    _, _, store = context.require_setup(options.store)
+    (ADR 0008). The warnings of the person configuration come first, also on the
+    terminal before the question."""
+    _, person, store = context.require_setup(options.store)
     corrected = getattr(options, "corrected_version", None)
     if corrected is not None and options.reason == "forget":  # ADR 0015
         raise ConflictingArguments(options.action, ["--reason forget", "--corrected-version"])
@@ -380,15 +381,16 @@ def purge(context: Context, options: argparse.Namespace) -> Outcome:
         if not keys:
             if not options.json:
                 print(_purge_text(keys, False, options.language))
-            return Outcome({"keys": [], "keys_without_source": [], "written": False},
-                           [{"code": "no_key_selected", "values": {}}], [], False)
+            return configured(
+                Outcome({"keys": [], "keys_without_source": [], "written": False},
+                        [{"code": "no_key_selected", "values": {}}], [], False), person)
         without_source = _keys_without_source(keys, _held_sources(context, machine))
         sessions: set[tuple[str, str]] = set()
         if corrected is not None:
             sessions = index.sessions_of_keys(keys, purges=purges)
     finally:
         index.close()
-    warnings = _source_gone_warnings(without_source)
+    warnings = [*person.warnings, *_source_gone_warnings(without_source)]
     asking = not getattr(options, "yes", False) and context.ask is not None
     if asking:  # the person answers on what they see, before the question
         if not options.json:
@@ -420,13 +422,15 @@ def purge(context: Context, options: argparse.Namespace) -> Outcome:
     return Outcome(document, warnings, [], False, asking)
 
 
-def _outcome(event: Event, options: argparse.Namespace) -> Outcome:
+def _outcome(event: Event, options: argparse.Namespace,
+             person: PersonConfiguration) -> Outcome:
     """The outcome of a command that wrote one event: its document holds the `event_uid`
-    of the event that the command wrote (command-line.md › JSON documents)."""
+    of the event that the command wrote (command-line.md › JSON documents), and its
+    warnings are those of the person configuration."""
     document = {"event_uid": event["event_uid"]}
     if not options.json:
         print(f"{label('event_uid', options.language)}: {document['event_uid']}")
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def _check_shape(options: argparse.Namespace) -> None:

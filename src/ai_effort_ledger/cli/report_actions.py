@@ -37,7 +37,7 @@ from .figures import (
     report_options,
     report_warnings,
 )
-from .output import Outcome, json_document, write_lines
+from .output import Outcome, configured, json_document, write_lines
 
 
 class FrozenActionUnknown(Exception):
@@ -103,7 +103,7 @@ def timesheet_show(context: Context, options: argparse.Namespace) -> Outcome:
             report_names(figures)),
         "record": _record(context, parameters, person, figures),
     }
-    return _outcome(document, figures, options)
+    return _outcome(document, figures, options, person)
 
 
 def sessions(context: Context, options: argparse.Namespace) -> Outcome:
@@ -120,7 +120,7 @@ def sessions(context: Context, options: argparse.Namespace) -> Outcome:
         **reports.sessions_document(day, _sessions_of(figures, local, day)),
         "record": _record(context, parameters, person, figures),
     }
-    return _outcome(document, figures, options)
+    return _outcome(document, figures, options, person)
 
 
 def frozen_list(context: Context, options: argparse.Namespace) -> Outcome:
@@ -128,12 +128,12 @@ def frozen_list(context: Context, options: argparse.Namespace) -> Outcome:
     one row for each frozen report of the store, with the warnings of the machine labels.
     No figure is computed and no lock is taken; a file that the ledger cannot read stops
     the command."""
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     rows, warnings = reports.frozen_list(store)
     document = {"frozen": rows}
     if not options.json:
         print(reports.render(document, options.language))
-    return Outcome(document, warnings, [], False)
+    return configured(Outcome(document, warnings, [], False), person)
 
 
 def frozen_show(context: Context, options: argparse.Namespace) -> Outcome:
@@ -160,7 +160,7 @@ def frozen_show(context: Context, options: argparse.Namespace) -> Outcome:
     now = {**document_of(figures), "record": _record(context, parameters, person, figures)}
     figure_rows, changed = reports.differences(frozen, now)
     document = {"frozen": frozen, "differences": figure_rows, "changed": changed}
-    return _outcome(document, figures, options)
+    return _outcome(document, figures, options, person)
 
 
 def frozen_remove(context: Context, options: argparse.Namespace) -> Outcome:
@@ -170,7 +170,7 @@ def frozen_remove(context: Context, options: argparse.Namespace) -> Outcome:
     a file that the ledger cannot read as a frozen report is removed too. Only the
     machine that wrote the file removes it; an identifier that the store does not hold
     stops with the target named."""
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
     inside = inside_folder(context, store)
@@ -180,7 +180,7 @@ def frozen_remove(context: Context, options: argparse.Namespace) -> Outcome:
     document = {"id": options.id}
     if not options.json:
         print(f"{label('id', options.language)}: {document['id']}")
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def _day(local: days.LocalDays, value: str, now: datetime) -> date:
@@ -220,17 +220,18 @@ def _report(
     differences against the frozen reports that the store holds (command-line.md › JSON
     documents, › Frozen reports); with `--freeze`, the JSON document of the report is
     kept as a frozen report first — so its differences are never against the file it is
-    writing — and the document gains the identifier of the freeze."""
+    writing — and the document gains the identifier of the freeze. The kept document holds
+    the warnings of the person configuration, as `--json` does."""
     figures, parameters = _figures(context, options, person, store, first, last)
     document = {**document_of(figures), "record": _record(context, parameters, person,
                                                           figures)}
     differences = _frozen_differences(
         store, options.action, [one.timesheet.day for one in figures.days], document)
     if getattr(options, "freeze", False):
-        kept = Outcome(document, report_warnings(figures),
-                       figures.attribution.configuration_errors, False)
+        kept = configured(Outcome(document, report_warnings(figures),
+                                  figures.attribution.configuration_errors, False), person)
         document["frozen_id"] = _freeze(context, options, store, kept)
-    return _outcome({**document, **differences}, figures, options)
+    return _outcome({**document, **differences}, figures, options, person)
 
 
 def _freeze(context: Context, options: argparse.Namespace, store: Path,
@@ -385,14 +386,16 @@ def _parts_of(held: dict[Bucket, tuple[int, int]], names: reports.Names) -> list
     return parts
 
 
-def _outcome(document: dict, figures: Figures, options: argparse.Namespace) -> Outcome:
-    """The outcome of a report command. In text mode the action writes its warning and
-    configuration-error lines to the standard error itself, before its text, through the
-    one function of the output module, and the outcome says that it wrote them, so `emit`
-    writes none of them again; the lists stay in the outcome. In JSON mode `emit` writes
-    the lines and the envelope carries them (command-line.md › Output).
+def _outcome(document: dict, figures: Figures, options: argparse.Namespace,
+             person: PersonConfiguration) -> Outcome:
+    """The outcome of a report command, whose warnings start with those of the person
+    configuration. In text mode the action writes its warning and configuration-error
+    lines to the standard error itself, before its text, through the one function of the
+    output module, and the outcome says that it wrote them, so `emit` writes none of them
+    again; the lists stay in the outcome. In JSON mode `emit` writes the lines and the
+    envelope carries them (command-line.md › Output).
     """
-    warnings = report_warnings(figures)
+    warnings = [*person.warnings, *report_warnings(figures)]
     errors = figures.attribution.configuration_errors
     if not options.json:
         write_lines(warnings, errors, options.language, sys.stderr)

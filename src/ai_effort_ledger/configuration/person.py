@@ -3,11 +3,11 @@ dated facts, its rules, and its single values as values (configuration.md › Fo
 0017). A dated value is either a TOML value of its type or the basic string that the
 command line appends, so the reader accepts both as the same entry."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import fields
 from datetime import date, datetime, time
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 from zoneinfo import ZoneInfo
 
 from ..language import LANGUAGES
@@ -53,16 +53,18 @@ _ENTRY_KEYS = {
     "category_rule": frozenset({"tool", "category"}),
 }
 """The keys that the Keys column of the Format section names for each entry the reader
-reads, by the name of the entry: the reader of an entry accepts no other key of it. The
-entries of a later phase have no reader yet, so no keys of theirs are checked
+reads, by the name of the entry: the reader of an entry leaves out every other key of it.
+The entries of a later phase have no reader yet, so no keys of theirs are checked
 (configuration.md › Format)."""
 
 _NAMED_KEYS = frozenset(_ENTRY_KEYS) | _SINGLE_KEYS | _LATER_PHASE
 """The entries and the single keys of the person configuration that the Format section
-names; the reader accepts no other key of the file (configuration.md › Format)."""
+names; the reader leaves out every other key of the file (configuration.md › Format)."""
 
 # The keys of the `[report]` table whose value is a duration.
 _DURATION_KEYS = ("idle_gap", "minimum_attention", "stale_limit", "timesheet_granularity")
+
+_Entry = TypeVar("_Entry")
 
 
 class ProjectName(NamedTuple):
@@ -113,7 +115,10 @@ class PersonConfiguration(NamedTuple):
 
     `single_values` names the single values that the file holds; a value that the file
     does not hold is the default of the ledger (configuration.md › Order), so a command
-    shows the layer of each single value without reading the file again.
+    shows the layer of each single value without reading the file again. `warnings` holds
+    one `configuration_entry_unknown` for each key that the reader left out, in the order
+    of the lines of the file; a tuple, because the default of a NamedTuple is shared by
+    every instance built without it.
     """
 
     time_zones: list[TimeZoneEntry]
@@ -126,6 +131,7 @@ class PersonConfiguration(NamedTuple):
     settle_time: int
     report: dict[str, object]
     single_values: frozenset[str] = frozenset()
+    warnings: tuple[dict, ...] = ()
 
 
 def read_person_configuration(store_folder: Path) -> PersonConfiguration:
@@ -133,73 +139,83 @@ def read_person_configuration(store_folder: Path) -> PersonConfiguration:
 
     A store folder that holds no person configuration raises SetupRequired: setup creates
     it. A file that the ledger cannot read raises ConfigurationUnreadable with the line
-    of the fault or of the entry; the ledger never uses part of a file (configuration.md
-    › Format). The reader accepts only what the Format section names: the keys and the
-    entries of the file, the keys of the `[report]` table, and the keys that the Keys
-    column of the section names for each entry. The keys and entries of a later phase
-    are valid and have no effect; any other key stops the reader, a key of the file or
-    of the table at the line of the key, a key of an entry at the line of the entry's
-    header.
+    of the fault or of the entry; the ledger never uses part of such a file
+    (configuration.md › Format). The reader applies only what the Format section names:
+    the keys and the entries of the file, the keys of the `[report]` table, and the keys
+    that the Keys column of the section names for each entry. The keys and entries of a
+    later phase are valid and have no effect; any other key is left out whole, with the
+    warning `configuration_entry_unknown`, and the other keys apply (ADR 0030). A value
+    of the wrong form in a key that the reader knows, and an entry without a key that it
+    needs, still make the file unreadable. The warnings come in the order of their lines,
+    a stable sort, so two keys of one entry keep the order of the entry.
     """
     path = store_folder / PERSON_FILE
     try:
         data, text = _load(path)
     except FileNotFoundError:
         raise SetupRequired() from None
-    _refuse_unnamed(data, text, path, _NAMED_KEYS)
+    warnings = _leave_out_unnamed(data, text, path, _NAMED_KEYS)
+
+    def read(name: str, reader: Callable[[dict[str, object], Path, int], _Entry]) -> list[_Entry]:
+        """The entries of the `[[name]]` list through their reader, with the warnings of
+        the keys that the list left out."""
+        entries, left_out = _entries(data, text, path, name)
+        warnings.extend(left_out)
+        return [reader(entry, path, line) for line, entry in entries]
+
+    time_zones = read("time_zone", _time_zone)
+    day_starts = read("day_start", _day_start)
+    projects = read("project", _project)
+    work_items = read("work_item", _work_item)
+    identity_rules = read("identity_rule", _identity_rule)
+    category_rules = read("category_rule", _category_rule)
+    preferred_remotes = _preferred_remotes(data, path, text)
+    settle_time = _settle_time(data, path, text)
+    report, left_out = _report_table(data, path, text)
+    warnings.extend(left_out)
     return PersonConfiguration(
-        time_zones=[
-            _time_zone(entry, path, line)
-            for line, entry in _entries(data, text, path, "time_zone")
-        ],
-        day_starts=[
-            _day_start(entry, path, line)
-            for line, entry in _entries(data, text, path, "day_start")
-        ],
-        projects=[
-            _project(entry, path, line) for line, entry in _entries(data, text, path, "project")
-        ],
-        work_items=[
-            _work_item(entry, path, line)
-            for line, entry in _entries(data, text, path, "work_item")
-        ],
-        identity_rules=[
-            _identity_rule(entry, path, line)
-            for line, entry in _entries(data, text, path, "identity_rule")
-        ],
-        category_rules=[
-            _category_rule(entry, path, line)
-            for line, entry in _entries(data, text, path, "category_rule")
-        ],
-        preferred_remotes=_preferred_remotes(data, path, text),
-        settle_time=_settle_time(data, path, text),
-        report=_report_table(data, path, text),
+        time_zones=time_zones,
+        day_starts=day_starts,
+        projects=projects,
+        work_items=work_items,
+        identity_rules=identity_rules,
+        category_rules=category_rules,
+        preferred_remotes=preferred_remotes,
+        settle_time=settle_time,
+        report=report,
         single_values=frozenset(data) & _SINGLE_KEYS,
+        warnings=tuple(sorted(warnings, key=lambda warning: warning["values"]["line"])),
     )
 
 
-def _refuse_unnamed(
+def _leave_out_unnamed(
     data: dict[str, object],
     text: str,
     path: Path,
     named: frozenset[str],
     entry_line: int | None = None,
-) -> None:
-    """Stop at the first key of the data that the set does not name, with the line the
-    reader names for it (configuration.md › Format). The set names the keys of one level
-    of the configuration: the keys of the file, the keys of the `[report]` table, or the
-    keys of one entry. A key of the file or of the table stops the reader at the line of
-    the key: the line of the header that names it, `[[name]]` or `[name]`, or the line of
-    the assignment of a single value; a key of an entry stops it at the line of the entry
+) -> list[dict]:
+    """Leave out of the data each key that the set does not name, and give one warning
+    value `configuration_entry_unknown` for each, with the key, the file, and the line the
+    reader names for it (configuration.md › Format; ADR 0030). The set names the keys of
+    one level of the configuration: the keys of the file, the keys of the `[report]`
+    table, or the keys of one entry. A key of the file or of the table is named at the
+    line of the key: the line of the header that names it, `[[name]]` or `[name]`, or the
+    line of the assignment of a single value; a key of an entry at the line of the entry
     that `entry_line` holds, the header line the reader already holds, since the reader
-    tracks no line of a key inside an entry."""
-    for key in data:
-        if key not in named:
-            if entry_line is not None:
-                raise ConfigurationUnreadable(path, entry_line)
+    tracks no line of a key inside an entry. Each key is deleted before any reader of the
+    level runs."""
+    warnings: list[dict] = []
+    for key in [key for key in data if key not in named]:
+        if entry_line is not None:
+            line = entry_line
+        else:
             headers = _header_lines(text, key)
-            raise ConfigurationUnreadable(
-                path, headers[0] if headers else _key_line(text, key))
+            line = headers[0] if headers else _key_line(text, key)
+        warnings.append({"code": "configuration_entry_unknown",
+                         "values": {"key": key, "file": str(path), "line": line}})
+        del data[key]
+    return warnings
 
 
 def resolve_parameters(
@@ -238,33 +254,35 @@ def _entries(
     text: str,
     path: Path,
     name: str,
-) -> list[tuple[int, dict[str, object]]]:
+) -> tuple[list[tuple[int, dict[str, object]]], list[dict]]:
     """The entries of the `[[name]]` list, each with its line: the line of its header,
-    or, when the list is written inline as an array, the line of its key.
+    or, when the list is written inline as an array, the line of its key; and the warnings
+    of the keys that the entries left out.
 
     tomllib gives no line of an entry, so the reader finds the headers itself. A value
-    that is not a list of tables is a value the reader cannot accept. An entry with a
-    key that the Keys column of the Format section does not name for the entry stops the
-    reader at the line of the entry. Every entry that tomllib read is returned: the
-    entries pair with the headers the scan found, in order, and an entry beyond the last
-    header found gets the line of the first header found, or of the key when the scan
-    finds no header at all.
+    that is not a list of tables is a value the reader cannot accept. A key of an entry
+    that the Keys column of the Format section does not name for the entry is left out,
+    with its warning at the line of the entry. Every entry that tomllib read is returned:
+    the entries pair with the headers the scan found, in order, and an entry beyond the
+    last header found gets the line of the first header found, or of the key when the
+    scan finds no header at all.
     """
     raw = data.get(name)
     if raw is None:
-        return []
+        return [], []
     if not isinstance(raw, list):
         raise _fault(path, text, name)
     headers = _header_lines(text, name)
     fallback = headers[0] if headers else _key_line(text, name)
     entries: list[tuple[int, dict[str, object]]] = []
+    warnings: list[dict] = []
     for index, entry in enumerate(raw):
         if not isinstance(entry, dict):
             raise _fault(path, text, name)
         line = headers[index] if index < len(headers) else fallback
-        _refuse_unnamed(entry, text, path, _ENTRY_KEYS[name], line)
+        warnings.extend(_leave_out_unnamed(entry, text, path, _ENTRY_KEYS[name], line))
         entries.append((line, entry))
-    return entries
+    return entries, warnings
 
 
 def _time_zone(entry: dict[str, object], path: Path, line: int) -> TimeZoneEntry:
@@ -429,16 +447,19 @@ def _seconds(value: object, path: Path, text: str, key: str) -> int:
     raise _fault(path, text, key)
 
 
-def _report_table(data: dict[str, object], path: Path, text: str) -> dict[str, object]:
-    """The `[report]` table of the defaults of the report parameters, checked for the
-    keys that the Format section names and for the types that the parameters read: a
-    duration for each duration, a flag for `headless_prompts`, and one of `LANGUAGES` for
-    `language`, as the option `--language` takes. A key or a value outside these forms
-    stops the reader at the line of its key."""
+def _report_table(
+    data: dict[str, object], path: Path, text: str,
+) -> tuple[dict[str, object], list[dict]]:
+    """The `[report]` table of the defaults of the report parameters, with the warnings of
+    the keys that it left out: a key that the Format section does not name is left out at
+    the line of its key. The other keys are checked for the types that the parameters
+    read: a duration for each duration, a flag for `headless_prompts`, and one of
+    `LANGUAGES` for `language`, as the option `--language` takes; a value outside these
+    forms stops the reader at the line of its key."""
     table = data.get("report", {})
     if not isinstance(table, dict):
         raise _fault(path, text, "report")
-    _refuse_unnamed(table, text, path, _NAMED_REPORT_KEYS)
+    warnings = _leave_out_unnamed(table, text, path, _NAMED_REPORT_KEYS)
     for key in _DURATION_KEYS:
         if key in table:
             _seconds(table[key], path, text, key)
@@ -448,4 +469,4 @@ def _report_table(data: dict[str, object], path: Path, text: str) -> dict[str, o
     language = table.get("language")
     if language is not None and language not in LANGUAGES:
         raise _fault(path, text, "language")
-    return dict(table)
+    return dict(table), warnings

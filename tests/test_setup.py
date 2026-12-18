@@ -787,16 +787,20 @@ class RunSetup(unittest.TestCase):
                     self.assertEqual(stored_event_keys(world.store),
                                      complete_event_keys(world))
 
-    def test_setup_result_holds_cron_line_last(self) -> None:
-        """`SetupResult` gains `cron_line` as its last field, None by default, so that a
-        result built by position gains the line of cron only where only cron exists."""
-        self.assertEqual(setup.SetupResult._fields[-1], "cron_line")
-        self.assertEqual(setup.SetupResult.__new__.__defaults__, (None,))
+    def test_setup_result_holds_cron_line_then_person_last(self) -> None:
+        """`SetupResult` gains `cron_line` and then `person` as its last fields, None by
+        default, so that a result built by position gains the line of cron only where only
+        cron exists."""
+        self.assertEqual(setup.SetupResult._fields[-2:], ("cron_line", "person"))
+        self.assertEqual(setup.SetupResult.__new__.__defaults__, (None, None))
         with support.TemporaryFolder() as base:
             world = build_world(base)
             result = setup.run_setup(options_for(world), build_context(world))
             if platform.scheduler_kind(SYSTEM, shutil.which) != "cron":
                 self.assertIsNone(result.cron_line)
+            # the person configuration that step 3 created and read again
+            self.assertEqual(result.person,
+                             configuration.read_person_configuration(world.store))
 
 
 class SetupContextFields(unittest.TestCase):

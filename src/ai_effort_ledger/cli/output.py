@@ -5,6 +5,7 @@ exit codes (command-line.md › Output, › Exit codes, › JSON documents)."""
 import json
 from typing import IO, NamedTuple
 
+from ..configuration import PersonConfiguration
 from ..language import message
 
 COMPLETED = 0
@@ -59,6 +60,13 @@ def stopped(
     in the output language, instead of the document, and gives the exit code of the error."""
     return Outcome(
         {"error": error}, list(warnings or []), list(configuration_errors or []), False)
+
+
+def configured(outcome: Outcome, person: PersonConfiguration) -> Outcome:
+    """The outcome with the warnings of the person configuration that the action read
+    before its own: the keys that the reader left out (configuration.md › Format). Their
+    code is not one of `INCOMPLETE_CODES`, so the exit code stays."""
+    return outcome._replace(warnings=[*person.warnings, *outcome.warnings])
 
 
 def json_document(outcome: Outcome, action_name: str, language: str) -> dict:

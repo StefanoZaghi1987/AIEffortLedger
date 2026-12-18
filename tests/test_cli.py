@@ -7273,5 +7273,154 @@ class TestNoTerminal(unittest.TestCase):
             self.assertEqual(stored_events(world), before)
 
 
+_CONFIGURED_LINES = (
+    ("setup", ["setup", "--schedule", "no"]),
+    ("schedule show", ["schedule", "show"]),
+    ("schedule create", ["schedule", "create"]),
+    ("schedule remove", ["schedule", "remove"]),
+    ("ingest", ["ingest"]),
+    ("machine label", ["machine", "label", "Laptop"]),
+    ("config show", ["config", "show"]),
+    ("config add", ["config", "add", "project", "--id", "project-b", "--name", "Project B"]),
+    ("index rebuild", ["index", "rebuild"]),
+    ("declared add annotation", ["declared", "add", "annotation", "--from", "2026-11-20T08:00",
+                                 "--to", "2026-11-20T09:00", "--project", "project-a"]),
+    ("declared add manual-entry", ["declared", "add", "manual-entry", "--from", "2026-11-20T10:00",
+                                   "--to", "2026-11-20T11:00", "--mode", "additional",
+                                   "--project", "project-a"]),
+    ("declared list", ["declared", "list", "2026-11-20"]),
+    ("declared retract", ["declared", "retract", "{uid}"]),
+    ("timesheet confirm", ["timesheet", "confirm", "2026-11-20"]),
+    ("timesheet retract", ["timesheet", "retract", "2026-11-20"]),
+    ("purge", ["purge", "--writer-version-below", "0.2.0", "--reason", "forget", "--yes"]),
+    ("timesheet show", ["timesheet", "show", "2026-11-20"]),
+    ("report timesheet", ["report", "timesheet", "--from", "2026-11-20", "--to", "2026-11-24"]),
+    ("report day", ["report", "day", "2026-11-20"]),
+    ("sessions", ["sessions", "2026-11-20"]),
+    ("frozen list", ["frozen", "list"]),
+    ("frozen show", ["frozen", "show", "{frozen_id}"]),
+    ("frozen remove", ["frozen", "remove", "{frozen_id}"]),
+)
+"""One command line by action, for the test that loops over them: every action of `ACTIONS`
+but `version`, which reads no configuration. `{uid}` and `{frozen_id}` name what
+`_world_of_every_action` wrote."""
+
+
+def _with_unknown_single_value(path: Path) -> int:
+    """Insert the key `nonsense`, which no version knows, into the person configuration of
+    the path, among its single values, and give the line of the key. The file that setup
+    writes ends with its `[[day_start]]` entry, so a line appended after it would be a key
+    inside that entry: the key goes before the first header of the file."""
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    first_header = next(i for i, held in enumerate(lines) if held.startswith("[["))
+    lines.insert(first_header, "nonsense = true\n")
+    path.write_text("".join(lines), encoding="utf-8")
+    return first_header + 1
+
+
+class TestPersonConfigurationWarnings(unittest.TestCase):
+    """A key of the person configuration that the version does not know is left out with
+    the warning `configuration_entry_unknown`, which every action that reads the person
+    configuration gives, before its own warnings, in text and in JSON, with the exit code 0
+    (configuration.md › Format; command-line.md › Exit codes, › JSON documents)."""
+
+    def test_a_left_out_key_warns_in_text_and_json_and_keeps_the_exit_code(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = build_world(base)
+            set_up(world, world.store, recorded=str(world.store))
+            path = world.store / PERSON_FILE
+            line = _with_unknown_single_value(path)
+            code, _shown, error = run_action(world, ["config", "show"])
+            self.assertEqual((code, error.startswith("warning: ")), (0, True))
+            code, shown, _error = run_action(world, ["config", "show", "--json"])
+            self.assertEqual(code, 0)
+            warning = json.loads(shown)["warnings"][0]
+            self.assertEqual(warning["code"], "configuration_entry_unknown")
+            self.assertEqual(warning["values"], {"key": "nonsense", "file": str(path),
+                                                 "line": line})
+
+    def test_the_documents_of_ingest_detach_hold_the_warning(self) -> None:
+        """`ingest --detach` and its copy each write `last_detached.json` with the warning
+        of a key left out of the person configuration, as `ingest --json` holds it."""
+        with support.TemporaryFolder() as base:
+            world, context, fake = detached_world(base)
+            path = world.store / PERSON_FILE
+            values = {"key": "nonsense", "file": str(path),
+                      "line": _with_unknown_single_value(path)}
+            kept = inside_folder(context, world.store) / LAST_DETACHED_FILE
+            with mock.patch.object(store_actions, "start_detached", fake):
+                code, _shown, error = support.run_main(context, "ingest", "--detach")
+            self.assertEqual(code, 0, error)
+            held = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertTrue(held["detached"])
+            self.assertEqual([one["values"] for one in held["warnings"]], [values])
+            copy = context._replace(environ={**world.environ, DETACHED_VARIABLE: "1"})
+            code, _shown, error = support.run_main(copy, "ingest", "--store", str(world.store))
+            self.assertEqual(code, 0, error)
+            held = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertIn("sources", held)
+            self.assertEqual([one["values"] for one in held["warnings"]], [values])
+
+    def _world_of_every_action(self, base: Path) -> tuple[World, Context, dict[str, str]]:
+        """A set-up world on which each line of `_CONFIGURED_LINES` completes: its store
+        holds one session, one annotation, one timesheet confirmation of 2026-11-20, and one
+        frozen `report day`. The third value names the annotation and the frozen report."""
+        world = build_world(base)
+        logs = world.home / ".claude" / "projects"
+        write_session(world, logs)
+        set_up(world, world.store, recorded=str(world.store), logs=[logs])
+        context = build_context(world, run=FakeRun())  # no scheduler program runs
+        run_action(world, ["ingest"], context)
+        run_action(world, ["config", "add", "project", "--id", "project-a", "--name",
+                           "Project A"], context)
+        code, shown, error = run_action(world, ["declared", "add", "annotation", "--from",
+                                                "2026-11-20T08:00", "--to", "2026-11-20T09:00",
+                                                "--project", "project-a", "--json"], context)
+        self.assertEqual(code, 0, error)
+        uid = json.loads(shown)["event_uid"]
+        code, shown, error = run_action(world, ["report", "day", "2026-11-20", "--freeze",
+                                                "--json"], context)
+        self.assertEqual(code, 0, error)
+        targets = {"uid": uid, "frozen_id": json.loads(shown)["frozen_id"]}
+        code, _, error = run_action(world, ["timesheet", "confirm", "2026-11-20"], context)
+        self.assertEqual(code, 0, error)
+        return world, context, targets
+
+    def test_every_action_warns_for_a_key_left_out_of_the_person_configuration(self) -> None:
+        """Each action of the table warns, in text and in JSON, and the warning of the
+        person comes before the warnings of the action; the kept document of `--freeze`
+        holds it, as `--json` does."""
+        self.assertEqual({name for name, _line in _CONFIGURED_LINES}, set(ACTIONS) - {"version"})
+        with support.TemporaryFolder() as base:
+            for number, (name, line) in enumerate(_CONFIGURED_LINES):
+                for as_json in (False, True):
+                    with self.subTest(action=name, json=as_json):
+                        folder = base / f"{number}-{'json' if as_json else 'text'}"
+                        folder.mkdir()
+                        world, context, targets = self._world_of_every_action(folder)
+                        path = world.store / PERSON_FILE
+                        values = {"key": "nonsense", "file": str(path),
+                                  "line": _with_unknown_single_value(path)}
+                        words = [part.format(**targets) for part in line]
+                        code, shown, error = run_action(
+                            world, [*words, *(["--json"] if as_json else [])], context)
+                        self.assertEqual(code, 0, error)
+                        self.assertTrue(error.startswith("warning: " + language.message(
+                            "configuration_entry_unknown", values, "en") + "\n"), error)
+                        if as_json:
+                            self.assertEqual(
+                                [one["values"] for one in json.loads(shown)["warnings"]
+                                 if one["code"] == "configuration_entry_unknown"],
+                                [values])
+                        if name == "report day" and as_json:
+                            code, shown, error = run_action(
+                                world, [*words, "--freeze", "--json"], context)
+                            self.assertEqual(code, 0, error)
+                            frozen_id = json.loads(shown)["frozen_id"]
+                            kept_path = next(world.store.rglob(f"{frozen_id}.json"))
+                            kept = json.loads(kept_path.read_text(encoding="utf-8"))["document"]
+                            self.assertIn(values, [one["values"] for one in kept["warnings"]])
+
+
 if __name__ == "__main__":
     unittest.main()

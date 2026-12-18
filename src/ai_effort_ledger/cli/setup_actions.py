@@ -36,7 +36,7 @@ from . import (
     sources_text,
 )
 from .arguments import PROGRAM, read_native_logs
-from .output import Outcome
+from .output import Outcome, configured
 
 
 def setup(context: Context, options: argparse.Namespace) -> Outcome:
@@ -47,7 +47,8 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
     once, after the steps, for the document and its text. Where only cron exists, an
     install folder that cron cannot carry stops the command before the guard of its writes
     (ingestion.md › Frequency); when the ledger finds no absolute path of the installed
-    command there is no folder to check, and step 6 warns."""
+    command there is no folder to check, and step 6 warns. The warnings of the person
+    configuration that step 3 read come first."""
     store = resolved_store(context, options.store)
     if (scheduler_kind(context.system, shutil.which) == "cron"
             and context.executable is not None):
@@ -71,7 +72,8 @@ def setup(context: Context, options: argparse.Namespace) -> Outcome:
     warnings = [*result.warnings, *result.ingest.warnings, *label_warnings]
     if not options.json:
         print(_text_of(result, document, options.language))
-    return Outcome(document, warnings, [], False)
+    outcome = Outcome(document, warnings, [], False)
+    return outcome if result.person is None else configured(outcome, result.person)
 
 
 def schedule_show(context: Context, options: argparse.Namespace) -> Outcome:
@@ -81,14 +83,14 @@ def schedule_show(context: Context, options: argparse.Namespace) -> Outcome:
     ingestion.md › Frequency). Where only cron exists and the ledger finds no absolute path
     of the installed command, the line needs that path: the command stops with
     `installed_command_not_found` (command-line.md › Exit codes)."""
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     kind = scheduler_kind(context.system, shutil.which)
     entry = show_entry(kind, context.run, context.home, context.environ)
     line = _cron_line_of(context, store, DEFAULT_TIME)
     document = {"schedule": schedule_document(entry), "cron_line": line}
     if not options.json:
         print(schedule_text(entry, options.language, line))
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def schedule_create(context: Context, options: argparse.Namespace) -> Outcome:
@@ -109,34 +111,34 @@ def schedule_create(context: Context, options: argparse.Namespace) -> Outcome:
     store = resolved_store(context, options.store)
     if not carries_word(kind, str(store)):
         raise WrongValue("--store", str(store))
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     line = _cron_line_of(context, store, options.time)
     if line is not None:
         document = {"schedule": None}
         if not options.json:
             print(schedule_text(None, options.language, line))
-        return Outcome(document, [], [], False)
+        return configured(Outcome(document, [], [], False), person)
     entry = create_entry(kind, context.executable,
                          store, options.time, context.run, context.home, context.environ,
                          context.uid)
     document = {"schedule": schedule_document(entry)}
     if not options.json:
         print(schedule_text(entry, options.language))
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def schedule_remove(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `schedule remove`: the entry removed from the scheduler of the
     operating system; a scheduler that holds none completes with the warning
     `no_schedule_entry` (command-line.md › Commands)."""
-    context.require_setup(options.store)
+    _, person, _ = context.require_setup(options.store)
     removed = remove_entry(scheduler_kind(context.system, shutil.which), context.run,
                            context.home, context.environ, context.uid)
     warnings = [] if removed else [{"code": "no_schedule_entry", "values": {}}]
     document = {"schedule": None}
     if not options.json:
         print(schedule_text(None, options.language))
-    return Outcome(document, warnings, [], False)
+    return configured(Outcome(document, warnings, [], False), person)
 
 
 def _cron_line_of(context: Context, store: Path, time: str) -> str | None:

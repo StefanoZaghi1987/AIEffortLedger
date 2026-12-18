@@ -119,7 +119,9 @@ class SetupResult(NamedTuple):
     `machine`, `store`, `configuration_created`, `schedule`, `cron_line`, and `ingest`
     (command-line.md › JSON documents). `cron_line` is the line where only cron exists and
     the ledger found the absolute path of the installed command, and None elsewhere;
-    `schedule` is None there, because cron holds no entry of the ledger.
+    `schedule` is None there, because cron holds no entry of the ledger. `person` is the
+    person configuration that step 3 read: the one that the store folder holds, or the one
+    that it created, so the action gives its warnings.
     """
 
     machine: str
@@ -131,6 +133,7 @@ class SetupResult(NamedTuple):
     ingest: IngestionResult
     warnings: list[dict[str, object]]
     cron_line: str | None = None
+    person: PersonConfiguration | None = None
 
 
 def check_install_folder(executable: Path) -> None:
@@ -174,7 +177,7 @@ def run_setup(options: SetupOptions, context: SetupContext) -> SetupResult:
                            context.now, context.home, context.system, context.environ,
                            context.version)
     return SetupResult(machine.machine, store_path, created, entries, retention, schedule,
-                       ingest, warnings, cron_line)
+                       ingest, warnings, cron_line, person)
 
 
 def _with_native_logs(

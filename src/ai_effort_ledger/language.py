@@ -81,6 +81,7 @@ WARNING_CODES: frozenset[str] = frozenset({
     "ambiguous_folder",
     "ambiguous_session_folder",
     "session_copies_differ",
+    "configuration_entry_unknown",
 })
 
 CONFIGURATION_ERROR_CODES: frozenset[str] = frozenset({
@@ -313,6 +314,14 @@ _TEXTS: dict[str, dict[str, str]] = {
         "it": "L'identificativo di sessione {session_id} è presente in due cartelle, {first}"
               " e {second}, in copie diverse: ciascuna ha eventi che l'altra non ha; il ledger"
               " tiene gli eventi di entrambe, e la sessione non è completa.",
+    },
+    "configuration_entry_unknown": {
+        "en": "The person configuration {file} holds at line {line} the key {key}, which this"
+              " version does not know or which its entry does not take; the key is left out and"
+              " the other keys apply.",
+        "it": "La configurazione personale {file} contiene alla riga {line} la chiave {key}, che"
+              " questa versione non conosce o che la sua voce non accetta; la chiave resta fuori"
+              " e le altre chiavi si applicano.",
     },
     "lock_unavailable": {
         "en": "The lock of the store is not available: another process holds {path}.",

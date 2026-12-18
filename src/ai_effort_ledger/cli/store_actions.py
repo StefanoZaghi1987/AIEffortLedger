@@ -48,7 +48,7 @@ from . import (
 )
 from .arguments import ConflictingArguments, MissingArgument, PROGRAM
 from .figures import report_options
-from .output import Outcome, json_document, stopped
+from .output import Outcome, configured, json_document, stopped
 
 DETACHED_VARIABLE = "AI_EFFORT_LEDGER_DETACHED"
 """The environment variable that `ingest --detach` gives its copy, set to `1`: a run of
@@ -72,7 +72,8 @@ def ingest(context: Context, options: argparse.Namespace) -> Outcome:
     copy is a run whose environment holds the detached variable: it writes its document to
     `last_detached.json` and prints nothing. A copy that a stop error stops writes the
     document of its stop there, the envelope that `ingest --json` prints for that stop, and
-    stops as any run does.
+    stops as any run does. The outcome, and each document in `last_detached.json`, holds
+    the warnings of the person configuration before its own.
     """
     is_copy = (context.environ.get(DETACHED_VARIABLE) == "1"
                and not getattr(options, "detach", False))
@@ -81,7 +82,7 @@ def ingest(context: Context, options: argparse.Namespace) -> Outcome:
         _, person, store = context.require_setup(options.store)
         context.before_write()
         if getattr(options, "detach", False):
-            return _start_copy(context, store, options)
+            return _start_copy(context, store, options, person)
         machine = machine_configuration(context)  # the guard may have made the machine again
         result = run_ingestion(machine, machine_data_folder(context), store, person,
                                context.adapters, context.now, context.home, context.system,
@@ -91,7 +92,7 @@ def ingest(context: Context, options: argparse.Namespace) -> Outcome:
             _write_last_detached(context, store,
                                  json_document(stopped(fault), "ingest", options.language))
         raise
-    outcome = Outcome(sources_document(result), result.warnings, [], False)
+    outcome = configured(Outcome(sources_document(result), result.warnings, [], False), person)
     if is_copy:
         _write_last_detached(context, store,
                              json_document(outcome, "ingest", options.language))
@@ -102,7 +103,8 @@ def ingest(context: Context, options: argparse.Namespace) -> Outcome:
     return outcome
 
 
-def _start_copy(context: Context, store: Path, options: argparse.Namespace) -> Outcome:
+def _start_copy(context: Context, store: Path, options: argparse.Namespace,
+                person: PersonConfiguration) -> Outcome:
     """Start the detached copy of the command and give the outcome of `ingest --detach`
     (command-line.md › Commands). With no absolute path of the installed command the action
     stops with `InstalledProgramNotFound` and starts nothing; else the copy is the same
@@ -119,7 +121,7 @@ def _start_copy(context: Context, store: Path, options: argparse.Namespace) -> O
         program = gui_launcher(program)
     start_detached([str(program), "ingest", "--store", str(store.resolve())],
                    machine_data_folder(context), {**context.environ, DETACHED_VARIABLE: "1"})
-    outcome = Outcome({"detached": True}, [], [], False)
+    outcome = configured(Outcome({"detached": True}, [], [], False), person)
     _write_last_detached(context, store,
                          json_document(outcome, "ingest", options.language))
     if not options.json:
@@ -155,7 +157,7 @@ def machine_label(context: Context, options: argparse.Namespace) -> Outcome:
     written."""
     if not options.text.strip():
         raise WrongValue("<text>", options.text)
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
     inside = inside_folder(context, store)
@@ -166,7 +168,7 @@ def machine_label(context: Context, options: argparse.Namespace) -> Outcome:
     if not options.json:
         print(f"{label('machine', options.language)}: {document['machine']}\n"
               f"{label('label', options.language)}: {document['label']}")
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def config_show(context: Context, options: argparse.Namespace) -> Outcome:
@@ -185,7 +187,7 @@ def config_show(context: Context, options: argparse.Namespace) -> Outcome:
     options.configuration_errors_are_incomplete = False
     if not options.json:
         print(_show_text(document, options.language))
-    return Outcome(document, [], errors, False)
+    return configured(Outcome(document, [], errors, False), person)
 
 
 def config_add(context: Context, options: argparse.Namespace) -> Outcome:
@@ -211,14 +213,14 @@ def config_add(context: Context, options: argparse.Namespace) -> Outcome:
     document = {"entry": entry, **written}
     if not options.json:
         print(entry_text(entry, written))
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def index_rebuild(context: Context, options: argparse.Namespace) -> Outcome:
     """The action of `index rebuild`: the local index built again from the segments, with
     the numbers that it holds, its segments and all its lines (command-line.md ›
     Commands, › JSON documents)."""
-    _, _, store = context.require_setup(options.store)
+    _, person, store = context.require_setup(options.store)
     inside = inside_folder(context, store)
     inside.mkdir(parents=True, exist_ok=True)
     index = LocalIndex(inside / INDEX_FILE)
@@ -231,7 +233,7 @@ def index_rebuild(context: Context, options: argparse.Namespace) -> Outcome:
     if not options.json:
         print(f"{label('segments', options.language)}: {segments}\n"
               f"{label('events', options.language)}: {lines}")
-    return Outcome(document, [], [], False)
+    return configured(Outcome(document, [], [], False), person)
 
 
 def version(context: Context, options: argparse.Namespace) -> Outcome:

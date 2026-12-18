@@ -375,44 +375,52 @@ class TestConfiguration(unittest.TestCase):
         self.assertEqual(person.category_rules, [])
         self.assertEqual(person.report, {"first_day_of_week": "mon"})
 
-    def test_a_top_level_first_day_of_week_is_unreadable(self) -> None:
+    def _left_out(self, key: str, path: Path, line: int) -> dict:
+        """The warning of one key that the reader leaves out (configuration.md › Format)."""
+        return {"code": "configuration_entry_unknown",
+                "values": {"key": key, "file": str(path), "line": line}}
+
+    def test_a_top_level_first_day_of_week_is_left_out(self) -> None:
         """`first_day_of_week` is a key of the `[report]` table (configuration.md ›
         Format): written at the top level of the file it names no key that the section
-        gives that level, so the reader stops at the line of the key."""
+        gives that level, so the reader leaves it out with a warning at the line of the
+        key, and no report takes it."""
         text = 'first_day_of_week = "mon"\n\n' + _MINIMAL
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
-            path.write_text(text, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 1})
+            person = _person(folder, text)
+        self.assertEqual(person.warnings, (self._left_out("first_day_of_week", path, 1),))
+        self.assertEqual(person.report, {})
+        self.assertEqual(person.single_values, frozenset())
+        self.assertEqual(len(person.time_zones), 1)
 
-    def test_removed_phase_key_is_unreadable_with_line(self) -> None:
-        # [[hourly_rate]] -> ConfigurationUnreadable with line 5
+    def test_an_entry_the_version_does_not_know_is_left_out_whole(self) -> None:
+        # [[hourly_rate]] of _REMOVED_PHASE -> one warning (key "hourly_rate", line 5);
+        # the rest applies
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
-            path.write_text(_REMOVED_PHASE, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 5})
+            person = _person(folder, _REMOVED_PHASE)
+        self.assertEqual(person.warnings, (self._left_out("hourly_rate", path, 5),))
+        self.assertEqual([entry.zone for entry in person.time_zones], ["Europe/Rome"])
 
-    def test_a_single_value_behind_another_key_is_unreadable_at_its_key_line(self) -> None:
-        """A single value that the Format section does not name stops the reader at the
-        line of its own assignment: no header names the key, so `_refuse_unnamed` takes
-        the line that `_key_line` finds (configuration.md › Format)."""
-        text = 'preferred_remotes = ["origin"]\nnonsense = true\n\n' + _MINIMAL
+    def test_a_single_value_is_left_out_at_its_key_line(self) -> None:
+        """A single value that the Format section does not name is left out at the line
+        of its own assignment: no header names the key, so the reader takes the line that
+        `_key_line` finds; the single value before it applies (configuration.md ›
+        Format)."""
+        text = 'preferred_remotes = ["origin", "upstream"]\nnonsense = true\n\n' + _MINIMAL
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
-            path.write_text(text, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 2})
+            person = _person(folder, text)
+        self.assertEqual(person.warnings, (self._left_out("nonsense", path, 2),))
+        self.assertEqual(person.preferred_remotes, ["origin", "upstream"])
+        self.assertEqual(person.single_values, frozenset({"preferred_remotes"}))
 
-    def test_a_mistyped_single_table_header_names_its_line(self) -> None:
+    def test_a_table_the_version_does_not_know_is_left_out_whole(self) -> None:
         """A single-table header that the Format section does not name, such as a
-        `[reportx]` written for `[report]`, matches no assignment line: the reader stops
-        at the line of the header, wherever in the file the header sits
-        (configuration.md › Format)."""
+        `[reportx]` written for `[report]`, matches no assignment line: the reader leaves
+        the table out at the line of the header, wherever in the file the header sits, and
+        the keys inside it give no warning of their own (configuration.md › Format)."""
         text = "\n".join([
             "[[time_zone]]",
             'zone = "Europe/Rome"',
@@ -422,17 +430,19 @@ class TestConfiguration(unittest.TestCase):
             "hour = 04:00:00",
             "from = 2026-12-01",
             "",
-            "# The single values and the tables of the report follow.",
+            "# The table of the report follows, its name mistyped; a single value here",
+            "# would be a key of the last `[[day_start]]` entry.",
             "",
-            'preferred_remotes = ["origin"]',
             "[reportx]",
+            'idle_gap = "5min"',
+            "nonsense = true",
         ]) + "\n"
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
-            path.write_text(text, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 12})
+            person = _person(folder, text)
+        self.assertEqual(person.warnings, (self._left_out("reportx", path, 12),))
+        self.assertEqual(person.report, {})
+        self.assertEqual(len(person.day_starts), 1)
 
     def test_unreadable_file_names_the_line(self) -> None:
         # ConfigurationUnreadable with line 3
@@ -478,16 +488,16 @@ class TestConfiguration(unittest.TestCase):
                 person = configuration.read_person_configuration(folder)
                 self.assertEqual(person.report["language"], language)
 
-    def test_a_report_key_the_format_does_not_name_is_unreadable_at_the_key_line(self) -> None:
-        """A key of the `[report]` table that the Format section does not name stops the
-        reader at the line of the key (configuration.md › Format)."""
+    def test_a_key_of_the_report_table_is_left_out_at_its_key_line(self) -> None:
+        """A key of the `[report]` table that the Format section does not name is left
+        out at the line of the key; the other keys of the table apply (configuration.md ›
+        Format)."""
         text = _MINIMAL + '\n[report]\nidle_gap = "5min"\nnonsense = true\n'
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
-            path.write_text(text, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 7})
+            person = _person(folder, text)
+        self.assertEqual(person.warnings, (self._left_out("nonsense", path, 7),))
+        self.assertEqual(person.report, {"idle_gap": "5min"})
 
     def test_missing_person_configuration_stops_with_setup_required(self) -> None:
         with support.TemporaryFolder() as folder:
@@ -522,69 +532,128 @@ class TestConfiguration(unittest.TestCase):
             with self.assertRaises(configuration.ConfigurationUnreadable):
                 configuration.read_person_configuration(folder)
 
-    def test_an_entry_key_the_format_does_not_name_is_unreadable_at_the_entry_line(self) -> None:
-        """The Keys column of the Format table names the keys of an identity rule, and a
-        key it does not name, such as a `brnach` written for `branch`, is a condition
-        that the reader would drop in silence; the reader stops at the line of the
-        entry's header, the line it can name (configuration.md › Format)."""
-        text = (
-            "[[identity_rule]]\n"
-            'project = "example-product"\n'
-            'repository = "example/example-product"\n'
-            'brnach = "release-*"\n'
-        )
+    def test_a_key_inside_an_entry_is_left_out_and_the_rule_applies(self) -> None:
+        """A typo in an optional key of an identity rule warns, and the rule applies
+        without it (configuration.md › Format)."""
+        text = ('[[identity_rule]]\n'
+                'project = "project-a"\n'
+                'repository = "example/project-a"\n'
+                'brnach = "release-*"\n')
         with support.TemporaryFolder() as folder:
             path = folder / "configuration.toml"
             path.write_text(text, encoding="utf-8")
-            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                configuration.read_person_configuration(folder)
-        self.assertEqual(stopped.exception.values, {"path": str(path), "line": 1})
+            person = configuration.read_person_configuration(folder)
+        self.assertEqual(person.identity_rules, [configuration.IdentityRule(
+            project="project-a", repository="example/project-a", folder=None, branch=None,
+            first=None, last=None, line=1)])
+        self.assertEqual(person.warnings, ({"code": "configuration_entry_unknown", "values": {
+            "key": "brnach", "file": str(path), "line": 1}},))
 
-    def test_no_entry_reader_accepts_a_key_the_format_does_not_name(self) -> None:
-        """Every reader of an entry refuses a key that the Keys column of the Format
-        table does not name for it, at the line of the entry's header
-        (configuration.md › Format)."""
+    def test_the_same_unknown_key_in_two_entries_warns_twice(self) -> None:
+        # "brnach" in two identity rules -> two warnings, lines 1 and 5
+        rule = ('[[identity_rule]]\n'
+                'project = "project-a"\n'
+                'repository = "example/project-a"\n'
+                'brnach = "release-*"\n')
+        with support.TemporaryFolder() as folder:
+            path = folder / "configuration.toml"
+            person = _person(folder, rule + rule)
+        self.assertEqual(person.warnings, (self._left_out("brnach", path, 1),
+                                           self._left_out("brnach", path, 5)))
+        self.assertEqual([one.line for one in person.identity_rules], [1, 5])
+
+    def test_the_warnings_come_in_the_order_of_the_lines_of_the_file(self) -> None:
+        # [report] with nonsense at line 2, an identity rule with brnach at line 4, [reportx] at
+        # line 8, the entries of _MINIMAL after them -> the lines of the warnings are [2, 4, 8],
+        # although the reader reads [report] last
+        text = "\n".join([
+            "[report]",
+            "nonsense = true",
+            "",
+            "[[identity_rule]]",
+            'project = "project-a"',
+            'repository = "example/project-a"',
+            'brnach = "release-*"',
+            "[reportx]",
+            'idle_gap = "5min"',
+            "",
+        ]) + _MINIMAL
+        with support.TemporaryFolder() as folder:
+            path = folder / "configuration.toml"
+            person = _person(folder, text)
+        self.assertEqual(person.warnings, (self._left_out("nonsense", path, 2),
+                                           self._left_out("brnach", path, 4),
+                                           self._left_out("reportx", path, 8)))
+        self.assertEqual(person.report, {})
+        self.assertEqual(len(person.time_zones), 1)
+
+    def test_a_wrong_form_in_a_known_key_is_still_unreadable(self) -> None:
+        """A value of the wrong form in a key that the version knows makes the file
+        unreadable, and so does an entry without a key that it needs once the reader has
+        left out a key that it does not know (configuration.md › Format; ADR 0030)."""
         cases = (
-            ("time_zone",
+            (_WRONG_ZONE, 1),
+            ('[[identity_rule]]\nproject = "project-a"\nbrnach = "release-*"\n', 1),
+        )
+        for text, line in cases:
+            with self.subTest(text=text.splitlines()[1]), \
+                    support.TemporaryFolder() as folder:
+                path = folder / "configuration.toml"
+                path.write_text(text, encoding="utf-8")
+                with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                    configuration.read_person_configuration(folder)
+                self.assertEqual(stopped.exception.values, {"path": str(path), "line": line})
+
+    def test_later_phase_entries_give_no_warning(self) -> None:
+        # [[label_key]], [[cost_source]], [[price]], [[model_provider]], on _LATER_PHASES
+        # -> person.warnings == ()
+        with support.TemporaryFolder() as folder:
+            person = _person(folder, _LATER_PHASES)
+        self.assertEqual(person.warnings, ())
+
+    def test_every_entry_reader_leaves_out_a_key_the_format_does_not_name(self) -> None:
+        """Every reader of an entry leaves out a key that the Keys column of the Format
+        table does not name for it, with a warning at the line of the entry's header, and
+        the entry reads back without it (configuration.md › Format)."""
+        cases = (
+            ("time_zones",
              '[[time_zone]]\n'
              'zone = "Europe/Rome"\n'
              "from = 2026-12-01T00:00:00Z\n"
              'extra = "x"\n'),
-            ("day_start",
+            ("day_starts",
              "[[day_start]]\n"
              "hour = 04:00:00\n"
              "from = 2026-12-01\n"
              'extra = "x"\n'),
-            ("project",
+            ("projects",
              "[[project]]\n"
              'id = "example-product"\n'
              'name = "Example Product"\n'
              'extra = "x"\n'),
-            ("work_item",
+            ("work_items",
              "[[work_item]]\n"
              'project = "example-product"\n'
              'id = "T-14"\n'
              'name = "Example work item"\n'
              'extra = "x"\n'),
-            ("identity_rule",
+            ("identity_rules",
              "[[identity_rule]]\n"
              'project = "example-product"\n'
              'repository = "example/example-product"\n'
              'extra = "x"\n'),
-            ("category_rule",
+            ("category_rules",
              "[[category_rule]]\n"
              'tool = "mcp__*"\n'
              'category = "web"\n'
              'extra = "x"\n'),
         )
-        for name, entry_text in cases:
-            with self.subTest(entry=name), support.TemporaryFolder() as folder:
+        for field, entry_text in cases:
+            with self.subTest(entry=field), support.TemporaryFolder() as folder:
                 path = folder / "configuration.toml"
-                path.write_text(entry_text, encoding="utf-8")
-                with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
-                    configuration.read_person_configuration(folder)
-                self.assertEqual(stopped.exception.values,
-                                 {"path": str(path), "line": 1})
+                person = _person(folder, entry_text)
+                self.assertEqual(person.warnings, (self._left_out("extra", path, 1),))
+                self.assertEqual(len(getattr(person, field)), 1)
 
     def test_machine_configuration_reads_back_equal(self) -> None:
         # native_logs with Windows paths

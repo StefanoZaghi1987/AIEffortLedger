@@ -60,6 +60,9 @@ class TestLanguage(unittest.TestCase):
             italian = message(key, every, "it")
             self.assertEqual(
                 _placeholders(english), _placeholders(italian), f"the texts of {key} differ")
+        for lang in LANGUAGES:
+            self.assertEqual(_placeholders(_TEXTS["configuration_entry_unknown"][lang]),
+                             {"key", "file", "line"}, lang)
 
     def test_every_text_is_a_code_or_a_variant_of_one(self) -> None:
         """The keys of the texts are the codes of the spec and the variants of
@@ -84,6 +87,7 @@ class TestLanguage(unittest.TestCase):
                 "declared_project_unknown",
                 "declared_value_below_measured",
                 "broken_line",
+                "configuration_entry_unknown",
                 "fork_original_unknown",
                 "held_back_events",
                 "installed_command_not_found",
