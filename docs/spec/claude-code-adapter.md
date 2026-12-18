@@ -271,3 +271,7 @@ A result with `is_error` gets no size counters, because the edit changed no file
 - An event of a session that two folders or more hold (Complete events): the code judges it complete by the records
   of the copy that gives it, alone (`adapters/claude_code/reading.py` › `read_sessions`); neither this section nor
   `ingestion.md` › Adapters says it. To decide: the page says it, or the detail stays in the code.
+- The tool result of a record whose message holds the results of several calls (Session fields): the code links the
+  subagent to the first of those calls whose caller it knows (`adapters/claude_code/subagents.py` › `link_subagents`);
+  this section names one call and says nothing about several. To decide: the page says it, or the detail stays in the
+  code.
