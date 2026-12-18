@@ -19,6 +19,10 @@ _HOPS = 10
 _DEPTH = 100
 _HEX = "0123456789abcdef"
 
+_Packs = dict[Path, tuple[bytes, memoryview]]
+"""The pack files of one walk: the bytes of each index and a view of its pack, by the path of
+the index; a walk reads each once, whatever the number of its objects it reads."""
+
 
 def root_commit(common_dir: Path) -> str | None:
     """The root commit of the repository with this common git directory, or None.
@@ -34,9 +38,10 @@ def root_commit(common_dir: Path) -> str | None:
         return None
     current = _head_commit(common_dir)
     seen: set[str] = set()
+    packs: _Packs = {}
     while current is not None and current not in seen:
         seen.add(current)
-        content = _commit_content(common_dir, current)
+        content = _commit_content(common_dir, current, packs)
         if content is None:
             return None
         parents = _parents(content)
@@ -115,20 +120,22 @@ def _parents(content: bytes) -> list[str] | None:
     return parents
 
 
-def _commit_content(common_dir: Path, name: str) -> bytes | None:
+def _commit_content(common_dir: Path, name: str, packs: _Packs) -> bytes | None:
     """The content of the commit object of the name, or None when it cannot be read."""
-    read = _read_object(common_dir, name, 0)
+    read = _read_object(common_dir, name, 0, packs)
     if read is None or read[0] != "commit":
         return None
     return read[1]
 
 
-def _read_object(common_dir: Path, name: str, depth: int) -> tuple[str, bytes] | None:
+def _read_object(
+    common_dir: Path, name: str, depth: int, packs: _Packs
+) -> tuple[str, bytes] | None:
     """The type and the content of the object of the name, loose first, then from a pack."""
     read = _read_loose(common_dir, name)
     if read is not None:
         return read
-    return _read_from_packs(common_dir, name, depth)
+    return _read_from_packs(common_dir, name, depth, packs)
 
 
 def _read_text(path: Path) -> str | None:
@@ -164,10 +171,12 @@ def _read_loose(common_dir: Path, name: str) -> tuple[str, bytes] | None:
     return parts[0].decode("ascii", "replace"), content
 
 
-def _read_from_packs(common_dir: Path, name: str, depth: int) -> tuple[str, bytes] | None:
+def _read_from_packs(
+    common_dir: Path, name: str, depth: int, packs: _Packs
+) -> tuple[str, bytes] | None:
     """The object of the name from the first pack of the common git directory that holds it."""
     for index_path in sorted((common_dir / "objects" / "pack").glob("*.idx")):
-        read = _read_from_pack(common_dir, index_path, name, depth)
+        read = _read_from_pack(common_dir, index_path, name, depth, packs)
         if read is not None:
             return read
     return None
@@ -178,17 +187,21 @@ def _read_from_pack(
     index_path: Path,
     name: str,
     depth: int,
+    packs: _Packs,
 ) -> tuple[str, bytes] | None:
-    """The object of the name from the pack that this index belongs to, or None."""
-    try:
-        index = index_path.read_bytes()
-        pack = index_path.with_suffix(".pack").read_bytes()
-    except OSError:
-        return None
+    """The object of the name from the pack that this index belongs to, or None; the index
+    and the pack are read into `packs` at the first object the walk reads from them."""
+    if index_path not in packs:
+        try:
+            packs[index_path] = (index_path.read_bytes(),
+                                 memoryview(index_path.with_suffix(".pack").read_bytes()))
+        except OSError:
+            return None
+    index, pack = packs[index_path]
     offset = _index_offset(index, bytes.fromhex(name))
     if offset is None or offset >= len(pack):
         return None
-    return _pack_object(common_dir, pack, offset, depth)
+    return _pack_object(common_dir, pack, offset, depth, packs)
 
 
 def _index_offset(index: bytes, wanted: bytes) -> int | None:
@@ -225,9 +238,10 @@ def _index_offset(index: bytes, wanted: bytes) -> int | None:
 
 def _pack_object(
     common_dir: Path,
-    pack: bytes,
+    pack: memoryview,
     offset: int,
     depth: int,
+    packs: _Packs,
 ) -> tuple[str, bytes] | None:
     """The type and the content of the object that the pack holds at the offset, applying
     the deltas of its chain, or None when it cannot be read.
@@ -259,12 +273,12 @@ def _pack_object(
         if moved is None:
             return None
         distance, position = moved
-        base = _pack_object(common_dir, pack, offset - distance, depth + 1)
+        base = _pack_object(common_dir, pack, offset - distance, depth + 1, packs)
         delta = _inflate(pack, position)
     elif type_number == _REF_DELTA:
         if position + 20 > len(pack):
             return None
-        base = _read_object(common_dir, pack[position:position + 20].hex(), depth + 1)
+        base = _read_object(common_dir, pack[position:position + 20].hex(), depth + 1, packs)
         delta = _inflate(pack, position + 20)
     else:
         return None
@@ -276,7 +290,7 @@ def _pack_object(
     return base[0], data
 
 
-def _negative_distance(pack: bytes, position: int) -> tuple[int, int] | None:
+def _negative_distance(pack: memoryview, position: int) -> tuple[int, int] | None:
     """The distance back to the base of an `OFS_DELTA`, and the position after its bytes."""
     if position >= len(pack):
         return None
@@ -292,8 +306,9 @@ def _negative_distance(pack: bytes, position: int) -> tuple[int, int] | None:
     return distance, position
 
 
-def _inflate(pack: bytes, position: int) -> bytes | None:
-    """The uncompressed bytes of the zlib stream that starts at the position."""
+def _inflate(pack: memoryview, position: int) -> bytes | None:
+    """The uncompressed bytes of the zlib stream that starts at the position; the view of the
+    pack gives the stream its bytes without a copy of the rest of the pack."""
     try:
         return zlib.decompressobj().decompress(pack[position:])
     except zlib.error:

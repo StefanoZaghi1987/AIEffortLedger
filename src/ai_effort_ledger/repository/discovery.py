@@ -171,9 +171,11 @@ def _joined(base: Path, text: str) -> Path:
 def _read_remotes(common_dir: Path) -> list[tuple[str, str]]:
     """The `[remote "<name>"]` sections of a `config` with their first `url`, in file order.
 
-    The reader is small and line-based: a full-line comment goes, a section header ends at
-    its closing `]` and what follows it is a comment, each value is read the git way
-    (`_config_value`), and nothing of `include` files is read and no `insteadOf` rewrite is
+    The reader is small and line-based: a UTF-8 byte order mark at the start of the file is
+    skipped, as git skips it and nowhere else; a comment goes, a section header ends at its
+    closing `]`, and what follows it on the line is read as the start of a line, as git
+    reads it — a comment, another header, or a variable with its value read the git way
+    (`_config_value`); nothing of `include` files is read and no `insteadOf` rewrite is
     applied. A config that cannot be read, or that holds a value that git refuses, gives no
     remote.
     """
@@ -181,31 +183,30 @@ def _read_remotes(common_dir: Path) -> list[tuple[str, str]]:
         text = (common_dir / "config").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return []
-    lines = text.splitlines()
+    lines = text.removeprefix("\ufeff").splitlines()
     remotes: list[tuple[str, str]] = []
     section: str | None = None
     seen: set[str] = set()
     position = 0
     while position < len(lines):
-        line = lines[position]
+        rest = lines[position].lstrip()
         position += 1
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#") or stripped.startswith(";"):
-            continue
-        if stripped.startswith("["):
-            header = _section_header(stripped)
-            if header is not None:
-                section = _remote_name(header)
-                continue
-        name, equals, rest = line.partition("=")
-        if not equals:
-            continue
-        value, position = _config_value(rest, lines, position)
-        if value is None:
-            return []
-        if section is not None and section not in seen and name.strip().lower() == "url":
-            seen.add(section)
-            remotes.append((section, value))
+        while rest and not rest.startswith(("#", ";")):
+            if rest.startswith("["):
+                header = _section_header(rest)
+                if header is not None:
+                    section = _remote_name(header)
+                    rest = rest[len(header):].lstrip()
+                    continue
+            name, equals, value_text = rest.partition("=")
+            if equals:
+                value, position = _config_value(value_text, lines, position)
+                if value is None:
+                    return []
+                if section is not None and section not in seen and name.strip().lower() == "url":
+                    seen.add(section)
+                    remotes.append((section, value))
+            break
     return remotes
 
 
@@ -264,8 +265,8 @@ def _config_value(text: str, lines: Sequence[str], position: int) -> tuple[str |
 
 def _section_header(line: str) -> str | None:
     """The header that a section line holds, up to its closing `]`, or None when the line
-    closes no header: what follows the closing bracket is a comment, which git reads as
-    such, and a bracket inside the quoted name of a section is not the closing one."""
+    closes no header; a bracket inside the quoted name of a section is not the closing one.
+    The caller reads what follows the closing bracket as the rest of the line."""
     quoted = False
     escaped = False
     for index, char in enumerate(line):

@@ -4,7 +4,7 @@ title: 'T0.5: repository — the root commit from the HEAD of the common git dir
 status: Done
 assignee: []
 created_date: '2026-12-15 08:21'
-updated_date: '2026-12-18 14:46'
+updated_date: '2026-12-18 16:59'
 labels: []
 milestone: m-10
 dependencies: []
@@ -44,4 +44,6 @@ Execute Task T0.5 of `docs/plans/phase-2-implementation.md` (Milestone 0); the t
 Landed on feat-phase-2-implementation by the commit 'Task T0.5: ...' (squash of 1 commit(s)). Review: APPROVED round 1, no findings; two deviations judged justified. After the merge: suite 1014 tests OK; style exit 0.
 
 Review of M0, third reader (2026-12-18, exec/reports/M0-review-3.md): H1 IMPORTANT and H2 SUGGESTION in repository/ (discovery.py:195-199; objects.py:184-185 and :298). A fix round of T0.5 is due: order exec/orders/T0.5-fix-m0.md (handoff part 101).
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.5: ...' (squash of 2 commit(s)). Review: APPROVED, round 2, 0 findings in two rounds. After the merge: suite 1201 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

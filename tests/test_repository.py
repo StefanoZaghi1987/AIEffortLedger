@@ -8,6 +8,7 @@ import platform
 import shutil
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import support
 
@@ -132,6 +133,28 @@ CONFIG_COMMENTED_HEADERS = """\
     url = git@example.org:Team/Mirror.git
 """
 
+CONFIG_VARIABLE_ON_THE_LINE_OF_ITS_HEADER = """\
+[remote "origin"] url = https://Example.org/Team/App.git
+"""
+
+CONFIG_VALUES_ON_THE_LINE_OF_THEIR_HEADERS = """\
+[core][remote "origin"] url = https://Example.org/Team/App.git   # the remote of the team
+[remote "mirror"] url = git@example.org:Team/\\
+Mirror.git ; a second copy
+[remote "quoted"] url = "https://example.org/team/a#b;c.git" ; quoted characters stay
+[remote "open"] url
+[remote "later"] url = https://Example.org/Team/Later.git
+"""
+
+CONFIG_BRACKET_INSIDE_A_VALUE = """\
+[core] bare = true [remote "upstream"] url = https://Example.org/Team/Up.git
+[remote "origin"] url = https://Example.org/Team/App.git [remote "mirror"]
+"""
+
+CONFIG_BYTE_ORDER_MARK = "\ufeff" + """\
+[remote "origin"]
+    url = https://Example.org/Team/App.git
+"""
 
 
 def write_repository(folder: Path, config_text: str) -> Path:
@@ -310,10 +333,10 @@ class TestRemotes(unittest.TestCase):
         self.assertEqual(warnings, [])
 
     def test_comment_after_a_section_header_is_no_part_of_it(self) -> None:
-        """A header line ends at its closing `]`, which a quoted name of a section may
-        hold: what follows the closing bracket is a comment, which git reads as such, so
-        `[remote "origin"] # my remote` names the remote and the reader takes its url
-        (`ingestion.md` › Repository identity)."""
+        """A header line ends at its closing `]`, which a quoted name of a section may hold:
+        what follows the closing bracket on the line is read as the start of a line, so a
+        comment there ends the line, as in git, and `[remote "origin"] # my remote` names the
+        remote, whose url the next line gives (`ingestion.md` › Repository identity)."""
         with support.TemporaryFolder() as folder:
             git_folder = write_repository(folder, CONFIG_COMMENTED_HEADERS)
             remotes = discovery._read_remotes(git_folder)
@@ -326,6 +349,54 @@ class TestRemotes(unittest.TestCase):
             identity, repository.RepositoryIdentity("example.org/team/app", "observed"))
         self.assertEqual(warnings, [])
 
+    def test_variable_on_the_line_of_its_header_is_read(self) -> None:
+        """Git reads a variable that stands on the line of its section header, after the closing
+        bracket, as a variable of that section; the reader reads it the same way, so a remote
+        written on one line gives the remotes and the identity of the same remote written on
+        two lines (`ingestion.md` › Repository identity: the ledger reads the remote URL from
+        its `config`)."""
+        forms = (("two lines", CONFIG_ORIGIN),
+                 ("one line", CONFIG_VARIABLE_ON_THE_LINE_OF_ITS_HEADER))
+        for form, config in forms:
+            with self.subTest(form=form), support.TemporaryFolder() as folder:
+                git_folder = write_repository(folder, config)
+                remotes = discovery._read_remotes(git_folder)
+                identity, warnings = resolve(folder, ["origin"])
+                self.assertEqual(remotes, [("origin", "https://Example.org/Team/App.git")])
+                self.assertEqual(
+                    identity, repository.RepositoryIdentity("example.org/team/app", "observed"))
+                self.assertEqual(warnings, [])
+
+    def test_value_on_the_line_of_its_header_is_read_the_git_way(self) -> None:
+        """What follows a header on its line is read as the start of a line, as git reads it:
+        another header, whose variables follow it; or a variable, whose value takes the rules
+        of every value — an inline comment ends it, double quotes go, a backslash at the end
+        continues it on the next line — and a name without `=` holds no value, so the remote
+        after it is still read."""
+        with support.TemporaryFolder() as folder:
+            git_folder = write_repository(folder, CONFIG_VALUES_ON_THE_LINE_OF_THEIR_HEADERS)
+            remotes = discovery._read_remotes(git_folder)
+            identity, warnings = resolve(folder, ["mirror"])
+        self.assertEqual(remotes, [
+            ("origin", "https://Example.org/Team/App.git"),
+            ("mirror", "git@example.org:Team/Mirror.git"),
+            ("quoted", "https://example.org/team/a#b;c.git"),
+            ("later", "https://Example.org/Team/Later.git"),
+        ])
+        self.assertEqual(
+            identity, repository.RepositoryIdentity("example.org/team/mirror", "observed"))
+        self.assertEqual(warnings, [])
+
+    def test_bracket_inside_a_value_is_no_header(self) -> None:
+        """A header is read at the start of a line or after another header, never inside a
+        value: as in git, `core.bare` takes the value `true [remote upstream] url = …` and
+        `remote.origin.url` the rest of its line, `…App.git [remote mirror]` with the double
+        quotes gone as in every value, so neither `upstream` nor `mirror` is a remote."""
+        with support.TemporaryFolder() as folder:
+            git_folder = write_repository(folder, CONFIG_BRACKET_INSIDE_A_VALUE)
+            remotes = discovery._read_remotes(git_folder)
+        self.assertEqual(remotes, [("origin", "https://Example.org/Team/App.git [remote mirror]")])
+
     def test_backslash_at_the_end_of_a_line_continues_the_value(self) -> None:
         """A backslash at the end of a line continues the value on the next line, without
         the line break, and the comment of the next line goes."""
@@ -334,6 +405,20 @@ class TestRemotes(unittest.TestCase):
             remotes = discovery._read_remotes(git_folder)
             identity, warnings = resolve(folder, ["origin"])
         self.assertEqual(remotes, [("origin", "https://example.org/Team/App.git")])
+        self.assertEqual(
+            identity, repository.RepositoryIdentity("example.org/team/app", "observed"))
+        self.assertEqual(warnings, [])
+
+    def test_config_that_starts_with_a_byte_order_mark_is_read(self) -> None:
+        """Git skips a UTF-8 byte order mark at the start of a `config`, as some editors write
+        one: the reader skips it too, so a remote behind the mark gives its identity, not the
+        root commit (`ingestion.md` › Repository identity: the ledger reads the remote URL from
+        its `config`)."""
+        with support.TemporaryFolder() as folder:
+            git_folder = write_repository(folder, CONFIG_BYTE_ORDER_MARK)
+            remotes = discovery._read_remotes(git_folder)
+            identity, warnings = resolve(folder, ["origin"])
+        self.assertEqual(remotes, [("origin", "https://Example.org/Team/App.git")])
         self.assertEqual(
             identity, repository.RepositoryIdentity("example.org/team/app", "observed"))
         self.assertEqual(warnings, [])
@@ -533,6 +618,32 @@ class TestRootCommit(unittest.TestCase):
             point_head(git_folder, merge_name)
             found = objects.root_commit(git_folder)
         self.assertEqual(found, names[0])
+
+    def test_each_pack_is_read_once_by_walk(self) -> None:
+        """The walk reads the index and the pack of each pack file once, whatever the number of
+        commits it follows and of the packs that hold them: the chain of the test alternates
+        between two packs."""
+        files: list[str] = []
+        original = Path.read_bytes
+
+        def counting(path: Path) -> bytes:
+            if path.suffix in (".idx", ".pack"):
+                files.append(path.name)
+            return original(path)
+
+        with support.TemporaryFolder() as folder:
+            git_folder = write_repository(folder, CONFIG_NO_REMOTE)
+            contents, names = build_chain(["first", "second", "third", "fourth"])
+            support.write_pack(git_folder, [
+                support.Whole("commit", contents[0]), support.Whole("commit", contents[2])])
+            support.write_pack(git_folder, [
+                support.Whole("commit", contents[1]), support.Whole("commit", contents[3])])
+            point_head(git_folder, names[3])
+            expected = sorted(path.name for path in (git_folder / "objects" / "pack").iterdir())
+            with mock.patch.object(Path, "read_bytes", counting):
+                found = objects.root_commit(git_folder)
+        self.assertEqual(found, names[0])
+        self.assertEqual(sorted(files), expected)
 
 
 class TestResolveRootCommit(unittest.TestCase):
