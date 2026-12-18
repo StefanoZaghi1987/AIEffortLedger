@@ -2568,6 +2568,30 @@ class TestSubagents(unittest.TestCase):
         self.assertEqual([event["agent_id"] for event in outputs], ["a1"])
         self.assertEqual(outputs[0]["price_factors"], {"service_tier": "standard"})
 
+    def test_copy_of_a_response_that_comes_before_its_row_gives_its_usage(self) -> None:
+        # the copy in the file of the subagent gives the event, so the copy in the main file
+        # comes before its row: the copy waits for the row, and its usage counts, the larger
+        # output and the advisor item that the row does not hold
+        main_line, agent_line = _response_copies(
+            {"output_tokens": 217, "iterations": [_advisor_item(input_tokens=29)]},
+            {"output_tokens": 11}, "toolu_copy4", "3f1c0000-0000-4000-8000-000000000323",
+            "msg_copy_05")
+        main_line["agentId"] = "a1"
+        agent_line = dict(agent_line, agentId="a1")
+        found = _read_session([main_line], {"a1": [agent_line]})
+        outputs = _of_kind(found.events, "agent_output")
+        self.assertEqual(outputs[0]["event_uid"], "msg_copy_05")
+        self.assertEqual(outputs[0]["agent_id"], "a1")
+        self.assertEqual(outputs[0]["tokens"], {"output": 217})
+        self.assertEqual([out["event_uid"] for out in outputs[1:]],
+                         ["msg_copy_05:advisor:0"])
+        advisor = outputs[1]
+        self.assertEqual(advisor["agent_id"], "a1")
+        self.assertEqual(advisor["model"], "Invented-Advisor-Model")
+        self.assertEqual(advisor["tokens"], {"input": 29})
+        self.assertEqual(found.warnings, [
+            {"code": "record_copies_differ", "values": {"fields": ["message"]}}])
+
 
 class TestCompleteEvents(unittest.TestCase):
     """The gate of completeness: an event of a session stays out of the store while a later
