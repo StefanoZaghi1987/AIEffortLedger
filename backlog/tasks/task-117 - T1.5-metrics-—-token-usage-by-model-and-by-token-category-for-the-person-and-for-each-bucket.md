@@ -3,9 +3,10 @@ id: TASK-117
 title: >-
   T1.5: metrics — token usage by model and by token category, for the person and
   for each bucket
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:36'
+updated_date: '2026-12-18 20:32'
 labels: []
 milestone: m-11
 dependencies: []

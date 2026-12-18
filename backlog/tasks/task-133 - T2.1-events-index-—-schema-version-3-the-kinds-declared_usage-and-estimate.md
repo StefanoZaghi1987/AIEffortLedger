@@ -1,10 +1,10 @@
 ---
 id: TASK-133
 title: 'T2.1: events, index — schema version 3: the kind declared_usage'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:41'
-updated_date: '2026-12-17 15:42'
+updated_date: '2026-12-18 20:33'
 labels: []
 milestone: m-12
 dependencies:
