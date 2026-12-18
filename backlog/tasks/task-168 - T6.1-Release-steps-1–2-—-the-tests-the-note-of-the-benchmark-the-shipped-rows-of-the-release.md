@@ -6,10 +6,12 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-15 08:50'
+updated_date: '2026-12-18 17:59'
 labels: []
 milestone: m-16
 dependencies:
   - TASK-167
+  - TASK-179
 documentation:
   - docs/plans/phase-2-implementation.md
   - docs/spec/architecture.md
@@ -33,7 +35,7 @@ Execute Task T6.1 of `docs/plans/phase-2-implementation.md` (Milestone 6); the t
 
 **Spec:** `architecture.md` › Release (steps 1–2), › Tests (the benchmark); `metrics.md` › Cost (the shipped rows and their date); `product.md` › Phase 2 (criteria 1, 5); ADR 0007, ADR 0028.
 
-**Covers:** behaviours A2c-12; debt —; criteria C1, C5; depends on T5.5, D22; marks [gate] (G8 at Step 0, G6).
+**Covers:** behaviours A2c-12; debt —; criteria C1, C5; depends on T5.5, T5.6, D22; marks [gate] (G8 at Step 0, G6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
