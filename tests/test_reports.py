@@ -1766,6 +1766,42 @@ class FrozenReportTests(unittest.TestCase):
             {"day": "2026-06-15", "project": beta, "work_item": item,
              "figure": "human_time", "now": 100}], []))
 
+    def test_a_frozen_work_item_of_the_unattributed_time_keeps_its_row(self) -> None:
+        """A frozen work item whose `project` is null, the unattributed time of a version
+        that writes the key, is keyed by that project and its identifier: it never matches
+        the work item of now that one project alone holds under the same identifier, as a
+        work item that holds no `project` does, so the frozen report read from the store
+        gives a row of the unattributed time with `frozen` alone and a row of the project
+        with `now` alone, for each of its figures (command-line.md › Frozen reports, › JSON
+        documents)."""
+        current = _day_report(_record())
+        [of_now] = current["work_items"]
+        alpha, item = of_now["project"], of_now["work_item"]
+        self.assertIsNotNone(alpha)
+        document = _day_report(_record())
+        document["work_items"] = [{**of_now, "project": None}]
+        with support.TemporaryFolder() as store_folder:
+            reports.freeze(store_folder, _MACHINE, document, None,
+                           support.utc("2026-06-16T12:00:00"),
+                           lambda: "1111b2c3-9a3d-4f6b-8c5d-2e4a6b8d0f1a")
+            [(_, _, envelope)] = reports.read_frozen(store_folder)
+        rows, changed = reports.differences(envelope["document"], current)
+        self.assertEqual(changed, [])
+        self.assertEqual([row for row in rows if row["figure"] == "human_time"], [
+            {"day": "2026-06-15", "project": None, "work_item": item,
+             "figure": "human_time", "frozen": of_now["human_time"]},
+            {"day": "2026-06-15", "project": alpha, "work_item": item,
+             "figure": "human_time", "now": of_now["human_time"]}])
+        frozen_rows = [row for row in rows if "frozen" in row]
+        now_rows = [row for row in rows if "now" in row]
+        self.assertEqual(len(frozen_rows) + len(now_rows), len(rows))
+        self.assertEqual([row["figure"] for row in frozen_rows],
+                         [row["figure"] for row in now_rows])
+        self.assertTrue(all(row["project"] is None and row["work_item"] == item
+                            for row in frozen_rows))
+        self.assertTrue(all(row["project"] == alpha and row["work_item"] == item
+                            for row in now_rows))
+
     def test_frozen_list_keys(self) -> None:
         """`frozen list` shows each frozen report with its identifier, the command and
         the period of its document, its note, its machine, and the instant of its freeze,

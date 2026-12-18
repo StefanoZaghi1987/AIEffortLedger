@@ -419,7 +419,9 @@ def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
     section of the day and the project and work item that hold it, and the name of the
     figure — to the keys that name its row and its value; a value of None is no value. A
     work item that holds no `project`, as a frozen report of an earlier version writes
-    one, is keyed under no project and its row locates its identifier alone."""
+    one, is keyed under no project and its row locates its identifier alone; one whose
+    `project` is null, the unattributed time, is keyed the same and its row locates the
+    null project too."""
     held: dict[tuple, tuple[dict, Any]] = {}
 
     def hold(key: tuple, locator: dict, value: Any) -> None:
@@ -444,7 +446,7 @@ def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
                  project.get(name))
     for work_item in day.get("work_items", []):
         locator = {"work_item": work_item.get("work_item")}
-        if work_item.get("project") is not None:
+        if "project" in work_item:
             locator = {"project": work_item["project"], **locator}
         for name in _MEASURE_FIGURES:
             hold(("work_item", _id_of(work_item.get("project")),
@@ -453,12 +455,13 @@ def _figures_of(day: dict) -> dict[tuple, tuple[dict, Any]]:
 
 
 def _located(frozen_figures: dict, current_day: dict) -> dict:
-    """The figures of a frozen day with each work item that holds no `project` located
-    in the day of now (command-line.md › Frozen reports): the work item of now with the
-    same identifier gives the project of its key and the locator of its rows when one
-    project alone holds that identifier in the day; when two projects hold it, the work
-    item matches none and gives no row; when no work item of now holds the identifier,
-    its figures stay keyed by the identifier alone."""
+    """The figures of a frozen day with each work item that holds no `project` — never one
+    whose `project` is null, the unattributed time — located in the day of now
+    (command-line.md › Frozen reports): the work item of now with the same identifier
+    gives the project of its key and the locator of its rows when one project alone holds
+    that identifier in the day; when two projects hold it, the work item matches none and
+    gives no row; when no work item of now holds the identifier, its figures stay keyed by
+    the identifier alone."""
     of_now: dict[str | None, dict[str | None, dict]] = {}
     for work_item in current_day.get("work_items", []):
         if work_item.get("project") is not None:
@@ -466,7 +469,8 @@ def _located(frozen_figures: dict, current_day: dict) -> dict:
                 _id_of(work_item["project"])] = work_item
     located = {}
     for key, (locator, value) in frozen_figures.items():
-        holding = of_now.get(key[2], {}) if key[:2] == ("work_item", None) else None
+        earlier = key[:2] == ("work_item", None) and "project" not in locator
+        holding = of_now.get(key[2], {}) if earlier else None
         if holding is None or not holding:
             located[key] = (locator, value)
         elif len(holding) == 1:
