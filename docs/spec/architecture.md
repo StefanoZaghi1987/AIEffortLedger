@@ -292,3 +292,6 @@ branch. The steps, in this order:
 
 - Publication of the package on the package index (see Runtime): to decide when a person asks to install the package
   from the index; until then a release is a tag of the repository.
+- The table of Project structure against the repository: the row of `docs/` names specifications, ADRs, and research,
+  and no row names `backlog/`, while the repository tracks `docs/plans/`, the implementation plans, and `backlog/`,
+  the tasks of Backlog.md. To decide: a row or a cell for each, or a sentence that says which parts the table lists.
