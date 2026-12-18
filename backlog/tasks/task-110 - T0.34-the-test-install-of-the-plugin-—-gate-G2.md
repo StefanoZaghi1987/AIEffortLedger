@@ -4,7 +4,7 @@ title: 'T0.34: the test install of the plugin — gate G2'
 status: In Progress
 assignee: []
 created_date: '2026-12-15 08:35'
-updated_date: '2026-12-18 05:54'
+updated_date: '2026-12-18 12:02'
 labels: []
 milestone: m-10
 dependencies:
@@ -50,4 +50,6 @@ Execute Task T0.34 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-18: the fourth pass of the preparation runs (orders/T0.34-prep-fix-4.md); then Step 2 by the master, then the card of G2.
+
+2026-12-18 [f5a939]: Step 2 done (2.1 to 2.17 ok). Waits at gate G2: the owner runs Parts B and C of the file of commands, then rules the six points of the card.
 <!-- SECTION:NOTES:END -->
