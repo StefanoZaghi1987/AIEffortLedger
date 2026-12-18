@@ -28,6 +28,8 @@ from ai_effort_ledger.metrics import (
     Span,
     compute_metrics,
     intersect,
+    summed_token_usage,
+    token_usage,
     total,
     union,
 )
@@ -1447,6 +1449,66 @@ class AgentTimeTests(unittest.TestCase):
                               "blocked": 0}, 0.0, 0.0)})
         self.assertEqual(report.person_figures(window).agent_time, 600_000)
         self.assertEqual(report.project_figures(window)[_ALPHA].agent_time, 600_000)
+
+
+class TokenUsageTests(unittest.TestCase):
+    """The token usage of the buckets: each agent output takes the bucket of its event, so
+    the tables of the buckets add up to the table of the person (metrics.md › Quantities,
+    › Attribution)."""
+
+    @staticmethod
+    def _output(
+        session: str, timestamp: str, uid: str, repository: str, model: str,
+        tokens: dict[str, int],
+    ) -> events.Event:
+        """An agent output of the session, in the project of its repository identity, with
+        the model and the token counts given."""
+        return _event(timestamp, uid, kind="agent_output", actor="system", session_id=session,
+                      repo_hint=repository, model=model, tokens=tokens)
+
+    def test_token_usage_by_bucket_adds_up_to_the_person(self) -> None:
+        """Two sessions of two projects; three outputs inside the window 09:00-11:00 and one
+        outside it at 11:30. The output outside the window counts nowhere; the outputs of
+        session-2, which an annotation gives to a work item, count in its bucket, in its
+        project, and in the person; the tables of the buckets add up to the table of the
+        three outputs, and the next window holds the fourth."""
+        inside = [self._output("session-1", _at("10:10"), "uid-a1", _ALPHA, "model-a",
+                               {"input": 10, "output": 4}),
+                  self._output("session-1", _at("10:20"), "uid-a2", _ALPHA, "model-b",
+                               {"input": 7}),
+                  self._output("session-2", _at("10:15"), "uid-b1", _BETA, "model-a",
+                               {"input": 5, "output": 1})]
+        late = self._output("session-2", _at("11:30"), "uid-b2", _BETA, "model-a",
+                            {"input": 100})
+        session_events = [
+            _signal(_at("10:00"), "uid-a0", session_id="session-1", repo_hint=_ALPHA),
+            _signal(_at("10:05"), "uid-b0", session_id="session-2", repo_hint=_BETA),
+            *inside, late]
+        note = _note("2026-06-15T09:00:00.000Z", "note-uid",
+                     annotates={"tool": _TOOL, "session_id": "session-2"},
+                     work_item="invented-1")
+        metrics = compute_metrics(session_events, [], _PARAMETERS)
+        report = split.attribute(session_events, [note], [], metrics, _person(),
+                                 support.scenario_days())
+        window = _window("2026-06-15T09:00", "2026-06-15T11:00")
+        self.assertEqual(
+            {bucket: [output["event_uid"] for output in held]
+             for bucket, held in report.outputs_in(window).items()},
+            {(_ALPHA, None): ["uid-a1", "uid-a2"], (_BETA, "invented-1"): ["uid-b1"]})
+        usage = report.token_usage(window)
+        self.assertEqual(usage, {
+            (_ALPHA, None): {"model-a": {"input": 10, "output": 4}, "model-b": {"input": 7}},
+            (_BETA, "invented-1"): {"model-a": {"input": 5, "output": 1}}})
+        person = token_usage(inside)
+        self.assertEqual(summed_token_usage(usage.values()), person)
+        self.assertEqual(person, {"model-a": {"input": 15, "output": 5},
+                                  "model-b": {"input": 7}})
+        beta = summed_token_usage(table for bucket, table in usage.items()
+                                  if bucket[0] == _BETA)
+        self.assertEqual(beta, {"model-a": {"input": 5, "output": 1}})
+        self.assertEqual(report.token_usage(_window("2026-06-15T11:00", "2026-06-15T12:00")),
+                         {(_BETA, "invented-1"): {"model-a": {"input": 100}}})
+        self.assertEqual(report.token_usage([]), {})
 
 
 if __name__ == "__main__":

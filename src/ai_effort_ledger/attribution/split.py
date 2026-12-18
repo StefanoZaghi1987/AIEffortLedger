@@ -36,6 +36,7 @@ from ..metrics import (
     instant_ms,
     intersect,
     stored_category,
+    token_usage,
     total,
     total_by_key,
     union,
@@ -118,7 +119,8 @@ class Attribution:
     `person_figures` measures the person over every bucket: in each, the human time and
     the blocked time are unions and the agent time is the sum over the agents of the
     union of the parts of each. `session_parts` divides the human time and the agent
-    time by session and bucket (metrics.md › Attribution, › Agent time)."""
+    time by session and bucket, and `token_usage` gives each bucket the token usage of
+    its agent outputs (metrics.md › Attribution, › Agent time, › Quantities)."""
 
     def __init__(
         self,
@@ -132,8 +134,12 @@ class Attribution:
         person: PersonConfiguration,
         hints: set[str],
         inferred: frozenset[EventKey],
+        agent_outputs: Sequence[Event] = (),
     ) -> None:
         self._metrics = metrics
+        self._outputs = sorted(agent_outputs,
+                               key=lambda output: (instant_ms(output), event_order(output)))
+        self._output_instants = [instant_ms(output) for output in self._outputs]
         self._buckets = buckets
         self._parts = parts
         self._human = _bounds(parts, [span for span, _ in parts])
@@ -273,6 +279,25 @@ class Attribution:
                           for bucket, times in parts.items()}
                 for session, parts in held.items()}
 
+    def outputs_in(self, window: Sequence[Span]) -> dict[Bucket, list[Event]]:
+        """The agent outputs whose instant lies inside the window, by the bucket of their
+        event, each list in the order of the instants; a span holds its start and not its
+        end, as the spans of a day (metrics.md › Attribution, › Days and weeks)."""
+        held: dict[Bucket, list[Event]] = {}
+        for start, end in union(window):
+            first = bisect_left(self._output_instants, start)
+            last = bisect_left(self._output_instants, end)
+            for output in self._outputs[first:last]:
+                held.setdefault(self._buckets[event_key(output)], []).append(output)
+        return held
+
+    def token_usage(self, window: Sequence[Span]) -> dict[Bucket, dict[str, dict[str, int]]]:
+        """The measured token usage of each bucket inside the window, by model and by
+        token category. Each agent output takes one bucket, so the tables of the buckets
+        add up to the table of the person (metrics.md › Quantities)."""
+        return {bucket: token_usage(outputs)
+                for bucket, outputs in self.outputs_in(window).items()}
+
     def _by_bucket(self, inside: list[Span]) -> dict[Bucket, dict[str, list[Piece]]]:
         """The pieces of every dimension inside the window, by bucket: the human time of
         the split rule with the spans whose signal rests on an inferred repository
@@ -386,8 +411,9 @@ def attribute(
         person, hints)
         if notice["values"]["project"] not in known)
     warnings.extend(_entry_overlap_changes(metrics, buckets, parts))
+    outputs = [event for event in session_events if event["kind"] == "agent_output"]
     return Attribution(metrics, buckets, parts, names, work_item_names, errors, warnings,
-                       person, hints, inferred)
+                       person, hints, inferred, outputs)
 
 
 def _repository_hints(session_events: Sequence[Event]) -> set[str]:

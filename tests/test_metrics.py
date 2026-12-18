@@ -2,8 +2,9 @@
 of measured human time at the idle gaps and inside the window of a day (metrics.md › Human
 time, › Uncertainty, ADR 0021), the turns with their parts of agent time and the blocked
 time of the agents (metrics.md › Agent time, › Blocked time), the parts that the manual
-entries count against the measured human time (metrics.md › Declared values), and the
-activity classes of the person (metrics.md › Activity classes)."""
+entries count against the measured human time (metrics.md › Declared values), the
+activity classes of the person (metrics.md › Activity classes), and the token usage of the
+agent outputs (metrics.md › Quantities)."""
 
 import json
 import unittest
@@ -44,6 +45,8 @@ from ai_effort_ledger.metrics import (
     stored_category,
     stream_of,
     subtract,
+    summed_token_usage,
+    token_usage,
     total,
     total_by_key,
     turns,
@@ -1339,6 +1342,42 @@ class ParametersTests(unittest.TestCase):
         made = parameters()
         self.assertIs(made.category, stored_category)
         self.assertEqual(made.category(call), "edit")
+
+
+class TokenUsageTests(unittest.TestCase):
+    """The measured token usage: the tokens of the agent outputs by model and by token
+    category, and the sum of such tables (metrics.md › Quantities, event-schema.md ›
+    Fields)."""
+
+    @staticmethod
+    def output(model: str, tokens: dict[str, int], **fields: Any) -> Event:
+        """An agent output of the model with the token counts given."""
+        return event("agent_output", "2026-11-10T09:00", model=model, tokens=tokens, **fields)
+
+    def test_token_usage_sums_each_category_by_model(self) -> None:
+        """Each category of each model sums the counts of the outputs of that model."""
+        outputs = [self.output("model-a", {"input": 10, "output": 4}),
+                   self.output("model-a", {"input": 5, "output": 1}),
+                   self.output("model-b", {"input": 7})]
+        self.assertEqual(token_usage(outputs),
+                         {"model-a": {"input": 15, "output": 5}, "model-b": {"input": 7}})
+        self.assertEqual(token_usage([]), {})
+
+    def test_token_parts_are_not_categories(self) -> None:
+        """A token part is a part of its category, so an output counts its `tokens` only:
+        the thinking tokens of the output are inside its count of `output`."""
+        outputs = [self.output("model-a", {"input": 10, "output": 4},
+                               token_parts={"output": {"thinking": 3}})]
+        self.assertEqual(token_usage(outputs), {"model-a": {"input": 10, "output": 4}})
+
+    def test_summed_token_usage_adds_the_tables(self) -> None:
+        """The sum of tables adds each category of each model, and keeps every model and
+        category of either table."""
+        tables = [{"model-a": {"input": 2}}, {"model-a": {"input": 3, "output": 1}},
+                  {"model-b": {"cache_read": 9}}]
+        self.assertEqual(summed_token_usage(tables),
+                         {"model-a": {"input": 5, "output": 1}, "model-b": {"cache_read": 9}})
+        self.assertEqual(summed_token_usage([]), {})
 
 
 if __name__ == "__main__":

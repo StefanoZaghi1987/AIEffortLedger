@@ -3,10 +3,10 @@ id: TASK-117
 title: >-
   T1.5: metrics — token usage by model and by token category, for the person and
   for each bucket
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-15 08:36'
-updated_date: '2026-12-18 20:32'
+updated_date: '2026-12-18 21:27'
 labels: []
 milestone: m-11
 dependencies: []
@@ -41,3 +41,9 @@ Execute Task T1.5 of `docs/plans/phase-2-implementation.md` (Milestone 1); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2a-04, A2b-52, A2c-03; criteria C2
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T1.5: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings. After the merge: suite 1205 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

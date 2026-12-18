@@ -24,7 +24,7 @@ from ai_effort_ledger.configuration import (
 )
 from ai_effort_ledger.events import Event, format_instant, parse_instant
 from ai_effort_ledger.metrics import Metrics, activity_classes, compute_metrics, stream_of
-from ai_effort_ledger.metrics import intersect, total, turns, union
+from ai_effort_ledger.metrics import intersect, token_usage, total, turns, union
 
 _TOOL_OF_SCENARIO = "claude-code"
 
@@ -248,19 +248,6 @@ def _advised(record: dict[str, Any], advised: bool) -> dict[str, Any]:
     return record
 
 
-def _usage_by_model(events: Sequence[Event]) -> dict[str, dict[str, int]]:
-    """The token usage of the agent outputs of a scenario, summed per model and token
-    category."""
-    usage: dict[str, dict[str, int]] = {}
-    for event in events:
-        if event["kind"] != "agent_output":
-            continue
-        held = usage.setdefault(event["model"], {})
-        for category, value in event.get("tokens", {}).items():
-            held[category] = held.get(category, 0) + value
-    return usage
-
-
 class AdvisorOutputs(unittest.TestCase):
     """The example morning, whose three responses of the main agent and response of the
     subagent each call the advisor inside them (claude-code-adapter.md › Records and
@@ -302,11 +289,12 @@ class AdvisorOutputs(unittest.TestCase):
                          _classes(plain_events, plain, person))
         self.assertEqual(turns(advised_events, support.SCENARIO_PARAMETERS.stale_limit),
                          turns(plain_events, support.SCENARIO_PARAMETERS.stale_limit))
-        self.assertEqual(
-            len([event for event in advised_events if event["kind"] == "agent_output"]),
-            len([event for event in plain_events if event["kind"] == "agent_output"]) + 4)
-        plain_usage = _usage_by_model(plain_events)
-        self.assertEqual(_usage_by_model(advised_events),
+        plain_outputs = [event for event in plain_events if event["kind"] == "agent_output"]
+        advised_outputs = [event for event in advised_events
+                           if event["kind"] == "agent_output"]
+        self.assertEqual(len(advised_outputs), len(plain_outputs) + 4)
+        plain_usage = token_usage(plain_outputs)
+        self.assertEqual(token_usage(advised_outputs),
                          {**plain_usage,
                           "Invented-Advisor-Model": {"input": 160, "output": 24}})
         self.assertEqual(sorted(plain_usage), ["Invented-Model"])
