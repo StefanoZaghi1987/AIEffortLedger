@@ -10,6 +10,7 @@ from .forms import (
     is_day_range,
     is_hour,
     is_local_instant,
+    is_month,
     is_offset_instant,
     parse_first_day_of_week,
 )
@@ -73,6 +74,7 @@ __all__ = [
     "is_day_range",
     "is_hour",
     "is_local_instant",
+    "is_month",
     "is_offset_instant",
     "parse_duration",
     "parse_first_day_of_week",

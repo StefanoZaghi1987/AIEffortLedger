@@ -188,3 +188,35 @@ class LocalDayTests(unittest.TestCase):
         self.assertTrue(days.tzdata_version())
         local = support.utc("2026-11-10T23:30").astimezone(zoneinfo.ZoneInfo(ROME))
         self.assertEqual(local.utcoffset(), timedelta(hours=1))
+
+
+class CalendarTests(unittest.TestCase):
+    """The weeks and the months of the calendar that a report period takes
+    (metrics.md › Days and weeks, command-line.md › Form)."""
+
+    def test_a_week_starts_on_the_first_day_of_the_week(self) -> None:
+        # 2026-11-21 is a Saturday
+        saturday = date(2026, 11, 21)
+        self.assertEqual(days.week_of(saturday, 1), (date(2026, 11, 16), date(2026, 11, 22)))
+        self.assertEqual(days.week_of(saturday, 7), (date(2026, 11, 15), date(2026, 11, 21)))
+        self.assertEqual(days.week_of(saturday, 6), (date(2026, 11, 21), date(2026, 11, 27)))
+
+    def test_a_week_of_its_first_day_starts_on_that_day(self) -> None:
+        sunday = date(2026, 11, 22)
+        self.assertEqual(days.week_of(sunday, 7), (sunday, date(2026, 11, 28)))
+        self.assertEqual(days.week_of(sunday, 1), (date(2026, 11, 16), sunday))
+
+    def test_a_month_gives_its_days(self) -> None:
+        self.assertEqual(days.month_days(2026, 2), (date(2026, 2, 1), date(2026, 2, 28)))
+        self.assertEqual(days.month_days(2028, 2), (date(2028, 2, 1), date(2028, 2, 29)))
+        self.assertEqual(days.month_days(2026, 12), (date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(days.month_days(9999, 12), (date(9999, 12, 1), date(9999, 12, 31)))
+
+    def test_the_iso_week_shows_for_one_whole_monday_week_only(self) -> None:
+        # A2a-01: only when the first day of the week is Monday and the period is Monday to
+        # Sunday
+        self.assertEqual(days.iso_week(date(2025, 12, 29), date(2026, 1, 4), 1), "2026-W01")
+        self.assertEqual(days.iso_week(date(2027, 1, 4), date(2027, 1, 10), 1), "2027-W01")
+        self.assertIsNone(days.iso_week(date(2025, 12, 29), date(2026, 1, 4), 7))
+        self.assertIsNone(days.iso_week(date(2025, 12, 30), date(2026, 1, 5), 1))
+        self.assertIsNone(days.iso_week(date(2025, 12, 29), date(2026, 1, 3), 1))

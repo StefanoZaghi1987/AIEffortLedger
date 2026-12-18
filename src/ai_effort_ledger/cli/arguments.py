@@ -16,6 +16,7 @@ from ..configuration import (
     is_day,
     is_hour,
     is_local_instant,
+    is_month,
     is_offset_instant,
     parse_duration,
     parse_first_day_of_week,
@@ -166,6 +167,14 @@ def read_hour(text: str) -> time:
     if is_hour(text):
         return time.fromisoformat(text)
     raise ValueError(f"{text!r} is not an hour")
+
+
+def read_month(text: str) -> tuple[int, int]:
+    """The year and the month of a month value of the command line, `YYYY-MM`, the local
+    days of that month of the calendar (command-line.md › Form)."""
+    if is_month(text):
+        return int(text[:4]), int(text[5:])
+    raise ValueError(f"{text!r} is not a month")
 
 
 def read_native_logs(text: str) -> tuple[str, str]:

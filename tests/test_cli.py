@@ -74,6 +74,7 @@ from ai_effort_ledger.cli.arguments import (
     read_hour,
     read_instant,
     read_instant_or_day,
+    read_month,
 )
 from ai_effort_ledger.cli.figures import Figures, report_warnings
 from ai_effort_ledger.configuration.person import PERSON_FILE
@@ -1228,6 +1229,16 @@ class TestArguments(unittest.TestCase):
                     else:
                         with self.assertRaises(ValueError):
                             reader(one.text)
+
+    def test_a_month_value_is_a_year_and_a_month_of_the_calendar(self) -> None:
+        """A month value is `YYYY-MM`, the year and the month of the calendar; any other
+        text raises ValueError, which `check_values` turns into `wrong_value`
+        (command-line.md › Form)."""
+        self.assertEqual(read_month("2026-11"), (2026, 11))
+        for wrong in ("2026-13", "2026-00", "0000-11", "26-11", "2026-1", "2026/11",
+                      "2026-11-01"):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                read_month(wrong)
 
 
 def small_reader(prog: str, output_language: str = "en") -> argparse.ArgumentParser:

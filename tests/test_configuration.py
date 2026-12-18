@@ -238,6 +238,17 @@ class TestConfiguration(unittest.TestCase):
                                  one.offset_instant)
                 self.assertEqual(configuration.is_hour(one.text), one.hour)
 
+    def test_a_month_is_four_digits_a_hyphen_and_a_month_of_the_calendar(self) -> None:
+        """`is_month` holds `YYYY-MM` with a month from 01 to 12, and no other text
+        (command-line.md › Form)."""
+        self.assertTrue(configuration.is_month("2026-11"))
+        self.assertTrue(configuration.is_month("2026-01"))
+        self.assertTrue(configuration.is_month("2026-12"))
+        for wrong in ("2026-13", "2026-00", "0000-11", "26-11", "2026-1", "2026/11",
+                      "2026-11-01", "", "2026-11 ", "２０２６-11"):
+            with self.subTest(wrong=wrong):
+                self.assertFalse(configuration.is_month(wrong))
+
     def test_dated_basic_strings_read_the_forms_alone(self) -> None:
         """A dated value of the person configuration written as a basic string reads the
         form of its kind alone (command-line.md › Form): a text of no form makes the file

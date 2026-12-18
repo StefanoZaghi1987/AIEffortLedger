@@ -1,9 +1,10 @@
 ---
 id: TASK-113
 title: 'T1.3: days — a week from the first day of the week, a month, the ISO 8601 week'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:35'
+updated_date: '2026-12-18 22:48'
 labels: []
 milestone: m-11
 dependencies:
@@ -39,3 +40,9 @@ Execute Task T1.3 of `docs/plans/phase-2-implementation.md` (Milestone 1); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2a-01, A2b-02; criteria C2
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T1.3: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 3 findings fixed. After the merge: suite 1235 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

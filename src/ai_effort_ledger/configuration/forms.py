@@ -3,12 +3,12 @@ read by every reader of such a text (command-line.md › Form).
 
 A form is what the document says, and nothing else: a day is `YYYY-MM-DD`; an instant is
 a local time `YYYY-MM-DDTHH:MM` or an RFC 3339 instant with an offset or `Z`; an hour is
-`HH:MM`, two digits each. A day or instant definition also checks the calendar, so a
-text of the right shape whose day or time cannot exist, such as `2026-02-30`, is of no
-form; the hour needs no such check, its shape bounds the hour and the minute. What
-`fromisoformat` accepts beyond these — a compact date, a week date, a space for `T`, the
-seconds of a local time — follows the version of the interpreter and of no document, so
-no reader takes its verdict on a person's text.
+`HH:MM`, two digits each; a month is `YYYY-MM`. A day, instant, or month definition also
+checks the calendar, so a text of the right shape whose day, time, or month cannot exist,
+such as `2026-02-30` or `0000-11`, is of no form; the hour needs no such check, its shape
+bounds it. What `fromisoformat` accepts beyond these — a compact date, a week date, a
+space for `T`, the seconds of a local time — follows the version of the interpreter and of
+no document, so no reader takes its verdict on a person's text.
 
 The values of an entry that the reader and the command line check alike live here too: a
 tool category, an absolute folder, a range of days, and the first day of the week
@@ -24,6 +24,7 @@ _LOCAL_INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
 _OFFSET_INSTANT = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
 _HOUR = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+_MONTH = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])")
 _DRIVE_FOLDER = re.compile(r"[A-Za-z]:[/\\]")
 
 TOOL_CATEGORIES: frozenset[str] = frozenset(
@@ -83,6 +84,18 @@ def is_hour(text: str) -> bool:
     """Whether the text is an hour of the form `HH:MM`, two digits for the hour and two
     for the minute."""
     return _HOUR.fullmatch(text) is not None
+
+
+def is_month(text: str) -> bool:
+    """Whether the text is a month of the calendar of the form `YYYY-MM`: four digits, a
+    hyphen, and a month from `01` to `12`, of a year that exists."""
+    if _MONTH.fullmatch(text) is None:
+        return False
+    try:
+        date(int(text[:4]), int(text[5:]), 1)
+    except ValueError:
+        return False
+    return True
 
 
 def is_category(value: str) -> bool:

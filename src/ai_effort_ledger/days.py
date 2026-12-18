@@ -1,5 +1,6 @@
-"""The local days of a person: the local day of an instant, the parts of a day, and the
-day and instant values of the command line (metrics.md › Days and weeks, ADR 0022).
+"""The local days of a person: the local day of an instant, the parts of a day, the day
+and instant values of the command line, and the weeks and months of a report period
+(metrics.md › Days and weeks, ADR 0022).
 
 Data stays in UTC; a local day exists only through the dated facts of the person: the
 time-zone history and the day start hours (configuration.md › Format). The ledger reads
@@ -7,6 +8,7 @@ time zones only from the `tzdata` package, on every operating system (ADR 0022);
 command calls `use_tzdata_only` before it reads one.
 """
 
+import calendar
 import tzdata
 import zoneinfo
 from collections.abc import Sequence
@@ -27,6 +29,7 @@ from .configuration.values import _describe_day_start, _describe_time_zone, _ins
 
 _UTC = timezone.utc
 _ONE_DAY = timedelta(days=1)
+_SIX_DAYS = timedelta(days=6)
 _ONE_HOUR = timedelta(hours=1)
 _ONE_SECOND = timedelta(seconds=1)
 # The instants of a day lie within about half a day of UTC from its wall-clock bounds;
@@ -69,6 +72,29 @@ def use_tzdata_only() -> None:
 def tzdata_version() -> str:
     """The version of the `tzdata` package; every report records it."""
     return tzdata.__version__
+
+
+def week_of(day: date, first_day_of_week: int) -> tuple[date, date]:
+    """The first and the last local day of the week that holds the day: the week starts
+    on the first day of the week, an ISO 8601 number from 1 (Monday) to 7 (Sunday)
+    (metrics.md › Days and weeks)."""
+    first = day - timedelta(days=(day.isoweekday() - first_day_of_week) % 7)
+    return first, first + _SIX_DAYS
+
+
+def month_days(year: int, month: int) -> tuple[date, date]:
+    """The first and the last day of the month of the calendar."""
+    return date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+
+
+def iso_week(first: date, last: date, first_day_of_week: int) -> str | None:
+    """The ISO 8601 week of a period, such as `2026-W01`, when the first day of the week
+    is Monday and the period is one whole week from a Monday to the Sunday after; None for
+    any other period (metrics.md › Days and weeks)."""
+    if first_day_of_week != 1 or first.isoweekday() != 1 or last != first + _SIX_DAYS:
+        return None
+    year, week, _ = first.isocalendar()
+    return f"{year}-W{week:02d}"
 
 
 class LocalDays:
