@@ -208,7 +208,7 @@ The point P5, the rule for a key given twice (R3-F09), left the panel before G0:
 | G0 | before T0.0a | Met on 2026-12-09: the panel ruled P1, P2, P3, P4, and the batch P6 (the list above). The ruled sentences are in the specification, the tasks are written to them, and no task waits for G0 |
 | G0b | before T0.0a | Met on 2026-12-14 and 2026-12-15. The first word, on 2026-12-14: after the fresh review of this plan and its fixes, the owner approved the plan and ruled the items that the review flagged in the specification and that stopped a task between two gates (T0.26 Step 3; T1.9, T1.14 Step 1, and T2.9; T2.16 Step 3; T2.1 Step 4): each ruling closed its item and went into the specification, the `[flag]` of their tasks went, and no task stops for them. The Status line names that approval, and the hash of › Spec the commit of the specification that the owner approved with the plan. Between the two words, the Backlog tasks were created from this plan on `feat-phase-2-plan`: TASK-75 to TASK-171, one by task other than T0.0, in the order of the plan, in the milestones m-10 to m-16 (M0 to M6). The second word, on 2026-12-15: the plan and its Backlog tasks went into `master` as one commit, `feat-phase-2-plan` was deleted, and `feat-phase-2-implementation` starts from `master` (G0, P3) |
 | G1 | T0.4 | Met on 2026-12-04: the dated research note `docs/research/hidden-window-2026-12.md` landed, and D3 is ruled; T0.4 needs nothing more |
-| G2 | T0.34 | A push of the branch (D7); then the two `claude plugin` commands, the install of Claude Code in the distribution and the three test sessions of Claude Code (on the host, one with the default of `ledger_command` and one with the given value; one in the environment), which the owner runs from the world and the file of commands that the implementer prepares (T0.34 Steps 2 and 3; `## Execution`), giving each yes or no; then the rulings of the two edits of the specification that the note of the task proposes; on a failure, what becomes of the plugin and of criterion 7 (`product.md` › Phase 2 › End of the phase). A failure, and the rulings of the two edits, hold only T5.1, T6.2, and T6.4; M1 follows T0.34 in the order of the ids |
+| G2 | T0.34 | A push of the branch (D7); then the two `claude plugin` commands, the install of Claude Code in the distribution and the three test sessions of Claude Code (on the host, one with the default of `ledger_command` and one with the given value; one in the environment), which the owner runs from the world and the file of commands that the implementer prepares (T0.34 Steps 2 and 3; `## Execution`), giving each yes or no; then the rulings of the two edits of the specification that the note of the task proposes; on a failure, what becomes of the plugin and of criterion 7 (`product.md` › Phase 2 › End of the phase). A failure, and the rulings of the two edits, hold only T5.1, T6.2, and T6.4; the tasks that do not depend on T0.34 start and land beside it (the owner, 2026-12-18) |
 | G3 | T1.15 | Approval of the first expected text file of `report period`, after three fresh readers have answered the six questions on it (D39; Step 6, then Step 7 of T1.15), before the other files copy its layout |
 | G4 | T0.34, T1.19, T2.20, T3.2, T4.2, T5.5 | Whether to push the branch after the milestone; on yes, the six jobs of the workflow pass before the next task |
 | G5 | T5.4 | A run of the benchmark on a laptop, for criterion 1 |
@@ -428,8 +428,9 @@ The whole suite, run in every task, keeps the other criteria of Phase 1.
 
 ## Milestone 0 — Phase 1 contract completion and the test install of the plugin
 
-Gate G4 after this milestone: after T0.34 the owner says whether the branch is pushed, and the six jobs of the workflow
-pass before the first task of Milestone 1. Gates inside the milestone: G0b before T0.0a (the approval of the plan and
+Gate G4 after this milestone: after T0.34 the owner says whether the branch is pushed. Milestone 1 starts before
+T0.34 lands (the owner, 2026-12-18): a gate holds only the tasks that depend on it, and the push of `ec902ac`
+passed the six jobs of the workflow. Gates inside the milestone: G0b before T0.0a (the approval of the plan and
 the squash of the plan; G0 is met); G1 at T0.4, met (the note `docs/research/hidden-window-2026-12.md` landed and
 D3 is ruled); G2 at T0.34 (the owner pushes the branch, then gives the result of the test install).
 
@@ -446,8 +447,9 @@ and T0.37 are tasks of the master of the execution with a helper subagent (`mark
 native logs of December 2026 on one copy (T0.35); the note on the projects of Claude and the list of the check of the
 owner (T0.36); the four code checks through `uvx` (T0.37). T0.38, a task of a writer, lands in the page of the adapter
 and in its code the rulings that the survey of T0.35 proposes, and stops at Step 1 until they are ruled.
-The order of the ids is the order of the commits, T0.35 apart, which needs nothing after T0.24 and runs as soon as the
-copy is ready; a task whose **Covers** names no task depends on nothing but G0b.
+The order of the ids is the order of the commits, with two exceptions: T0.35 needs nothing after T0.24 and runs
+as soon as the copy is ready; T0.34 lands after the answers of G2, and the tasks that do not depend on it land
+before it (the owner, 2026-12-18). A task whose **Covers** names no task depends on nothing but G0b.
 
 ### Task T0.0: the rule of the walk of the criteria — no commit, no Backlog task
 
