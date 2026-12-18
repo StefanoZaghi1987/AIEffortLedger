@@ -230,3 +230,13 @@ through identity rules ([configuration.md](configuration.md)); otherwise their e
   To confirm with the test install in a temporary configuration folder of Claude Code, which the plugin builds first.
 - How an adapter recognizes sessions that an orchestrator drives, and the session that started them: the native log
   of Claude Code shows no known sign. To specify with a real sample.
+- The warnings of a session that three folders or more hold (Adapters): the page speaks of two copies, while the code
+  gives one warning by pair of copies, in the order of the copies (`adapters/claude_code/reading.py` ›
+  `_compare_copies`). To decide: the page says it, or the detail stays in the code.
+- The folders that a warning of copies names (Adapters): no sentence says them. The code names the two folders of
+  native logs of the copies, or their two launch folders when one folder of native logs holds both
+  (`adapters/claude_code/reading.py` › `_folders_of`). To decide: the page says it, or the detail stays in the code.
+- An adapter that names no copy of a session (Adapters): the page gives the rule of the copy that gives an event, and
+  no rule for a reading that names none. The code counts each event of such a reading for the first copy of its
+  session, in the order of the reading (`ingestion/run.py` › `_ingest`); the adapter of Claude Code names a copy of
+  each event of its reading. To decide: the page states the rule, or it stays in the code.
