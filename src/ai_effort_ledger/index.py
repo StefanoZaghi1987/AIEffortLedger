@@ -82,6 +82,13 @@ _LINES_TIMESTAMP_INDEX = (
     "CREATE INDEX IF NOT EXISTS lines_timestamp ON lines(timestamp) WHERE state = 'event'")
 _LINES_SESSION_INDEX = (
     "CREATE INDEX IF NOT EXISTS lines_session ON lines(session_id) WHERE state = 'event'")
+_LINES_REPO_HINT_INDEX = (
+    "CREATE INDEX IF NOT EXISTS lines_repo_hint ON lines(json_extract(event, '$.repo_hint'))"
+    " WHERE state = 'event'")
+_REPO_HINT_CLAUSE = (
+    " FROM lines WHERE state = 'event' AND json_extract(event, '$.repo_hint') IS NOT NULL")
+"""The rows of the events that give a repository identity, which the index on the identity
+holds."""
 _CHUNK = 500
 """The most values that one statement takes in an `IN (...)` list."""
 
@@ -509,6 +516,23 @@ class LocalIndex:
         return {event["tool"] for event in self._winning_events(purges)
                 if event.get("session_id") == session_id and "tool" in event}
 
+    def repository_identities(self, *, purges: PurgeSet) -> set[str]:
+        """The repository identities that the events of the store give, through the index on
+        the identity: the `repo_hint` of every copy that no purge blocks. A copy that loses to
+        a newer copy of its key still names a repository that the store holds, so it counts,
+        and a copy that a purge blocks names none (`ingestion.md` › Store)."""
+        connection = self._connect()
+        if not purges.holds_keys():
+            rows = connection.execute(
+                "SELECT DISTINCT json_extract(event, '$.repo_hint')" + _REPO_HINT_CLAUSE)
+            return {identity for (identity,) in rows}
+        held: set[str] = set()
+        for (text,) in connection.execute("SELECT event" + _REPO_HINT_CLAUSE):
+            event = json.loads(text)
+            if not purges.blocks(event):
+                held.add(event["repo_hint"])
+        return held
+
     def keys_written_below(
         self,
         version: str,
@@ -579,11 +603,11 @@ class LocalIndex:
     def _ensure_schema(self, connection: sqlite3.Connection) -> bool:
         """Create the tables when they are missing, add the indexes of the lines that are
         missing — one on the kind, two partial ones, on the broken lines and on the lines of
-        a newer schema version, one on the key of every row, and two partial ones on the
-        events, on their instant and on their session — and give whether the stored format
-        is another one, so that the caller builds the index again. A file that an earlier
-        version wrote gains the indexes here, without a build again: an index holds no row,
-        and the format describes the tables and their rows."""
+        a newer schema version, one on the key of every row, and three partial ones on the
+        events, on their instant, on their session, and on their repository identity — and
+        give whether the stored format is another one, so that the caller builds the index
+        again. A file that an earlier version wrote gains the indexes here, without a build
+        again: an index holds no row, and the format describes the tables and their rows."""
         connection.execute("CREATE TABLE IF NOT EXISTS meta (format INTEGER NOT NULL)")
         connection.execute(_SEGMENTS_TABLE)
         connection.execute(_LINES_TABLE)
@@ -593,6 +617,7 @@ class LocalIndex:
         connection.execute(_LINES_KEY_INDEX)
         connection.execute(_LINES_TIMESTAMP_INDEX)
         connection.execute(_LINES_SESSION_INDEX)
+        connection.execute(_LINES_REPO_HINT_INDEX)
         row = connection.execute("SELECT format FROM meta").fetchone()
         if row is None:
             connection.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))

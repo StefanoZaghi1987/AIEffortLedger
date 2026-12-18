@@ -385,6 +385,23 @@ class NameTests(unittest.TestCase):
                                  "0123456789ab"})
         self.assertEqual(errors, [])
 
+    def test_shown_identifiers_by_the_last_part_or_the_last_parts_of_the_path(self) -> None:
+        """The repository identities that show a name in a report: those whose default
+        name is the name, and, for a name with a slash, those whose path ends with it;
+        sorted (command-line.md › Form, metrics.md › Attribution)."""
+        root = "root-commit:0123456789abcdef0123456789abcdef01234567"
+        identities = ["example.org/team-a/product", "example.org/team-b/product",
+                      "example.org/shop", root]
+        self.assertEqual(names.shown_identifiers("shop", identities), ["example.org/shop"])
+        self.assertEqual(names.shown_identifiers("team-a/product", identities),
+                         ["example.org/team-a/product"])
+        self.assertEqual(names.shown_identifiers("product", identities),
+                         ["example.org/team-a/product", "example.org/team-b/product"])
+        self.assertEqual(names.shown_identifiers("0123456789ab", identities), [root])
+        # the case counts; a part of a name is not a name; neither is the start of a path
+        for name in ("Shop", "hop", "team", "example.org/team"):
+            self.assertEqual(names.shown_identifiers(name, identities), [], name)
+
     def test_declared_identifier_is_its_own_name(self) -> None:
         """A project identifier that no repository identity of the events gives is its
         own name; with the identity among the events it takes the default name."""

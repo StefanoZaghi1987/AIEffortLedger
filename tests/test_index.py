@@ -1222,3 +1222,77 @@ class TestPeriodIndexes(unittest.TestCase):
                 DAY_START, DAY_END, purges=store.PurgeSet.from_events([]))[0],
                 {("example_tool", "session-1")})
             index.close()
+
+
+class TestRepositoryIdentities(unittest.TestCase):
+    """The repository identities of the store, which `<project>` takes the shown names of,
+    come through the index on the identity, and a copy that a purge blocks gives none
+    (`command-line.md` › Form, `ingestion.md` › Store)."""
+
+    def test_repository_identities_come_through_the_index_on_the_identity(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            _write_segment(store_folder, _line("2026-11-30T10:00:00.000Z", "uid-1", INGESTED,
+                                               repo_hint="example.org/team-a/product")
+                           + _line("2026-11-30T11:00:00.000Z", "uid-2", INGESTED,
+                                   session_id="s-2", repo_hint="example.org/shop")
+                           + _line("2026-11-30T12:00:00.000Z", "uid-3", INGESTED))
+            index = _RecordingIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            index.recorder.statements.clear()  # the statements of the update stay out
+            # a store with no purge: the one statement through the index
+            self.assertEqual(index.repository_identities(purges=store.PurgeSet.from_events([])),
+                             {"example.org/team-a/product", "example.org/shop"})
+            # the query alone: `BEGIN` and `COMMIT` of the read transaction give no row of
+            # `EXPLAIN QUERY PLAN`
+            [(statement, parameters)] = [pair for pair in index.recorder.statements
+                                         if pair[0].lstrip().upper().startswith("SELECT")]
+            detail = " ".join(row[3] for row in index.recorder.execute(
+                "EXPLAIN QUERY PLAN " + statement, parameters))
+            # the detail reads "SCAN lines USING INDEX lines_repo_hint": the test asserts
+            # the index, never that no SCAN is in the detail
+            self.assertIn("lines_repo_hint", detail)
+            index.close()
+
+    def test_a_purged_copy_gives_no_repository_identity(self) -> None:
+        key = events.EventKey(source="example_tool", native_id="native-uid-copy")
+        with support.TemporaryFolder() as store_folder:
+            store.append_events(store_folder, MACHINE, [
+                _event("2026-11-30T10:00:00.000Z", "uid-copy",
+                       repo_hint="example.org/purged")], NOVEMBER)
+            store.append_events(store_folder, OTHER_MACHINE, [
+                _event("2026-11-30T10:00:00.000Z", "uid-copy", writer_version="0.2.0",
+                       repo_hint="example.org/corrected")], NOVEMBER)
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            self.assertEqual(index.repository_identities(purges=store.PurgeSet.from_events([])),
+                             {"example.org/purged", "example.org/corrected"})
+            correcting = store.PurgeSet.from_events([_purge("purge-1", [key], corrected="0.2.0")])
+            # the blocked copy names no identity; its corrected copy names its own
+            self.assertEqual(index.repository_identities(purges=correcting),
+                             {"example.org/corrected"})
+            index.close()
+
+    def test_an_older_file_gains_the_index_on_the_identity(self) -> None:
+        # a file that the same version of the ledger wrote without the index gains it at
+        # its next open, which reads no line and keeps every row
+        with support.TemporaryFolder() as store_folder:
+            store.append_events(store_folder, MACHINE, [
+                _event("2026-11-30T10:00:00.000Z", "uid-1",
+                       repo_hint="example.org/shop")], NOVEMBER)
+            index = LocalIndex(store_folder / "index.sqlite")
+            index.update(store_folder)
+            index.close()
+            older = sqlite3.connect(store_folder / "index.sqlite")
+            older.execute("DROP INDEX IF EXISTS lines_repo_hint")
+            older.commit()
+            older.close()
+            index = LocalIndex(store_folder / "index.sqlite")
+            self.assertEqual(index.update(store_folder).lines_read, 0)
+            held = sqlite3.connect(store_folder / "index.sqlite")
+            names = {row[0] for row in held.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'")}
+            held.close()
+            self.assertIn("lines_repo_hint", names)
+            self.assertEqual(index.repository_identities(purges=store.PurgeSet.from_events([])),
+                             {"example.org/shop"})
+            index.close()

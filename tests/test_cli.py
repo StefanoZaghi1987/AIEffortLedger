@@ -977,6 +977,10 @@ class TestWrongUse(unittest.TestCase):
     def test_declared_add_annotation_interval_without_its_end(self) -> None:
         self._missing(["declared", "add", "annotation", "--from", FROM, "--project", "alpha"],
                       "declared add annotation", ["--to"])
+        # the world is fresh: the machine holds no folder of the store yet, and the project
+        # resolves through the index before the missing end stops the command
+        self._missing(["declared", "add", "annotation", "--from", FROM, "--project", "alpha",
+                       "--work-item", "story"], "declared add annotation", ["--to"])
 
     def test_declared_add_annotation_interval_with_a_tool(self) -> None:
         """`--tool` names the agent tool of a session: the interval form does not take it
@@ -3981,6 +3985,126 @@ class TestEntryActions(unittest.TestCase):
         else:
             set_up(world, world.store, recorded=str(world.store), logs=[logs])
         return world
+
+    def _world_with_shown_names(self, base: Path, mirror: bool = False) -> World:
+        """A set-up world whose store holds, written by hand, one session of each of the
+        repositories `example.org/team-a/product`, `example.org/team-b/product`, and
+        `example.org/shop`, with their events on 2026-11-20, and whose person
+        configuration holds no `[[project]]` entry: a report shows the names `team-a/
+        product`, `team-b/product`, and `shop`. With `mirror`, a fourth session of the
+        repository `mirror.example.org/example.org/shop`, whose path ends with the
+        identity `example.org/shop`."""
+        world = build_world(base)
+        set_up(world, world.store, recorded=str(world.store))
+        held = []
+        repositories = [("session-team-a", "example.org/team-a/product"),
+                        ("session-team-b", "example.org/team-b/product"),
+                        ("session-shop", "example.org/shop")]
+        if mirror:
+            repositories.append(("session-mirror", "mirror.example.org/example.org/shop"))
+        for number, (session, repository) in enumerate(repositories, start=1):
+            hour = 9 + number
+            for minutes, actor, kind in ((0, "human", "prompt"), (5, "agent", "agent_output")):
+                held.append({
+                    "schema_version": 1,
+                    "source": "claude-code-jsonl",
+                    "native_id": f"3f1c0000-0000-4000-8000-{number:06d}{minutes:06d}",
+                    "session_id": session,
+                    "event_uid": f"7f1c0000-0000-4000-8000-{number:06d}{minutes:06d}",
+                    "timestamp": f"2026-11-20T{hour:02d}:{minutes:02d}:00.000Z",
+                    "writer_version": VERSION,
+                    "actor": actor,
+                    "kind": kind,
+                    "machine": MACHINE,
+                    "tool": "claude-code",
+                    "invocation": "interactive",
+                    "repo_hint": repository,
+                    "repo_basis": "observed",
+                })
+        store.append_events(world.store, MACHINE, held, NOW)
+        return world
+
+    def test_project_takes_the_name_that_a_report_shows(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = self._world_with_shown_names(base)
+            context = build_context(world)
+            for words in (["declared", "add", "annotation", "--session", "session-shop",
+                           "--project", "shop", "--note", "Invented note."],
+                          ["declared", "add", "manual-entry", "--from", "2026-11-20T10:00",
+                           "--to", "2026-11-20T11:00", "--mode", "overlapping",
+                           "--project", "team-a/product"],
+                          ["timesheet", "confirm", "2026-11-20", "--set", "shop=1h"]):
+                with self.subTest(words=" ".join(words)):
+                    code, _, error = run_action(world, words, context)
+                    self.assertEqual(code, 0, error)
+            self.assertEqual(
+                [(one["kind"], one["project"]) for one in stored_events(world)
+                 if one["source"] == "ledger" and one["kind"] in ("annotation", "manual_entry")],
+                [("annotation", "example.org/shop"),
+                 ("manual_entry", "example.org/team-a/product")])
+            [confirmation] = [one for one in stored_events(world)
+                              if one["kind"] == "timesheet_confirmation"]
+            self.assertIn({"project": "example.org/shop", "duration": 3600},
+                          confirmation["entries"])
+        with support.TemporaryFolder() as base, self.subTest(identity="example.org/shop"):
+            world = self._world_with_shown_names(base, mirror=True)
+            code, _, error = run_action(world, [
+                "declared", "add", "annotation", "--session", "session-shop", "--project",
+                "example.org/shop", "--note", "Invented note."])
+            self.assertEqual(code, 0, error)
+            [annotation] = [one for one in stored_events(world)
+                            if one["kind"] == "annotation"]
+            self.assertEqual(annotation["project"], "example.org/shop")
+
+    def test_the_name_of_an_entry_wins_over_a_shown_name(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = self._world_with_shown_names(base)
+            added, _, error = run_action(world, [
+                "config", "add", "project", "--id", "example.org/storefront", "--name", "shop"])
+            self.assertEqual(added, 0, error)
+            code, _, error = run_action(world, [
+                "declared", "add", "annotation", "--session", "session-shop", "--project",
+                "shop", "--note", "Invented note."])
+            self.assertEqual(code, 0, error)
+            [annotation] = [one for one in stored_events(world)
+                            if one["kind"] == "annotation"]
+            self.assertEqual(annotation["project"], "example.org/storefront")
+
+    def test_a_shown_name_of_two_projects_stops_with_ambiguous_name(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = self._world_with_shown_names(base)
+            held = stored_events(world)
+            line = ("The name product gives more than one identifier: name one of "
+                    "example.org/team-a/product, example.org/team-b/product with --project.")
+            code, shown, error = run_action(world, [
+                "--json", "declared", "add", "annotation", "--session", "session-shop",
+                "--project", "product", "--note", "Invented note."])
+            self.assertEqual((code, error), (1, f"error: {line}\n"))
+            self.assertEqual(json.loads(shown)["error"], {
+                "code": "ambiguous_name",
+                "values": {"option": "--project", "name": "product",
+                           "identifiers": ["example.org/team-a/product",
+                                           "example.org/team-b/product"]},
+                "message": line})
+            self.assertEqual(stored_events(world), held)  # no event is written
+
+    def test_a_value_that_nothing_resolves_stays_as_typed(self) -> None:
+        with support.TemporaryFolder() as base:
+            world = self._world_with_shown_names(base)
+            context = build_context(world)
+            code, _, error = run_action(world, [
+                "declared", "add", "annotation", "--session", "session-shop", "--project",
+                "Shop", "--note", "Invented note."], context)
+            self.assertEqual(code, 0, error)
+            [annotation] = [one for one in stored_events(world)
+                            if one["kind"] == "annotation"]
+            self.assertEqual(annotation["project"], "Shop")
+            code, shown, error = run_action(
+                world, ["report", "day", "2026-11-20", "--json"], context)
+            self.assertEqual(code, 0, error)
+            self.assertIn(("declared_project_unknown", {"project": "Shop"}),
+                          [(warning["code"], warning["values"])
+                           for warning in json.loads(shown)["warnings"]])
 
     def test_declared_add_annotation_session_and_interval(self) -> None:
         with support.TemporaryFolder() as base:

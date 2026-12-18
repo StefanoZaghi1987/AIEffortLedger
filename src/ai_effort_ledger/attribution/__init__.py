@@ -5,7 +5,7 @@ each session, which resolve the project and the work item of an event at report 
 (configuration.md › Matching, metrics.md › Attribution, architecture.md › Modules)."""
 
 from .annotations import Bucket, event_buckets
-from .names import declared_project_unknown, default_name, project_names
+from .names import declared_project_unknown, default_name, project_names, shown_identifiers
 from .rules import (
     category_of,
     effective_category,
@@ -31,5 +31,6 @@ __all__ = [
     "pattern_narrower",
     "project_names",
     "project_of",
+    "shown_identifiers",
     "split_human",
 ]

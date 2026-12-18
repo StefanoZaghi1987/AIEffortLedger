@@ -3,10 +3,10 @@ id: TASK-90
 title: >-
   T0.13a: cli, attribution, index — <project> takes also the name that a report
   shows
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-15 08:25'
-updated_date: '2026-12-18 06:37'
+updated_date: '2026-12-18 11:19'
 labels: []
 milestone: m-10
 dependencies:
@@ -43,3 +43,9 @@ Execute Task T0.13a of `docs/plans/phase-2-implementation.md` (Milestone 0); the
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: criteria C10
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T0.13a: ...' (squash of 2 commit(s)). Review: APPROVED round 2, 2 minor findings fixed; one sentence of architecture.md by ruling. After the merge: suite 1191 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

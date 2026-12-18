@@ -155,7 +155,8 @@ instant and on the session of each event: a report finds the sessions that meet 
 event keys of those sessions through the session, then the copies of those keys, so that what it reads follows its
 period and not the length of the history of the store. The database runs in WAL mode, every connection sets a busy
 timeout of 30 seconds, and a command that cannot write within the timeout stops with exit code 1. No result depends on
-the index: a report with an empty index gives the same figures.
+the index: a report with an empty index gives the same figures. The first command that needs the local index of a
+store on a machine makes it, also a command that then stops.
 
 ## Concurrency
 

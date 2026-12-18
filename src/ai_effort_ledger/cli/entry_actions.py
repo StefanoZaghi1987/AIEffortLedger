@@ -9,10 +9,12 @@ and `purge` asks the person before it takes it."""
 import argparse
 import json
 import sys
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
 from .. import days
+from ..attribution import shown_identifiers
 from ..configuration import (
     MachineConfiguration,
     PersonConfiguration,
@@ -76,9 +78,9 @@ class AmbiguousSession(Exception):
 
 class AmbiguousName(Exception):
     """The stop error of a name of a project or of a work item that two entries of the
-    person configuration give, which the person names by one of its identifiers instead
-    (command-line.md › Exit codes): the option that gave the name, the name, and the
-    identifiers, sorted.
+    person configuration give, or of a project that two repository identities of the store
+    show, which the person names by one of its identifiers instead (command-line.md ›
+    Exit codes): the option that gave the name, the name, and the identifiers, sorted.
 
     A stop error carries a code, values, and an exit code; the output language holds the
     text.
@@ -128,7 +130,9 @@ def declared_add_annotation(context: Context, options: argparse.Namespace) -> Ou
     Commands). A work item without `--project` keeps the project that attribution gives to
     the event (metrics.md › Attribution), so the annotation holds no project then."""
     _, person, store = context.require_setup(options.store)
-    project = _project(getattr(options, "project", None), "--project", person)
+    inside = inside_folder(context, store)
+    project = _project(getattr(options, "project", None), "--project", person,
+                       _repository_identities(inside, store))
     work_item = _work_item(getattr(options, "work_item", None), project, "--work-item",
                            person)
     if project is None and work_item is None:  # an annotation that gives neither
@@ -138,8 +142,6 @@ def declared_add_annotation(context: Context, options: argparse.Namespace) -> Ou
         _check_interval(days.LocalDays(person.time_zones, person.day_starts), options)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
-    inside = inside_folder(context, store)
-    inside.mkdir(parents=True, exist_ok=True)
     with StoreLock(inside / LOCK_FILE):
         fields = _annotation_fields(person, store, inside, options, project, work_item)
         event = ledger_event("annotation", "human", machine.machine, context.now, fields,
@@ -154,7 +156,9 @@ def declared_add_manual_entry(context: Context, options: argparse.Namespace) -> 
     in the mode that `--mode` names; without `--project`, or with `--project -`, the entry
     declares the unattributed time, which has no work item (command-line.md › Commands)."""
     _, person, store = context.require_setup(options.store)
-    project = _project(getattr(options, "project", None), "--project", person)
+    inside = inside_folder(context, store)
+    project = _project(getattr(options, "project", None), "--project", person,
+                       _repository_identities(inside, store))
     work_item = _work_item(getattr(options, "work_item", None), project, "--work-item",
                            person)
     if work_item is not None and project is None:  # the unattributed time has none
@@ -163,8 +167,6 @@ def declared_add_manual_entry(context: Context, options: argparse.Namespace) -> 
     _check_interval(local, options)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
-    inside = inside_folder(context, store)
-    inside.mkdir(parents=True, exist_ok=True)
     fields = {
         "start": format_instant(_instant(local, getattr(options, "from"))),
         "end": format_instant(_instant(local, options.to)),
@@ -268,12 +270,11 @@ def timesheet_confirm(context: Context, options: argparse.Namespace) -> Outcome:
     day = local.parse_day(options.day, context.now)
     if day > local.local_day(context.now):
         raise DayAfterToday(day.isoformat())
-    given = _given(options, person)
+    inside = inside_folder(context, store)
+    given = _given(options, person, _repository_identities(inside, store))
     parameters, _layers = resolve_parameters(report_options(options), person)
     context.before_write()
     machine = machine_configuration(context)  # the guard may have made the machine again
-    inside = inside_folder(context, store)
-    inside.mkdir(parents=True, exist_ok=True)
     with StoreLock(inside / LOCK_FILE):
         figures = figures_of_days(context, store, person, parameters, day, day)
         total = getattr(options, "total", None)
@@ -456,15 +457,19 @@ def _check_interval(local: days.LocalDays, options: argparse.Namespace) -> None:
         raise WrongValue("--to", options.to)
 
 
-def _given(options: argparse.Namespace, person: PersonConfiguration) -> dict[Bucket, int]:
+def _given(
+    options: argparse.Namespace,
+    person: PersonConfiguration,
+    identities: Iterable[str],
+) -> dict[Bucket, int]:
     """The entries that `--set` gives, each value read as `<project>=<duration>` or as
     `<project>#<work item identifier>=<duration>` (command-line.md › Form, › Timesheet):
     the parser holds the values as text, so the action checks their shape, and a value
     of another shape stops with a wrong value that names `--set` and the value. A project
-    is its identifier, or its name when no identifier matches, and `-` is the unattributed
-    time. A value whose project and work item, once their names resolve to identifiers,
-    are those of an earlier value gives one entry twice and stops the same way, naming
-    the second value."""
+    is read as `_project` reads it, among the repository `identities` of the store, and
+    `-` is the unattributed time. A value whose project and work item, once their names
+    resolve to identifiers, are those of an earlier value gives one entry twice and stops
+    the same way, naming the second value."""
     given: dict[Bucket, int] = {}
     for text in getattr(options, "set", None) or []:
         target, mark, seconds_text = text.rpartition("=")
@@ -474,18 +479,21 @@ def _given(options: argparse.Namespace, person: PersonConfiguration) -> dict[Buc
             seconds = parse_duration(seconds_text, clock=True)
         except ValueError:
             raise WrongValue("--set", text) from None
-        bucket = _bucket(target, text, person)
+        bucket = _bucket(target, text, person, identities)
         if bucket in given:
             raise WrongValue("--set", text)
         given[bucket] = seconds
     return given
 
 
-def _bucket(target: str, text: str, person: PersonConfiguration) -> Bucket:
+def _bucket(
+    target: str, text: str, person: PersonConfiguration, identities: Iterable[str],
+) -> Bucket:
     """The bucket of one target of `--set`: the project before `#`, and the work item
     after it when one is given (command-line.md › Form). The unattributed time takes no
     work item, and a work item without a project is a value of no shape; a name that two
-    entries give stops with `AmbiguousName`, which names `--set`."""
+    entries give, or that two repository identities show, stops with `AmbiguousName`,
+    which names `--set`."""
     project_text, mark, work_item_text = target.partition("#")
     if project_text == "-":
         if mark:  # the unattributed time has no work item
@@ -493,7 +501,7 @@ def _bucket(target: str, text: str, person: PersonConfiguration) -> Bucket:
         return UNATTRIBUTED
     if mark and not project_text:
         raise WrongValue("--set", text)  # a work item without a project
-    project = _project(project_text, "--set", person)
+    project = _project(project_text, "--set", person, identities)
     work_item = _work_item(work_item_text, project, "--set", person) if mark else None
     return project, work_item
 
@@ -595,19 +603,27 @@ def _instant(local: days.LocalDays, value: str) -> datetime:
 
 
 def _project(
-    value: str | None, option: str, person: PersonConfiguration,
+    value: str | None,
+    option: str,
+    person: PersonConfiguration,
+    identities: Iterable[str],
 ) -> str | None:
     """The project identifier of a `--project` value (command-line.md › Form): `-` is the
-    unattributed time and no identifier; an identifier of the person configuration stays
-    as it is; when no identifier matches, the name of one entry gives its identifier; the
-    name that two entries give stops with `AmbiguousName`, which names the option that
-    gave the value, and a value that no entry holds stays as it is, for the reports to
-    warn about."""
+    unattributed time and no identifier; an identifier of the person configuration, or a
+    repository identity of the store among `identities`, stays as it is; when no identifier
+    matches, the name of one entry gives its identifier, and, when no entry gives that
+    name, the name that a report shows for one repository identity gives that identity. A
+    name that two entries give, or that two repository identities show, stops with
+    `AmbiguousName`, which names the option that gave the value, and a value that nothing
+    resolves stays as it is, for the reports to warn about."""
     if value is None or value == "-":
         return None
-    if any(entry.id == value for entry in person.projects):
+    held = set(identities)
+    if value in held or any(entry.id == value for entry in person.projects):
         return value
     named = sorted({entry.id for entry in person.projects if entry.name == value})
+    if not named:
+        named = shown_identifiers(value, held)
     if len(named) > 1:
         raise AmbiguousName(option, value, named)
     return named[0] if named else value
@@ -631,6 +647,21 @@ def _work_item(
     if len(named) > 1:
         raise AmbiguousName(option, value, named)
     return named[0] if named else value
+
+
+def _repository_identities(inside: Path, store: Path) -> set[str]:
+    """The repository identities of the events of the store that no purge blocks, which
+    `_project` reads a shown name among (command-line.md › Form): the folder of the local
+    index is made when a fresh world has none, and the index is brought up to date with the
+    store first, as `_update_index` does."""
+    inside.mkdir(parents=True, exist_ok=True)
+    index = LocalIndex(inside / INDEX_FILE)
+    try:
+        index.update(store)
+        return index.repository_identities(
+            purges=PurgeSet.from_events(index.purge_events()))
+    finally:
+        index.close()
 
 
 def _update_index(inside: Path, store: Path) -> None:

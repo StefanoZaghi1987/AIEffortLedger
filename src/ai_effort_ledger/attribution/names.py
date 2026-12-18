@@ -32,6 +32,16 @@ def default_name(repository: str) -> str:
     return repository.rpartition("/")[2]
 
 
+def shown_identifiers(name: str, identities: Iterable[str]) -> list[str]:
+    """The repository identities of `identities` that show `name` in a report, sorted:
+    those whose default name is `name`, and, when `name` holds a slash, those whose path
+    ends with its parts, as a report widens two default names that are the same
+    (command-line.md › Form, metrics.md › Attribution)."""
+    return sorted({identity for identity in identities
+                   if default_name(identity) == name
+                   or ("/" in name and identity.endswith("/" + name))})
+
+
 def project_names(
     identifiers: Iterable[str],
     repository_hints: Iterable[str],
