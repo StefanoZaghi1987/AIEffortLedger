@@ -4,7 +4,7 @@ title: 'T0.38: adapter — the page and the code after the rulings that T0.35 pr
 status: Done
 assignee: []
 created_date: '2026-12-17 15:27'
-updated_date: '2026-12-18 14:46'
+updated_date: '2026-12-18 16:00'
 labels: []
 milestone: m-10
 dependencies:
@@ -60,4 +60,6 @@ Landed on feat-phase-2-implementation by the commit 'Task T0.38: ...' (squash of
 Landed on feat-phase-2-implementation by the commit 'Task T0.38: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings. After the merge: suite 1194 tests OK; style exit 0.
 
 Review of M0, third reader (2026-12-18, exec/reports/M0-review-3.md): H3 SUGGESTION, two rules of subagents.py that no test pins (lines 115; 81-82). A fix round of T0.38, tests alone, is due: order exec/orders/T0.38-fix-m0-h3.md (handoff part 101).
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.38: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings (the fix round H3 of the third review of M0). After the merge: suite 1196 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

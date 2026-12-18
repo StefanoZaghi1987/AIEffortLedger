@@ -2379,6 +2379,28 @@ class TestSubagents(unittest.TestCase):
             self.assertNotIn("parent_agent_id", event)
             self.assertNotIn("subagent_mode", event)
 
+    def test_a_result_of_two_calls_links_the_subagent_to_the_first_call(self) -> None:
+        # the record of the result holds the results of two calls of two agents: the parent of
+        # the subagent that its `toolUseResult` names is the agent of the first
+        first = support.tool_use("Agent", "toolu_link4", {"prompt": "Invented task text."},
+                                 _INSTANT, "3f1c0000-0000-4000-8000-000000000325", "msg_sub_09")
+        result = support.tool_result_record(
+            "toolu_link4", "2026-11-19T09:16:00.000Z",
+            "3f1c0000-0000-4000-8000-000000000326", {"agentId": "b1"})
+        result["message"]["content"].append(
+            {"type": "tool_result", "tool_use_id": "toolu_link5",
+             "content": "Invented result text."})
+        second = support.tool_use("Agent", "toolu_link5", {"prompt": "Invented task text."},
+                                  _INSTANT, "3f1c0000-0000-4000-8000-000000000327", "msg_sub_10")
+        answer = support.output_record(
+            "Invented response text.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000328", "msg_sub_11")
+        answer["agentId"] = "b1"
+        found = _read_session([first, result], {"a1": [second], "b1": [answer]})
+        linked = [event for event in found.events if event["agent_id"] == "b1"]
+        self.assertEqual([event["kind"] for event in linked], ["agent_output"])
+        self.assertEqual(linked[0]["parent_agent_id"], "session-1")
+
     def test_background_mode(self) -> None:
         first = support.tool_use("Agent", "toolu_link2", {"prompt": "Invented task text."},
                                  _INSTANT, "3f1c0000-0000-4000-8000-000000000304", "msg_sub_05")
@@ -2464,6 +2486,24 @@ class TestSubagents(unittest.TestCase):
         self.assertEqual(warnings, [
             {"code": "record_copies_differ", "values": {"fields": ["message"]}}])
         self.assertNotIn(marker, json.dumps(warnings))
+
+    def test_a_field_that_one_copy_lacks_makes_the_copies_differ(self) -> None:
+        # both copies give an event without a branch, so only the presence of the field tells
+        # them apart
+        main_copy = support.prompt_record(
+            "Invented text of the person.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000324")
+        main_copy["gitBranch"] = None
+        agent_copy = support.prompt_record(
+            "Invented text of the person.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000324")
+        kept, warnings = claude_code.deduplicate([
+            adapters.SessionRecord("", 0, 1, main_copy),
+            adapters.SessionRecord("a1", 1, 1, agent_copy),
+        ])
+        self.assertEqual([row.agent for row in kept], [""])
+        self.assertEqual(warnings, [
+            {"code": "record_copies_differ", "values": {"fields": ["gitBranch"]}}])
 
     def test_context_copy_of_a_subagent_keeps_the_main_copy(self) -> None:
         # a subagent that inherits the history writes it again in its own file, with its
