@@ -3,9 +3,10 @@ id: TASK-111
 title: >-
   T1.1: configuration — a key the version does not know is left out, with a
   warning
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:35'
+updated_date: '2026-12-18 20:34'
 labels: []
 milestone: m-11
 dependencies:
