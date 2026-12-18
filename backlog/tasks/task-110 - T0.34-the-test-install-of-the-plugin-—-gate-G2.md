@@ -1,9 +1,10 @@
 ---
 id: TASK-110
 title: 'T0.34: the test install of the plugin — gate G2'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:35'
+updated_date: '2026-12-18 05:54'
 labels: []
 milestone: m-10
 dependencies:
@@ -44,3 +45,9 @@ Execute Task T0.34 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 - [ ] #4 Each step marked `[flag]` stopped the task until the owner ruled
 - [ ] #5 The task stopped at each step marked `[gate]` until the owner answered its gate
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-18: the fourth pass of the preparation runs (orders/T0.34-prep-fix-4.md); then Step 2 by the master, then the card of G2.
+<!-- SECTION:NOTES:END -->

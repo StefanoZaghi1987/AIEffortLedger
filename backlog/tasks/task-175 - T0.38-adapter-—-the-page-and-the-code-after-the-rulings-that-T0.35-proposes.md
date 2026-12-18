@@ -1,10 +1,10 @@
 ---
 id: TASK-175
 title: 'T0.38: adapter — the page and the code after the rulings that T0.35 proposes'
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-17 15:27'
-updated_date: '2026-12-17 21:30'
+updated_date: '2026-12-18 05:49'
 labels: []
 milestone: m-10
 dependencies:

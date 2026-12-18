@@ -3,9 +3,10 @@ id: TASK-90
 title: >-
   T0.13a: cli, attribution, index — <project> takes also the name that a report
   shows
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15 08:25'
+updated_date: '2026-12-18 06:37'
 labels: []
 milestone: m-10
 dependencies:
