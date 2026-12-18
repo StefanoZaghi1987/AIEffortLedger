@@ -570,3 +570,11 @@ each such file; in that case, the stop error `frozen_other_machine` names the id
 - Whether `schedule show` stops with `installed_command_not_found` wherever the ledger finds no absolute path of the
   installed command, as the row of `schedule show|create|remove` in JSON documents says, or only where only cron
   exists, as Exit codes says and the code does: two sentences of this page differ (the review of milestone M0).
+- The Detached copy on Windows when the GUI launcher is not beside the command (the row of `ingest` in Commands): the
+  row says that the copy is a detached process without a console, started through the GUI launcher when it is beside the
+  command, and says nothing of the other case. The code then starts the command itself, whose interpreter gets a
+  console, with a window, for the time of the ingestion (`cli/store_actions.py` › `_start_copy`; `platform/scheduler.py`
+  › `gui_launcher`; `platform/detached.py`, its docstring); the fallback is written for the scheduled ingestion alone
+  ([ingestion.md](ingestion.md) › Frequency: the entry runs the GUI launcher when it is beside the command, and the
+  command otherwise). To decide: the page says that a console shows in that case, or the command starts no copy without
+  the GUI launcher.
