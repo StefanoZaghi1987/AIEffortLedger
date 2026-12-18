@@ -163,8 +163,11 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   identifier is the text `<kind>:<timestamp>:<position>`, with the timestamp as the event stores it and the position
   counted from 0, for example `queued_message:2026-11-19T08:30:00.125Z:0`.
 - When a source writes one record more than once, for example in the file of a session and in the file of one of its
-  subagents, the adapter writes one event, from the copy in the file of the agent that the record names, and warns
-  when the copies differ in another field. The adapter therefore reads all the files of a session together.
+  subagents, the adapter writes one event, from the first copy, in the order of the files of the session, that sits in
+  the file of the agent that the copy names, or from the first copy when none does, and warns when the copies differ in
+  a field that the adapter reads, other than `uuid` and `agentId`. A subagent that starts with a copy of the history of
+  the main agent names itself in its copies, so the copy in the file of the main agent gives the event. The adapter
+  therefore reads all the files of a session together.
 - When two copies of an event with the same key differ in a field other than the key, the copy with the earliest
   `ingested_at` wins, and equal instants resolve by the order of the names of the segments that hold the copies.
   Segments of several machines therefore merge to the same result in any order.
@@ -194,7 +197,8 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   records of their own in that range, the session whose identifier sorts first is the original, and the adapter warns.
   An event already in the store keeps its session (ADR 0023).
 - One response that the source writes on several lines becomes one `agent_output` with the largest token counts, token
-  parts, and request counts, and, for each price factor, the value of the last line of the response that gives it.
+  parts, and request counts, and, for each price factor, the value of the last line of the response that gives it. The
+  copies of a line, in the files of several agents of one session, are lines of the same response.
 - A declared usage (Phase 2) holds at least one of `duration`, `tokens`, and `cost`; `tokens` goes only with `model`,
   and `cost` only with `currency`.
 - A manual entry without an interval (Phase 2) holds `day` and `duration`, and no `start`, `end`, or `manual_mode`; a
@@ -235,8 +239,3 @@ table requires of it — `duration` in an entry, and `tool` and `session_id` in 
   session is tested yet. To specify with a real sample.
 - Which source has precedence for each kind when two sources record the same session (for example hooks for human
   signals, native logs for token usage). To specify with the first source other than native logs (Phase 3).
-- Which copy is the one of "the agent that the record names" (Keys and invariants) when a record of the person sits in
-  the file of the main agent without `agentId` and in the file of a subagent with it: the adapter keeps the copy with
-  `agentId`, so the event is the `parent` notification of the subagent and the prompt of the main agent is lost. Found
-  by the validation of December 2026 on records of a format without `origin`. To specify with the format of Claude
-  Code that writes such copies.

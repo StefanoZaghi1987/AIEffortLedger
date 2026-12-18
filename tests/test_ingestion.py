@@ -1066,6 +1066,49 @@ class RunIngestion(unittest.TestCase):
         self.assertEqual(second.sources[0].sessions_held_back, 0)
         self.assertGreater(len(stored), count)
 
+    def test_a_later_copy_of_a_response_line_does_not_change_the_stored_response(self) -> None:
+        """A response of the main agent is complete once a later record of the agent exists; a
+        copy of its last line that the file of a forked agent writes later, with a larger
+        usage, gives that usage only to an ingestion that finds the copy before the response is
+        stored: the stored response keeps its usage (ingestion.md › Adapters)."""
+        call = support.tool_use("Read", "toolu_late_copy", {"file_path": "invented.txt"},
+                                _TOOL_AT, _UUID_TWO, "msg_late_copy")
+        call["message"]["usage"] = {"output_tokens": 11}
+        result = support.tool_result_record(
+            "toolu_late_copy", "2026-11-19T10:00:01.000Z", "3f1c0000-0000-4000-8000-0000000000a3")
+        copy = dict(call, agentId="acompact-5e1f", isSidechain=True)
+        copy["message"] = dict(call["message"], stop_reason="tool_use",
+                               usage={"output_tokens": 217})
+        summary = support.output_record("Invented summary of the forked agent.", _TOOL_LATER,
+                                        "3f1c0000-0000-4000-8000-0000000000a4", "msg_late_own")
+        summary["agentId"] = "acompact-5e1f"
+        forked = {"acompact-5e1f": [copy, summary]}
+
+        def main_usages(world: World) -> list[Any]:
+            return [event.get("tokens") for event in stored_events(world.store_folder)
+                    if event["kind"] == "agent_output" and event["agent_id"] != "acompact-5e1f"]
+
+        usages = []
+        with support.TemporaryFolder() as base:
+            for copy_at_first in (False, True):
+                world = build_world(base / str(copy_at_first))
+                work = world.home / "work"
+                support.write_session(world.logs, "session-one", [prompt_of(_UUID_ONE), call,
+                                      result], forked if copy_at_first else {}, work)
+                main = support.session_file(world.logs, "session-one")
+                touch([main])
+                ingest(world)
+                first = main_usages(world)
+                support.write_session(world.logs, "session-one", [], forked, work)
+                settle([main, *main.parent.glob("session-one/subagents/*.jsonl")])
+                later = ingest(world)
+                read_again = sum(source.new_events for source in later.sources) > 0
+                usages.append((first, main_usages(world), read_again))
+        self.assertEqual(usages, [
+            ([{"output": 11}], [{"output": 11}], True),
+            ([{"output": 217}], [{"output": 217}], True),
+        ])
+
     def test_a_record_appended_during_the_reading_enters_at_the_next_ingestion(self) -> None:
         """A record that the agent tool appends to a file after the adapter read it, before
         the ingestion ends, changes the size that the ingestion recorded before the reading,
@@ -1421,6 +1464,64 @@ class OneSessionInTwoFolders(unittest.TestCase):
                             for event, _ in support.stored_events(world.store_folder)
                             if event["agent_id"] == "a1"]
                 self.assertEqual(subagent, [("session-one", "foreground")], stopped_at)
+
+    def test_the_copy_of_a_response_line_counts_for_the_response(self) -> None:
+        """In one copy of the session the file of a forked agent holds a copy of the last line
+        of a response, with the final usage; the other copy holds the main file alone. The copy
+        of the line is a line of the response, so the first copy reads more records of it, 2
+        against 1: in either order of the launch folder names the stored response holds the
+        final usage, the other copy is behind, the pair warns nothing, and the figures are
+        complete; the one warning is that of the two copies of the line (ingestion.md ›
+        Adapters; event-schema.md › Keys and invariants)."""
+        call = support.tool_use("Read", "toolu_copy_counted", {"file_path": "invented.txt"},
+                                _TOOL_AT, _UUID_ONE, "msg_copy_counted")
+        call["message"]["stop_reason"] = None
+        call["message"]["usage"] = {"output_tokens": 11}
+        copy = dict(call, agentId="acompact-5e1f", isSidechain=True)
+        copy["message"] = dict(call["message"], stop_reason="tool_use",
+                               usage={"output_tokens": 217})
+        for forked_at in ("launch-a", "launch-b"):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                write_records(world.logs, forked_at, [copy_record(1), call],
+                              subagents={"acompact-5e1f": [copy]})
+                write_records(world.logs, "launch-b" if forked_at == "launch-a" else "launch-a",
+                              [copy_record(1), call])
+                result = ingest(world)
+                self.assertEqual(counts_of(result), [(str(world.logs), 3, 0)], forked_at)
+                self.assertEqual(result.warnings, [
+                    {"code": "record_copies_differ", "values": {"fields": ["message"]}}],
+                    forked_at)
+                self.assertEqual(exit_code_of(result), 0, forked_at)
+                self.assertEqual(stored_outputs(world), [217], forked_at)
+
+    def test_the_copy_of_a_line_of_a_response_without_an_id_counts_for_it(self) -> None:
+        """The same two copies of the session with no `id` in the `message` of the response and
+        of its copy: the response takes the identifier of its record, and the copy of its line
+        counts for it all the same, so either order of the launch folder names gives the figures
+        of the test before (ingestion.md › Adapters; event-schema.md › Keys and invariants)."""
+        call = support.tool_use("Read", "toolu_copy_counted", {"file_path": "invented.txt"},
+                                _TOOL_AT, _UUID_ONE, "msg_copy_counted")
+        del call["message"]["id"]
+        call["message"]["stop_reason"] = None
+        call["message"]["usage"] = {"output_tokens": 11}
+        copy = dict(call, agentId="acompact-5e1f", isSidechain=True)
+        copy["message"] = dict(call["message"], stop_reason="tool_use",
+                               usage={"output_tokens": 217})
+        for forked_at in ("launch-a", "launch-b"):
+            with support.TemporaryFolder() as base:
+                world = build_world(base)
+                write_records(world.logs, forked_at, [copy_record(1), call],
+                              subagents={"acompact-5e1f": [copy]})
+                write_records(world.logs, "launch-b" if forked_at == "launch-a" else "launch-a",
+                              [copy_record(1), call])
+                result = ingest(world)
+                self.assertEqual(counts_of(result), [(str(world.logs), 3, 0)], forked_at)
+                self.assertEqual(result.warnings, [
+                    {"code": "record_copies_differ", "values": {"fields": ["message"]}}],
+                    forked_at)
+                self.assertEqual(exit_code_of(result), 0, forked_at)
+                self.assertEqual(stored_outputs(world), [217], forked_at)
 
     def test_two_different_events_with_the_same_records_differ(self) -> None:
         """Two copies with the same event keys whose response has one line in each and two

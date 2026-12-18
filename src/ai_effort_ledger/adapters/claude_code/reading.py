@@ -106,7 +106,8 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
 
     The files of a session are read together, the file of the main agent first and then the
     files of the subagents by name, because a record that two files hold gives one event, from
-    the copy in the file of the agent that its `agentId` names. A session is settled when none
+    the first copy that sits in the file of the agent that it names, with the usage of every
+    copy of a line of a response (subagents.py › `deduplicate`). A session is settled when none
     of its files changed for the settle time; only a settled session reads its last line
     without a line break, and every event of a settled session is complete. A session that
     holds an event back, or whose last line stayed unread, names itself in the held-back

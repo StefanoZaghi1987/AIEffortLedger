@@ -9,32 +9,44 @@ from typing import Any
 from ...events import Event
 from .mapping import SessionRecord, _parts
 
+EVENT_FIELDS: tuple[str, ...] = (
+    "content", "cwd", "entrypoint", "gitBranch", "isMeta", "message", "operation", "origin",
+    "permissionDecision", "sessionId", "timestamp", "toolUseResult", "turnOrigin", "type",
+    "version",
+)
+"""The top-level fields of a record that the adapter reads to give its events, without `uuid`,
+which names the copies of one record, and `agentId`, which names the agent of each copy: the
+copies of one record that differ in one of them warn."""
+
 
 def deduplicate(
     records: Sequence[SessionRecord],
 ) -> tuple[list[SessionRecord], list[dict]]:
     """The records of a session with one row per record: when the same record is in the files
-    of several agents, the copy in the file of the agent that its `agentId` names, or of the
-    main agent when it names none, gives the event, and the copies that differ in another
-    field warn, naming the fields and never their content (event-schema.md › Keys and
-    invariants). A row whose record holds no `uuid` stays, because nothing names it as the
-    copy of another row."""
+    of several agents, the first copy in the order of the files that sits in the file of the
+    agent that it names gives the event and holds the other copies, whose lines are lines of
+    the same response for the usage, and the copies that differ in a field of `EVENT_FIELDS`
+    warn, naming the fields and never their content (event-schema.md › Keys and invariants).
+    A row whose record holds no `uuid` stays, because nothing names it as the copy of another
+    row."""
     copies: dict[str, list[int]] = {}
     for position, row in enumerate(records):
         identity = _identity_of(row.record)
         if identity is not None:
             copies.setdefault(identity, []).append(position)
-    keep: set[int] = set()
+    keep: dict[int, SessionRecord] = {}
     warnings: list[dict] = []
     for positions in copies.values():
         rows = [records[position] for position in positions]
-        keep.add(positions[rows.index(_named_copy(rows))])
+        named = rows.index(_named_copy(rows))
+        keep[positions[named]] = rows[named]._replace(
+            copies=tuple(row for index, row in enumerate(rows) if index != named))
         if len(rows) > 1:
             fields = _differing_fields(rows)
             if fields:
                 warnings.append(
                     {"code": "record_copies_differ", "values": {"fields": fields}})
-    kept = [row for position, row in enumerate(records)
+    kept = [keep.get(position, row) for position, row in enumerate(records)
             if position in keep or not _identity_of(row.record)]
     return kept, warnings
 
@@ -83,29 +95,24 @@ def link_subagents(events: list[Event], records: Sequence[SessionRecord]) -> Non
 
 
 def _named_copy(rows: list[SessionRecord]) -> SessionRecord:
-    """The copy that gives the event: the one in the file of the agent that the record names
-    with its `agentId`, or in the file of the main agent when it names none; the first copy in
-    the order of the files stays when no copy sits in the named file."""
-    named = ""
+    """The copy that gives the event: the first, in the order of the files of the session, that
+    sits in the file of the agent that it names, the agent of its `agentId` or the main agent
+    when it holds none; the first copy when no copy does."""
     for row in rows:
         agent = row.record.get("agentId")
-        if isinstance(agent, str) and agent:
-            named = agent
-            break
-    for row in rows:
-        if row.agent == named:
+        if row.agent == (agent if isinstance(agent, str) and agent else ""):
             return row
     return rows[0]
 
 
 def _differing_fields(rows: list[SessionRecord]) -> list[str]:
-    """The fields of the record that the copies do not hold with the same value, in name
+    """The fields of `EVENT_FIELDS` that the copies do not hold with the same value, in name
     order; a field that one copy holds and another does not differs too."""
     fields: set[str] = set()
     first = rows[0].record
     for other in rows[1:]:
-        for key in set(first) | set(other.record):
-            if key not in first or key not in other.record or first[key] != other.record[key]:
+        for key in EVENT_FIELDS:
+            if (key in first) != (key in other.record) or first.get(key) != other.record.get(key):
                 fields.add(key)
     return sorted(fields)
 

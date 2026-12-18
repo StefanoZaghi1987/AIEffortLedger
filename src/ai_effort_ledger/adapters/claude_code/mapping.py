@@ -81,13 +81,15 @@ PRICE_KEYS: tuple[str, ...] = ("speed", "service_tier", "inference_geo")
 
 class SessionRecord(NamedTuple):
     """One record of the files of a session: the agent whose file holds it, empty for the main
-    agent, the order of that file in the session, the number of the line in the file, and the
-    record (claude-code-adapter.md › Session fields)."""
+    agent, the order of that file in the session, the number of the line in the file, the
+    record, and the other copies of the record in the files of other agents, which the row
+    that gives the event holds (claude-code-adapter.md › Session fields)."""
 
     agent: str
     file_order: int
     line: int
     record: dict[str, Any]
+    copies: tuple["SessionRecord", ...] = ()
 
 
 class _Call(NamedTuple):
@@ -124,8 +126,10 @@ def map_session(
     response that the source writes on several lines becomes one `agent_output` with the largest
     token counts, token parts, and request counts and the price factors of the last line that
     gives each, and one `agent_output` more for each advisor item of its usage, with the
-    timestamp and the invocation of the response. Once the usage of each response is merged,
-    every event takes the lowest schema version that holds its kind and its fields
+    timestamp and the invocation of the response. The copies that a row holds are lines of the
+    same response at their own places in that order, for the usage alone; the row gives the
+    rest of the event (event-schema.md › Keys and invariants). Once the usage of each response
+    is merged, every event takes the lowest schema version that holds its kind and its fields
     (event-schema.md › Encoding).
 
     A record of the agent whose `message` is not an object gives no event and one `invalid_record`
@@ -156,7 +160,13 @@ def map_session(
     responses: dict[tuple, Event] = {}
     advisors: list[tuple[Event, Event]] = []
     fallbacks: dict[tuple, int] = {}
-    for row in sorted(records, key=lambda item: (item.file_order, item.line)):
+    pending: dict[tuple, list[SessionRecord]] = {}
+    lines: list[tuple[SessionRecord, SessionRecord | None]] = [(row, None) for row in records]
+    lines.extend((copy, row) for row in records for copy in row.copies)
+    for row, kept in sorted(lines, key=lambda item: (item[0].file_order, item[0].line)):
+        if kept is not None:
+            _merge_copy(row, kept, responses, pending, events, advisors, warnings, fallbacks)
+            continue
         record = row.record
         if _meta_without_event(record):
             continue
@@ -171,7 +181,7 @@ def map_session(
         if kind == "assistant":
             _map_response(
                 row, tool, machine, invocation, identifiers, responses, events,
-                seen_tools, calls, warnings, fallbacks, advisors)
+                seen_tools, calls, warnings, fallbacks, advisors, pending)
         elif kind == "user":
             _map_person(row, tool, machine, invocation, identifiers, calls, seen_origins,
                         seen_sources, events, warnings)
@@ -321,10 +331,12 @@ def _map_response(
     warnings: list[dict],
     fallbacks: dict[tuple, int],
     advisors: list[tuple[Event, Event]],
+    pending: dict[tuple, list[SessionRecord]],
 ) -> None:
     """Map one record of the agent: its response, the outputs of the advisor that its usage
     holds, and one event for each use of a tool that its content holds, whose call the mapping
-    remembers for the rows of its result. A `message` that is not an object gives no event and
+    remembers for the rows of its result. The first line of a response takes first the usage
+    of the copies that came before it. A `message` that is not an object gives no event and
     one `invalid_record` warning."""
     message = _message_of(row.record)
     if message is None:
@@ -343,16 +355,11 @@ def _map_response(
         output["model"] = model
         responses[key] = output
         events.append(output)
+        for copy in pending.pop(key, []):
+            _merge_usage(copy, output, key, responses, events, advisors, warnings, fallbacks)
     output["timestamp"] = _instant_of(row.record)
     output["invocation"] = invocation
-    usage = message.get("usage")
-    if isinstance(usage, dict):
-        _keep_fallback(fallbacks, key, _merge_tokens(output, usage))
-        _merge_token_parts(output, usage)
-        _merge_requests(output, usage)
-        _merge_price_factors(output, usage)
-        _merge_advisors(row, output, usage, key, responses, events, advisors, warnings,
-                        fallbacks)
+    _merge_usage(row, output, key, responses, events, advisors, warnings, fallbacks)
     for part in _parts(message):
         part_type = part.get("type")
         if part_type == "tool_use":
@@ -374,6 +381,52 @@ def _map_response(
         elif part_type in ("server_tool_use", "mcp_tool_use"):
             events.append(_tool_call(row, part, tool, machine, invocation,
                                      identifiers, seen_tools, warnings))
+
+
+def _merge_copy(
+    copy: SessionRecord,
+    kept: SessionRecord,
+    responses: dict[tuple, Event],
+    pending: dict[tuple, list[SessionRecord]],
+    events: list[Event],
+    advisors: list[tuple[Event, Event]],
+    warnings: list[dict],
+    fallbacks: dict[tuple, int],
+) -> None:
+    """Take the usage of a copy of a line into the response of the row that gives the event,
+    because the copies of a line are lines of the same response; a copy that comes before the
+    first line of its response waits for it (event-schema.md › Keys and invariants)."""
+    key = _response_key(kept)
+    if key is None or kept.record.get("type") != "assistant":
+        return
+    output = responses.get(key)
+    if output is None:
+        pending.setdefault(key, []).append(copy)
+    else:
+        _merge_usage(copy, output, key, responses, events, advisors, warnings, fallbacks)
+
+
+def _merge_usage(
+    row: SessionRecord,
+    output: Event,
+    key: tuple,
+    responses: dict[tuple, Event],
+    events: list[Event],
+    advisors: list[tuple[Event, Event]],
+    warnings: list[dict],
+    fallbacks: dict[tuple, int],
+) -> None:
+    """Take the usage of one line of a response into its output and into the outputs of its
+    advisor."""
+    message = _message_of(row.record)
+    usage = message.get("usage") if message is not None else None
+    if isinstance(usage, dict):
+        _keep_fallback(fallbacks, key, _merge_tokens(output, usage))
+        _merge_token_parts(output, usage)
+        _merge_requests(output, usage)
+        _merge_price_factors(output, usage)
+        _merge_advisors(row, output, usage, key, responses, events, advisors, warnings,
+                        fallbacks)
 
 
 def _map_person(

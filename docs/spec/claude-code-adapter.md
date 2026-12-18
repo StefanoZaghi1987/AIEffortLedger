@@ -87,8 +87,10 @@ sets `cleanupPeriodDays` in its managed settings, as the sample of the setup gui
 
 The main agent has the session identifier as `agent_id`. A subagent has the `<agent>` part of the name of its file as
 `agent_id`, the same value as the `agentId` of its records, and its records belong to its session. When the same record
-is in the file of the main agent and in the file of a subagent, the copy in the file of the agent that its `agentId`
-names, or of the main agent when it has none, gives the event.
+is in the files of several agents, each copy names the agent of its `agentId`, or the main agent when it has none, and
+the first copy, in the order of the files of the session, that is in the file of the agent that it names gives the
+event; when no copy is, the first copy gives it. A subagent that starts with a copy of the history of the main agent
+writes those records again with its own `agentId`, so the copy in the file of the main agent gives the event.
 
 The tool result of an `Agent` or `Task` call links the subagent to the call: its `toolUseResult.agentId` is the
 `agent_id` of the subagent, whose `parent_agent_id` is the agent of the tool call. A result that is a text, or an

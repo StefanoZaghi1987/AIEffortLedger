@@ -22,10 +22,10 @@ ResponseKey = tuple[str, ...]
 
 class _Facts(NamedTuple):
     """What the records of a session show about the completeness of its events: the last line
-    of each file, the place of the last line of each response and the count of its lines, the
-    response that each use of a tool of the provider belongs to, the uses whose result exists,
-    the subagents that a result links, the subagents of the files, and the place of the record
-    of each event identifier that no native identifier names."""
+    of each file, the place of the last line of each response and the count of its lines with
+    their copies, the response that each use of a tool of the provider belongs to, the uses
+    whose result exists, the subagents that a result links, the subagents of the files, and
+    the place of the record of each event identifier that no native identifier names."""
 
     last_lines: dict[int, int]
     responses: dict[ResponseKey, Place]
@@ -66,21 +66,25 @@ def records_of(events: list[Event], records: Sequence[SessionRecord]) -> list[in
 
 
 def _records_of(event: Event, facts: _Facts) -> int:
-    """The number of records of the session that give the event a field: its own records, the
-    record of the result of a tool call for its call, and the record of the result that links
-    a subagent for every event of that subagent."""
+    """The number of records of the session that give the event a field: its own records with
+    the copies of them that give it a field, the record of the result of a tool call for its
+    call, and the record of the result that links a subagent for every event of that subagent.
+    A copy of a record in the file of another agent gives a field only to an output of the
+    model, whose usage merges the usage of every copy of its lines (mapping.py ›
+    `map_session`), so only the lines of a response count their copies."""
     return (_own_records_of(event, facts)
             + int(event["kind"] == "tool_call" and event.get("call_id") in facts.results)
             + int(event.get("agent_id") in facts.linked))
 
 
 def _own_records_of(event: Event, facts: _Facts) -> int:
-    """The records that the event maps: every line of its response for an output of the model
-    that names its native identifier, its one record for every other event."""
+    """The records that the event maps: every line of its response and every copy of a line
+    for an output of the model, under the native identifier of the response or, when the
+    source gives none, under the place of its record; its one record for every other event."""
     if event["kind"] == "agent_output":
-        native = event.get("native_id")
-        if native is not None:
-            return facts.lines.get(("id", advised_response(native) or native), 1)
+        response = _response_name(event, facts)
+        if response is not None:
+            return facts.lines.get(response, 1)
     return 1
 
 
@@ -102,17 +106,26 @@ def _is_complete(event: Event, facts: _Facts) -> bool:
 
 def _response_is_complete(event: Event, facts: _Facts) -> bool:
     """Whether a later record of the file of the response exists that is not a line of the same
-    response: the response ends at its last line, which its native identifier names, or the
-    record of the event names when the source gives none. An output of the advisor is
-    complete with the response whose identifier its own extends."""
+    response: the response ends at its last line, under the name that `_response_name` gives
+    it."""
+    response = _response_name(event, facts)
+    return response is not None and _has_later(facts.responses.get(response), facts)
+
+
+def _response_name(event: Event, facts: _Facts) -> ResponseKey | None:
+    """The name under which the facts hold the lines of the response of an output of the
+    model: its native identifier, or the place of its record when the source gives none. An
+    output of the advisor takes the name of the response whose identifier its own extends;
+    an event whose record the facts do not place names none."""
     native = event.get("native_id")
     if native is not None:
-        native = advised_response(native) or native
-        return _has_later(facts.responses.get(("id", native)), facts)
+        return ("id", advised_response(native) or native)
     uid = event.get("event_uid")
     if isinstance(uid, str):
-        uid = advised_response(uid) or uid
-    return _has_later(facts.derived.get(uid), facts)
+        place = facts.derived.get(advised_response(uid) or uid)
+        if place is not None:
+            return ("row", *place)
+    return None
 
 
 def _call_is_complete(event: Event, facts: _Facts) -> bool:
@@ -162,7 +175,7 @@ def _facts_of(records: Sequence[SessionRecord]) -> _Facts:
             known = responses.get(response)
             if known is None or place > known:
                 responses[response] = place
-            lines[response] = lines.get(response, 0) + 1
+            lines[response] = lines.get(response, 0) + 1 + len(row.copies)
     subagents = {row.agent for row in records if row.agent}
     derived = {name: place for place, name in event_identifiers(records).items()}
     return _Facts(last_lines, responses, lines, provider, results, linked, subagents, derived)

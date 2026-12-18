@@ -1,10 +1,10 @@
 ---
 id: TASK-175
 title: 'T0.38: adapter — the page and the code after the rulings that T0.35 proposes'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-17 15:27'
-updated_date: '2026-12-18 05:49'
+updated_date: '2026-12-18 07:45'
 labels: []
 milestone: m-10
 dependencies:
@@ -54,4 +54,6 @@ Execute Task T0.38 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 
 <!-- SECTION:NOTES:BEGIN -->
 Landed on feat-phase-2-implementation by the commit 'Task T0.38: ...' (squash of 3 commit(s)). Review: APPROVED round 2 (round 1 APPROVED with two notes, ruled as ruling 6 and its extension); 1160 OK. After the merge: suite 1160 tests OK; style exit 0.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.38: ...' (squash of 4 commit(s)). Review: APPROVED round 6; the finding of round 5 fixed. After the merge: suite 1179 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

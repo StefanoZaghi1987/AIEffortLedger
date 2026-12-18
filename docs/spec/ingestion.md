@@ -10,19 +10,21 @@ code, and writes events as defined in [event-schema.md](event-schema.md). An ada
 versions it supports; a record type or a structure it does not know produces a warning with the record type and the
 format version, never an event with a guessed meaning.
 
-An adapter writes an event only when it is complete, that is, when no later record of the source can change it
-(ADR 0020). A response of a model is complete when a later record of the same agent exists; a tool call is complete when
-its tool result exists, or, for a tool that the provider runs inside the response, when the response that holds it is
-complete; a decision request of a permission is complete when its tool result exists; and the events of a subagent are
-complete when the tool result that links the subagent to its call exists. When the files of a session have not changed
-for the settle time (default 4 hours, a single value of the person configuration), every event of the session is
-complete; a tool result that arrives later finds its tool call stored without size counters. An event that is not
-complete stays out of the store, and the next ingestion reads it again, so the same native log gives the same store at
-any hour of ingestion, once the settle time of each of its sessions passed (ADR 0002). Three cases depend on the hour or
-the order of ingestion: a tool result that arrives after the settle time; a forked session whose copied events entered
-the store before the session that holds them as its own ([event-schema.md](event-schema.md) › Keys and invariants); and
-the repository identity, which the first ingestion of an event reads from the folder as it is at that hour (see
-Repository identity).
+An adapter writes an event only when it is complete by the rules below, which say when a later record of the source can
+no longer change it (ADR 0020). A response of a model is complete when a later record of the same agent exists; a tool
+call is complete when its tool result exists, or, for a tool that the provider runs inside the response, when the
+response that holds it is complete; a decision request of a permission is complete when its tool result exists; and the
+events of a subagent are complete when the tool result that links the subagent to its call exists. When the files of a
+session have not changed for the settle time (default 4 hours, a single value of the person configuration), every event
+of the session is complete; a tool result that arrives later finds its tool call stored without size counters. An event
+that is not complete stays out of the store, and the next ingestion reads it again, so the same native log gives the
+same store at any hour of ingestion, once the settle time of each of its sessions passed (ADR 0002). Four cases depend
+on the hour or the order of ingestion: a tool result that arrives after the settle time; a copy of a line of a response
+that the file of another agent of the session writes after the response is complete, whose usage the store keeps only
+when no ingestion stored the response before the copy existed ([event-schema.md](event-schema.md) › Keys and
+invariants); a forked session whose copied events entered the store before the session that holds them as its own
+([event-schema.md](event-schema.md) › Keys and invariants); and the repository identity, which the first ingestion of an
+event reads from the folder as it is at that hour (see Repository identity).
 
 An adapter sets the invocation of each event from what the source shows, and writes a prompt whose invocation is neither
 interactive nor of unknown invocation as a notification. A value that the adapter does not know gives invocation

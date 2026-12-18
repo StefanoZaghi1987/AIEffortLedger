@@ -3,6 +3,7 @@ sessions of a folder of native logs, the reading of the files of a session, the 
 that each entrypoint of a record gives, the forked sessions of a reading, and the retention
 that the settings files of Claude Code give each of its agent tools."""
 
+import ast
 import io
 import json
 import os
@@ -15,7 +16,7 @@ from unittest import mock
 import support
 from ai_effort_ledger import adapters
 from ai_effort_ledger.adapters import claude_code
-from ai_effort_ledger.adapters.claude_code import size
+from ai_effort_ledger.adapters.claude_code import size, subagents
 from ai_effort_ledger.cli.output import Outcome, emit
 
 _HOME = Path("/home/person")
@@ -139,6 +140,47 @@ def _read_session(
                 if path is not None:
                     os.utime(path, (past, past))
         return adapter.read_sessions(sessions, context)
+
+
+def _response_copies(
+    main_usage: dict, agent_usage: dict, call_id: str, uuid_value: str, message_id: str
+) -> tuple[dict, dict]:
+    """The last line of a response in the file of the main agent, written while the response
+    streamed, without a stop reason, and its copy in the file of the forked agent
+    `acompact-5e1f`, complete, with the agent of that file: the line asks for one use of a
+    tool, and the two copies hold the given usages."""
+    main_line = support.tool_use(
+        "Read", call_id, {"file_path": "invented.txt"}, _INSTANT, uuid_value, message_id)
+    main_line["message"]["stop_reason"] = None
+    main_line["message"]["usage"] = main_usage
+    agent_line = dict(main_line, agentId="acompact-5e1f", isSidechain=True)
+    agent_line["message"] = dict(main_line["message"], stop_reason="tool_use", usage=agent_usage)
+    return main_line, agent_line
+
+
+def _record_keys_of(node: ast.AST) -> set[str]:
+    """The top-level keys of a record that one node of the code reads: the text constant of a
+    `.get`, of an index, or of an `in` test on a name `record` or on an attribute `.record`."""
+
+    def is_record(expression: ast.AST) -> bool:
+        return (isinstance(expression, ast.Name) and expression.id == "record") or (
+            isinstance(expression, ast.Attribute) and expression.attr == "record")
+
+    def text(expression: ast.AST) -> str | None:
+        if isinstance(expression, ast.Constant) and isinstance(expression.value, str):
+            return expression.value
+        return None
+
+    key: str | None = None
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "get" and is_record(node.func.value) and node.args):
+        key = text(node.args[0])
+    elif isinstance(node, ast.Subscript) and is_record(node.value):
+        key = text(node.slice)
+    elif (isinstance(node, ast.Compare) and len(node.ops) == 1
+          and isinstance(node.ops[0], (ast.In, ast.NotIn)) and is_record(node.comparators[0])):
+        key = text(node.left)
+    return {key} if key is not None else set()
 
 
 def _mapped_session(records: list[dict]) -> list[dict]:
@@ -2327,6 +2369,109 @@ class TestSubagents(unittest.TestCase):
         self.assertEqual(warnings, [
             {"code": "record_copies_differ", "values": {"fields": ["message"]}}])
         self.assertNotIn(marker, json.dumps(warnings))
+
+    def test_context_copy_of_a_subagent_keeps_the_main_copy(self) -> None:
+        # a subagent that inherits the history writes it again in its own file, with its
+        # agentId: each copy names the agent of its file, so the copy in the main file stays
+        main_copy = support.prompt_record(
+            "Invented text of the person.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000314")
+        agent_copy = dict(main_copy, agentId="a1", isSidechain=True)
+        found = _read_session([main_copy], {"a1": [agent_copy]})
+        self.assertEqual([event["kind"] for event in found.events], ["prompt"])
+        self.assertEqual(found.events[0]["agent_id"], "session-1")
+        self.assertEqual(found.warnings, [])
+
+    def test_copy_that_names_its_own_file_stays(self) -> None:
+        # the main copy names an agent without a file of its own: the copy that sits in the
+        # file of the agent that it names gives the event
+        main_copy = support.prompt_record(
+            "Invented text of the person.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000315")
+        main_copy["agentId"] = "b1"
+        agent_copy = dict(main_copy, agentId="a1")
+        kept, _ = claude_code.deduplicate([
+            adapters.SessionRecord("", 0, 1, main_copy),
+            adapters.SessionRecord("a1", 1, 1, agent_copy),
+        ])
+        self.assertEqual([row.agent for row in kept], ["a1"])
+
+    def test_copies_differing_only_where_no_event_reads_do_not_warn(self) -> None:
+        main_copy = support.prompt_record(
+            "Invented text of the person.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000316")
+        main_copy["parentUuid"] = "3f1c0000-0000-4000-8000-000000000317"
+        agent_copy = dict(main_copy, agentId="a1", isSidechain=True, slug="invented-slug",
+                          parentUuid="3f1c0000-0000-4000-8000-000000000318")
+        kept, warnings = claude_code.deduplicate([
+            adapters.SessionRecord("", 0, 1, main_copy),
+            adapters.SessionRecord("a1", 1, 1, agent_copy),
+        ])
+        self.assertEqual([row.agent for row in kept], [""])
+        self.assertEqual(warnings, [])
+
+    def test_event_fields_are_the_fields_the_adapter_reads(self) -> None:
+        # every top-level key that a module of the adapter reads from a record, by `.get`, by
+        # an index, or by `in`, on a name `record` or an attribute `.record`, is a field
+        # that the copies of one record compare, or `uuid`, or `agentId`; and every field
+        # that they compare is read
+        read: set[str] = set()
+        for path in Path(subagents.__file__).parent.glob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                read.update(_record_keys_of(node))
+        self.assertIn("message", read)
+        self.assertEqual(sorted(read - {"uuid", "agentId"}), sorted(subagents.EVENT_FIELDS))
+
+    def test_copy_of_a_response_line_gives_its_usage(self) -> None:
+        # a forked agent that starts with the history of the main agent writes the last
+        # line of a response again, complete, in its own file: the copy is a line of the
+        # response, so its usage counts, and the copy in the main file gives the event
+        main_line, agent_line = _response_copies(
+            {"output_tokens": 11}, {"output_tokens": 217}, "toolu_copy1",
+            "3f1c0000-0000-4000-8000-000000000319", "msg_copy_01")
+        own = support.output_record(
+            "Invented summary of the forked agent.", _INSTANT,
+            "3f1c0000-0000-4000-8000-000000000320", "msg_copy_02")
+        own["agentId"] = "acompact-5e1f"
+        found = _read_session([main_line], {"acompact-5e1f": [agent_line, own]})
+        outputs = [event for event in _of_kind(found.events, "agent_output")
+                   if event["agent_id"] == "session-1"]
+        self.assertEqual(len(outputs), 1)
+        self.assertEqual(outputs[0]["tokens"], {"output": 217})
+        self.assertEqual(
+            [event["agent_id"] for event in _of_kind(found.events, "tool_call")], ["session-1"])
+        self.assertEqual(found.warnings, [
+            {"code": "record_copies_differ", "values": {"fields": ["message"]}}])
+
+    def test_copy_of_a_response_line_gives_a_price_factor(self) -> None:
+        main_line, agent_line = _response_copies(
+            {"output_tokens": 11}, {"output_tokens": 217, "speed": "standard"},
+            "toolu_copy2", "3f1c0000-0000-4000-8000-000000000321", "msg_copy_03")
+        found = _read_session([main_line], {"acompact-5e1f": [agent_line]})
+        outputs = _of_kind(found.events, "agent_output")
+        self.assertEqual(len(outputs), 1)
+        self.assertEqual(outputs[0]["price_factors"], {"speed": "standard"})
+
+    def test_price_factor_of_copies_follows_the_order_of_the_files(self) -> None:
+        # the copy that comes last in the order of the files and of the lines gives the value,
+        # whichever copy gives the event
+        main_line, agent_line = _response_copies(
+            {"service_tier": "standard"}, {"service_tier": "priority"},
+            "toolu_copy3", "3f1c0000-0000-4000-8000-000000000322", "msg_copy_04")
+        found = _read_session([main_line], {"acompact-5e1f": [agent_line]})
+        outputs = _of_kind(found.events, "agent_output")
+        self.assertEqual([event["agent_id"] for event in outputs], ["session-1"])
+        self.assertEqual(outputs[0]["price_factors"], {"service_tier": "priority"})
+        # the copy in the main file names the subagent: the copy in the file of the subagent
+        # gives the event, and it comes last, so its value stays
+        main_line["agentId"] = "a1"
+        agent_line = dict(agent_line, agentId="a1")
+        main_line["message"]["usage"] = {"service_tier": "priority"}
+        agent_line["message"] = dict(agent_line["message"], usage={"service_tier": "standard"})
+        found = _read_session([main_line], {"a1": [agent_line]})
+        outputs = _of_kind(found.events, "agent_output")
+        self.assertEqual([event["agent_id"] for event in outputs], ["a1"])
+        self.assertEqual(outputs[0]["price_factors"], {"service_tier": "standard"})
 
 
 class TestCompleteEvents(unittest.TestCase):

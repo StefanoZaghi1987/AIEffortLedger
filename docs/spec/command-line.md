@@ -481,7 +481,7 @@ of Phase 1 are:
 | `unknown_origin_kind` | an `origin.kind` value, or the `turnOrigin` value of a record without `origin`, is not known; its record gives no event from that key |
 | `unknown_permission_source` | a `permissionDecision.source` value is not known; its record gives no decision |
 | `multi_tool_result_permission` | a `permissionDecision` sits on a record with more than one `tool_result` |
-| `record_copies_differ` | two copies of one record differ in a field other than identity |
+| `record_copies_differ` | two copies of one record differ in a field that the adapter reads, other than its identifier and its agent |
 | `fork_original_unknown` | both sessions of a fork, or neither, hold records of their own; the order of the identifiers decides |
 | `shallow_clone` | a repository has no root commit that the ledger can reach |
 | `held_back_events` | a report of a day shows a session of which this machine holds events back because they are not complete yet |
