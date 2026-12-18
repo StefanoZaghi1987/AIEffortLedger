@@ -221,6 +221,72 @@ class TestUpdate(unittest.TestCase):
                 store.PurgeSet.from_events([])))
             index.close()
 
+    def test_another_version_of_the_ledger_builds_the_index_again(self) -> None:
+        with support.TemporaryFolder() as store_folder:
+            index = LocalIndex(store_folder / "index.sqlite")
+            usage = _ledger_event("2026-11-30T10:00:00.000Z", "usage-uid", kind="declared_usage",
+                                  duration=3600, currency="EUR", cost="12.50")
+            store.append_events(store_folder, MACHINE, [usage], NOVEMBER)
+            index.update(store_folder)
+            # the index as an earlier version of the ledger left it: the declared usage of
+            # version 3 is a kept event whose line is newer, because the reader of that version
+            # knows its kind and its fields and not its version
+            tamper = sqlite3.connect(store_folder / "index.sqlite")
+            tamper.execute("UPDATE meta SET writer_version = '0.0.0'")
+            tamper.execute("UPDATE lines SET newer = 1")
+            tamper.commit()
+            tamper.close()
+            purges = store.PurgeSet.from_events([])
+            self.assertTrue(index.has_newer())
+            second = index.update(store_folder)
+            self.assertEqual(second.lines_read, 1)
+            self.assertFalse(second.newer)
+            self.assertFalse(index.has_newer())
+            self.assertEqual(index.ledger_event_by_uid("usage-uid", purges=purges),
+                             {**usage, "ingested_at": INGESTED})
+            # the index as 0.1.1 left it: `meta` has no column `writer_version`
+            tamper = sqlite3.connect(store_folder / "index.sqlite")
+            tamper.execute("DROP TABLE meta")
+            tamper.execute("CREATE TABLE meta (format INTEGER NOT NULL)")
+            tamper.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))
+            tamper.commit()
+            tamper.close()
+            third = index.update(store_folder)
+            self.assertEqual(third.lines_read, 1)
+            self.assertEqual(index.ledger_event_by_uid("usage-uid", purges=purges),
+                             {**usage, "ingested_at": INGESTED})
+            stored = sqlite3.connect(store_folder / "index.sqlite")
+            meta = stored.execute("SELECT format, writer_version FROM meta").fetchall()
+            stored.close()
+            self.assertEqual(meta, [(INDEX_FORMAT, events.writer_version())])
+            index.close()
+
+    def test_an_earlier_ledger_writes_meta_and_the_index_is_built_again(self) -> None:
+        """An earlier ledger writes `meta` with its format alone, as `_wipe` of 0.1.1 does:
+        the statements run on the index of this ledger, and a writer version that is not
+        given makes the next update build the index again."""
+        with support.TemporaryFolder() as store_folder:
+            index = LocalIndex(store_folder / "index.sqlite")
+            usage = _ledger_event("2026-11-30T10:00:00.000Z", "usage-uid", kind="declared_usage",
+                                  duration=3600, currency="EUR", cost="12.50")
+            store.append_events(store_folder, MACHINE, [usage], NOVEMBER)
+            index.update(store_folder)
+            purges = store.PurgeSet.from_events([])
+            tamper = sqlite3.connect(store_folder / "index.sqlite")
+            tamper.execute("UPDATE meta SET writer_version = NULL")
+            tamper.commit()
+            tamper.close()
+            self.assertEqual(index.update(store_folder).lines_read, 1)
+            earlier = sqlite3.connect(store_folder / "index.sqlite")
+            earlier.execute("DELETE FROM meta")
+            earlier.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))
+            earlier.commit()
+            earlier.close()
+            self.assertEqual(index.update(store_folder).lines_read, 1)
+            self.assertEqual(index.ledger_event_by_uid("usage-uid", purges=purges),
+                             {**usage, "ingested_at": INGESTED})
+            index.close()
+
     def test_other_format_rebuilds(self) -> None:
         with support.TemporaryFolder() as store_folder:
             index = LocalIndex(store_folder / "index.sqlite")

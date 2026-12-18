@@ -12,6 +12,9 @@ import support
 NEWER = events.SCHEMA_VERSION + 1
 """A schema version newer than the one this ledger writes."""
 
+MACHINE = "0d5b3f52-9d8a-4c1e-b6e7-2a4f8e1d3c90"
+"""The machine of `sample_event`."""
+
 
 def sample_event(**overrides: Any) -> events.Event:
     """A complete event of schema version 1, of kind `prompt`, with the given fields replaced."""
@@ -24,7 +27,7 @@ def sample_event(**overrides: Any) -> events.Event:
         "writer_version": "0.1.0.dev0",
         "actor": "human",
         "kind": "prompt",
-        "machine": "0d5b3f52-9d8a-4c1e-b6e7-2a4f8e1d3c90",
+        "machine": MACHINE,
     }
     event.update(overrides)
     return event
@@ -131,23 +134,94 @@ class TestEvents(unittest.TestCase):
         self.assertEqual(
             decoded.event["price_factors"], {"speed": "fast", "service_tier": "standard"})
 
-    def test_schema_version_2_is_written_and_version_1_is_read(self) -> None:
-        """The ledger writes schema version 2, which adds `token_parts`, and reads an event
-        of version 1 as an event of its own schema (`event-schema.md` › Fields)."""
-        self.assertEqual(events.SCHEMA_VERSION, 2)
+    def test_schema_version_3_is_known_and_versions_1_and_2_are_read(self) -> None:
+        """The ledger knows schema version 3, which adds declared usage to the figures, and
+        reads an event of version 1 and one of version 2 as events of its own schema
+        (`event-schema.md` › Fields, › Encoding)."""
+        self.assertEqual(events.SCHEMA_VERSION, 3)
         self.assertIn("token_parts", events.FIELDS)
-        old = events.decode_line(events.encode_event(sample_event(schema_version=1)))
-        self.assertEqual((old.state, old.newer), ("event", False))
-        self.assertEqual(old.event, sample_event(schema_version=1))
+        for version in (1, 2):
+            old = events.decode_line(
+                events.encode_event(sample_event(schema_version=version)))
+            self.assertEqual((old.state, old.newer), ("event", False), version)
+            self.assertEqual(old.event, sample_event(schema_version=version))
 
     def test_lowest_version_follows_the_fields(self) -> None:
         """An event takes the lowest schema version that holds its kind and its fields and
-        whose ledgers count it: 2 for token parts, 1 otherwise (`event-schema.md` ›
-        Encoding)."""
+        whose ledgers count it: 3 for declared usage, 2 for token parts, 1 otherwise
+        (`event-schema.md` › Encoding)."""
         self.assertEqual(events.lowest_version("prompt", ()), 1)
         self.assertEqual(events.lowest_version("agent_output", ("tokens", "token_parts")), 2)
-        # versions 1 and 2 hold it
-        self.assertEqual(events.lowest_version("declared_usage", ("duration",)), 1)
+        self.assertEqual(events.lowest_version("declared_usage", ("duration",)), 3)
+        self.assertEqual(events.lowest_version("annotation", ("labels",)), 1)
+
+    def test_declared_usage_takes_the_lowest_version_3(self) -> None:
+        usage = events.ledger_event("declared_usage", "human", MACHINE,
+                                    support.utc("2026-12-01T09:00"),
+                                    {"tool": "claude-code", "duration": 1800})
+        self.assertEqual(usage["schema_version"], 3)
+
+    def test_version_3_reads_a_declared_usage(self) -> None:
+        decoded = events.decode_line(events.encode_event(sample_event(
+            schema_version=3, source="ledger", kind="declared_usage", actor="human",
+            project="project-a", work_item="work-item-a", duration=3600, model="model-a",
+            tokens={"input": 10}, cost="12.50", currency="EUR")))
+        self.assertEqual(decoded.state, "event")
+        self.assertFalse(decoded.newer)
+        self.assertEqual((decoded.event["duration"], decoded.event["cost"]), (3600, "12.50"))
+        self.assertEqual(decoded.event["tokens"], {"input": 10})
+
+    def test_an_unknown_kind_of_version_3_is_broken(self) -> None:
+        self._broken_of(schema_version=3, kind="future_kind")
+
+    def test_reader_ignores_a_field_held_without_its_companion(self) -> None:
+        """In declared usage, `tokens` without `model`, `cost` without `currency`, `currency`
+        without `cost`, and `start` without `end` or `end` without `start` are in neither the
+        event nor its known fields (`event-schema.md` › Keys and invariants)."""
+        usage = {"schema_version": 3, "source": "ledger", "kind": "declared_usage",
+                 "actor": "human", "tool": "claude-code", "project": "project-a"}
+
+        def read(**fields: Any) -> events.Event:
+            return events.decode_line(
+                events.encode_event(sample_event(**{**usage, **fields}))).event
+
+        self.assertNotIn("tokens", read(duration=60, tokens={"input": 10}))
+        self.assertIn("model", read(duration=60, model="model-a"))
+        self.assertNotIn("cost", read(duration=60, cost="1.50"))
+        self.assertNotIn("currency", read(duration=60, currency="EUR"))
+        self.assertNotIn("start", read(start="2026-12-01T08:00:00.000Z"))
+        self.assertNotIn("end", read(end="2026-12-01T09:00:00.000Z"))
+        both = read(start="2026-12-01T08:00:00.000Z", end="2026-12-01T09:00:00.000Z")
+        self.assertEqual((both["start"], both["end"]),
+                         ("2026-12-01T08:00:00.000Z", "2026-12-01T09:00:00.000Z"))
+        decoded = events.decode_line(events.encode_event(sample_event(
+            **{**usage, "duration": 60, "tokens": {"input": 10}})))
+        self.assertIs(decoded.known, decoded.event)
+
+    def test_a_left_out_declared_usage_drops_its_unpaired_fields_from_known(self) -> None:
+        """A declared usage of a newer schema version with a value this schema does not know
+        is left out, and its known fields follow the rule of the companion fields too."""
+        decoded = events.decode_line(events.encode_event(sample_event(
+            schema_version=NEWER, source="ledger", kind="declared_usage",
+            actor="future_actor", duration=60, cost="1.50", model="model-a")))
+        self.assertEqual((decoded.state, decoded.event), ("left_out", None))
+        self.assertNotIn("cost", decoded.known)
+        self.assertEqual((decoded.known["duration"], decoded.known["model"]), (60, "model-a"))
+        shapeless = events.decode_line(events.encode_event(sample_event(
+            schema_version=NEWER, kind=["declared_usage"], cost="1.50")))
+        self.assertEqual((shapeless.state, shapeless.known["cost"]), ("left_out", "1.50"))
+
+    def test_companion_rule_leaves_the_phase_1_kinds_alone(self) -> None:
+        """The rule of the companion fields holds for declared usage only: an annotation of
+        version 1 with `start` alone, and an agent output with `tokens` and no `model`,
+        keep those fields (`event-schema.md` › Keys and invariants)."""
+        annotation = sample_event(source="ledger", kind="annotation",
+                                  start="2026-12-01T08:00:00.000Z")
+        decoded = events.decode_line(events.encode_event(annotation))
+        self.assertEqual((decoded.state, decoded.event), ("event", annotation))
+        output = sample_event(kind="agent_output", actor="agent", tokens={"output": 12})
+        self.assertEqual(events.decode_line(events.encode_event(output)).event, output)
+        self.assertEqual(events.drop_unpaired_fields(annotation), annotation)
 
     def test_token_parts_pass_through_and_are_checked(self) -> None:
         """`token_parts` holds an object of parts for each token category, each part a whole

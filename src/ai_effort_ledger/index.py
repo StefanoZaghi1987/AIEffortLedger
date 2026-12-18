@@ -32,11 +32,21 @@ from .events import (
     format_instant,
     version_key,
     winning_copy,
+    writer_version,
 )
 from .store import PurgeSet, SegmentLine, read_lines, segment_names
 
 INDEX_FORMAT = 1
 """The format of the index that this version of the ledger writes."""
+
+_META_TABLE = """
+CREATE TABLE IF NOT EXISTS meta (
+    format INTEGER NOT NULL,
+    writer_version TEXT
+)
+"""
+"""The writer version may be NULL: an earlier ledger writes `meta` with its format alone, and
+the next update of this ledger reads another version and builds the index again."""
 
 _SEGMENTS_TABLE = """
 CREATE TABLE IF NOT EXISTS segments (
@@ -605,10 +615,14 @@ class LocalIndex:
         missing — one on the kind, two partial ones, on the broken lines and on the lines of
         a newer schema version, one on the key of every row, and three partial ones on the
         events, on their instant, on their session, and on their repository identity — and
-        give whether the stored format is another one, so that the caller builds the index
-        again. A file that an earlier version wrote gains the indexes here, without a build
-        again: an index holds no row, and the format describes the tables and their rows."""
-        connection.execute("CREATE TABLE IF NOT EXISTS meta (format INTEGER NOT NULL)")
+        give whether another version of the ledger wrote the index or its stored format is
+        another one, so that the caller builds the index again: each event is in the index as
+        the reader of the version that wrote it decoded the line (`architecture.md` › Local
+        index); a `meta` without the column of the writer version is of another version. A
+        file of the same format and writer version gains the missing indexes here, without a
+        build again: an index holds no row, and the format describes the tables and their
+        rows."""
+        connection.execute(_META_TABLE)
         connection.execute(_SEGMENTS_TABLE)
         connection.execute(_LINES_TABLE)
         connection.execute(_LINES_KIND_INDEX)
@@ -618,11 +632,15 @@ class LocalIndex:
         connection.execute(_LINES_TIMESTAMP_INDEX)
         connection.execute(_LINES_SESSION_INDEX)
         connection.execute(_LINES_REPO_HINT_INDEX)
-        row = connection.execute("SELECT format FROM meta").fetchone()
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(meta)")}
+        if "writer_version" not in columns:
+            return True
+        row = connection.execute("SELECT format, writer_version FROM meta").fetchone()
         if row is None:
-            connection.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))
+            connection.execute("INSERT INTO meta (format, writer_version) VALUES (?, ?)",
+                               (INDEX_FORMAT, writer_version()))
             return False
-        return row[0] != INDEX_FORMAT
+        return row != (INDEX_FORMAT, writer_version())
 
     def _winner_of_key(self, key: EventKey, purges: PurgeSet) -> Event | None:
         """The winning copy of the key among the copies that the purges do not block, as its
@@ -666,13 +684,15 @@ class LocalIndex:
                 yield winner[0]
 
     def _wipe(self, connection: sqlite3.Connection) -> None:
-        """Remove every line, every segment state, and the stored format, so that the caller
-        builds the index again."""
+        """Remove every line and every segment state, and write `meta` again with the format
+        and the writer version of this ledger, so that the caller builds the index again."""
         with self._transaction(connection):
             connection.execute("DELETE FROM lines")
             connection.execute("DELETE FROM segments")
-            connection.execute("DELETE FROM meta")
-            connection.execute("INSERT INTO meta (format) VALUES (?)", (INDEX_FORMAT,))
+            connection.execute("DROP TABLE meta")
+            connection.execute(_META_TABLE)
+            connection.execute("INSERT INTO meta (format, writer_version) VALUES (?, ?)",
+                               (INDEX_FORMAT, writer_version()))
 
     @contextmanager
     def _transaction(self, connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:

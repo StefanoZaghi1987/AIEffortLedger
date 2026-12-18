@@ -18,8 +18,10 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, NamedTuple
 
-SCHEMA_VERSION = 2
-"""The highest schema version that this ledger writes: version 2 adds `token_parts`."""
+SCHEMA_VERSION = 3
+"""The highest schema version that this ledger writes: version 2 adds `token_parts`; version 3
+counts declared usage and the manual entry without an interval, which versions 1 and 2 hold and
+use in no figure."""
 
 Event = dict[str, Any]
 """An event in memory: a JSON-shaped object of the field names and their values."""
@@ -67,6 +69,14 @@ FIXED_VALUES: dict[str, frozenset[str]] = {
     "purge_reason": frozenset({"content", "correction", "forget"}),
 }
 """The fields with a fixed set of values, and the values that this schema version knows."""
+
+NEEDS_COMPANION: dict[str, dict[str, str]] = {
+    "declared_usage": {
+        "tokens": "model", "cost": "currency", "currency": "cost", "start": "end", "end": "start",
+    },
+}
+"""By kind, each field that a reader ignores when the event does not hold its companion field,
+and that companion (`event-schema.md` › Keys and invariants)."""
 
 VERSION_TEXT = re.compile(r"[0-9]+(?:\.[0-9]+)*(?:\.dev[0-9]+)?")
 """A writer version: whole numbers separated by dots, with an optional development mark."""
@@ -261,16 +271,20 @@ def version_key(text: str) -> tuple:
 _FIELD_VERSIONS: dict[str, int] = {"token_parts": 2}
 """The schema version that first holds each field that a version after 1 added."""
 
+_KIND_VERSIONS: dict[str, int] = {"declared_usage": 3}
+"""The schema version whose ledgers first count each kind that a version after 1 counts."""
+
 
 def lowest_version(kind: str, fields: Iterable[str]) -> int:
     """The lowest schema version that holds the kind and the fields of an event and whose
-    ledgers count it: 2 when the fields hold `token_parts`, 1 otherwise, because version 1 holds
-    every kind and every other field that this ledger writes (`event-schema.md` › Encoding).
+    ledgers count it: 3 for declared usage, which versions 1 and 2 hold and use in no figure,
+    2 when the fields hold `token_parts`, 1 otherwise, because version 1 holds every kind and
+    every other field that this ledger writes (`event-schema.md` › Encoding).
 
     A field that changes no figure of an older version, such as `labels`, does not raise the
     version.
     """
-    return max((_FIELD_VERSIONS.get(name, 1) for name in fields), default=1)
+    return max([_KIND_VERSIONS.get(kind, 1), *(_FIELD_VERSIONS.get(name, 1) for name in fields)])
 
 
 def writer_version() -> str:
@@ -301,6 +315,17 @@ def encode_event(event: Event) -> bytes:
         _reject_none(value, key)
     line = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return line.encode("utf-8") + b"\n"
+
+
+def drop_unpaired_fields(event: Event) -> Event:
+    """A copy of the event without the fields that its kind pairs with a companion field that the
+    event does not hold, such as `cost` without `currency` in declared usage; the event of
+    another kind, or of a kind that is not text, as a left-out line can hold, is copied whole
+    (`event-schema.md` › Keys and invariants)."""
+    kind = event.get("kind")
+    pairs = NEEDS_COMPANION.get(kind, {}) if isinstance(kind, str) else {}
+    return {key: value for key, value in event.items()
+            if key not in pairs or pairs[key] in event}
 
 
 class Decoded(NamedTuple):
@@ -334,7 +359,8 @@ def decode_line(data: bytes) -> Decoded:
     knows and drops the others; an unknown kind or fixed value leaves it out, and the line marks
     itself newer (ADR 0023). A left-out line keeps in `known` the fields this schema knows whose
     value has the shape of the table; a field of another shape is dropped, and the line stays
-    left out.
+    left out. The event and the known fields of a left-out line hold no field that their kind
+    pairs with a companion field that the line does not hold (`drop_unpaired_fields`).
     """
     try:
         parsed = json.loads(data)
@@ -361,11 +387,11 @@ def decode_line(data: bytes) -> Decoded:
     if state == "left_out":
         shown = {key: value for key, value in parsed.items()
                  if key in FIELDS and (key not in ENCODINGS or ENCODINGS[key](value))}
-        return Decoded(state, None, newer, shown)
+        return Decoded(state, None, newer, drop_unpaired_fields(shown))
     for field, check in ENCODINGS.items():
         if field in parsed and not check(parsed[field]):
             return Decoded("broken", None, newer)
-    known = {key: value for key, value in parsed.items() if key in FIELDS}
+    known = drop_unpaired_fields({key: value for key, value in parsed.items() if key in FIELDS})
     return Decoded(state, known, newer, known)
 
 
