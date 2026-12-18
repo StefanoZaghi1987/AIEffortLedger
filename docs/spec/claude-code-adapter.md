@@ -268,3 +268,6 @@ A result with `is_error` gets no size counters, because the edit changed no file
 - The instant of a permission decision, when a hook gives it: to specify in Phase 3.
 - What the native log shows about the provider (`provider_hint`) when Claude Code uses the endpoint of another
   provider. To specify with a real sample.
+- An event of a session that two folders or more hold (Complete events): the code judges it complete by the records
+  of the copy that gives it, alone (`adapters/claude_code/reading.py` › `read_sessions`); neither this section nor
+  `ingestion.md` › Adapters says it. To decide: the page says it, or the detail stays in the code.
