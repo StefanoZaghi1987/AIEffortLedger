@@ -48,7 +48,7 @@ from . import (
 )
 from .arguments import ConflictingArguments, MissingArgument, PROGRAM
 from .figures import report_options
-from .output import Outcome, json_document
+from .output import Outcome, json_document, stopped
 
 DETACHED_VARIABLE = "AI_EFFORT_LEDGER_DETACHED"
 """The environment variable that `ingest --detach` gives its copy, set to `1`: a run of
@@ -70,18 +70,29 @@ def ingest(context: Context, options: argparse.Namespace) -> Outcome:
     With `--detach` no ingestion runs here: after the guards of every action that writes, a
     detached copy of the command starts and the action returns at once (`_start_copy`). The
     copy is a run whose environment holds the detached variable: it writes its document to
-    `last_detached.json` and prints nothing.
+    `last_detached.json` and prints nothing. A copy that a stop error stops writes the
+    document of its stop there, the envelope that `ingest --json` prints for that stop, and
+    stops as any run does.
     """
-    _, person, store = context.require_setup(options.store)
-    context.before_write()
-    if getattr(options, "detach", False):
-        return _start_copy(context, store, options)
-    machine = machine_configuration(context)  # the guard may have made the machine again
-    result = run_ingestion(machine, machine_data_folder(context), store, person,
-                           context.adapters, context.now, context.home, context.system,
-                           context.environ, context.version)
+    is_copy = (context.environ.get(DETACHED_VARIABLE) == "1"
+               and not getattr(options, "detach", False))
+    store = options.store
+    try:
+        _, person, store = context.require_setup(options.store)
+        context.before_write()
+        if getattr(options, "detach", False):
+            return _start_copy(context, store, options)
+        machine = machine_configuration(context)  # the guard may have made the machine again
+        result = run_ingestion(machine, machine_data_folder(context), store, person,
+                               context.adapters, context.now, context.home, context.system,
+                               context.environ, context.version)
+    except Exception as fault:
+        if is_copy and store is not None and hasattr(fault, "exit_code"):
+            _write_last_detached(context, store,
+                                 json_document(stopped(fault), "ingest", options.language))
+        raise
     outcome = Outcome(sources_document(result), result.warnings, [], False)
-    if context.environ.get(DETACHED_VARIABLE) == "1":
+    if is_copy:
         _write_last_detached(context, store,
                              json_document(outcome, "ingest", options.language))
     elif not options.json:
@@ -121,15 +132,18 @@ def _write_last_detached(context: Context, store: Path, document: dict) -> None:
     """Write the JSON document of one run of `ingest --detach`, of the command or of its
     copy, to `last_detached.json` in the folder of the store in the machine-local data
     folder, in place of the last (architecture.md › Files of a machine). The document goes
-    into a new file first and one replace puts it in place, so a reader never sees half of
-    a document; the command and its copy can write at the same time, so each writes through
-    a new file of its own."""
+    into a new file first, written through to the disk, and one replace puts it in place,
+    so a reader never sees half of a document, as the record of the sources is written; the
+    command and its copy can write at the same time, so each writes through a new file of
+    its own."""
     path = inside_folder(context, store) / LAST_DETACHED_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     new_path = path.with_name(f"{path.name}.{os.getpid()}.new")
-    new_path.write_text(
-        json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
-        encoding="utf-8")
+    with open(new_path, "w", encoding="utf-8") as new_file:
+        new_file.write(
+            json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        new_file.flush()
+        os.fsync(new_file.fileno())
     replace_file(new_path, path)
 
 

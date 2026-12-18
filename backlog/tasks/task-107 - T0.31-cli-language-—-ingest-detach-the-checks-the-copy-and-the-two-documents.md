@@ -6,7 +6,7 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-12-15 08:34'
-updated_date: '2026-12-16 20:37'
+updated_date: '2026-12-18 12:33'
 labels: []
 milestone: m-10
 dependencies:
@@ -60,4 +60,6 @@ Execute Task T0.31 of `docs/plans/phase-2-implementation.md` (Milestone 0); the 
 FLAG raised 2026-12-16 16:02 by the controller: the Detached copy has a console on Windows when it is started by the installed command (command-line.md > To be confirmed, the last item; escalations.md line 1323; the flag commit 2033fb1). The task is whole in its worktree (wt/T0.31 = 9856afb: suite 1115 OK, style exit 0, by its writer) and waits for the ruling of the owner, then its review.
 
 Landed on feat-phase-2-implementation by the commit 'Task T0.31: ...' (squash of 6 commit(s)). Review: APPROVED round 2, 0 findings: the whole final diff; the suite in WSL too. After the merge: suite 1124 tests OK; style exit 0.
+
+Landed on feat-phase-2-implementation by the commit 'Task T0.31: ...' (squash of 1 commit(s)). Review: fix round F1+F5+ResourceWarning APPROVED round 1, 0 findings; 1192 OK Windows and WSL, style 0. After the merge: suite 1193 tests OK; style exit 0.
 <!-- SECTION:NOTES:END -->

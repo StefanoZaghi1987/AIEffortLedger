@@ -6,6 +6,7 @@ import os
 import sys
 import time
 import unittest
+import warnings
 from collections.abc import Sequence
 from typing import Any
 from unittest import mock
@@ -42,10 +43,11 @@ class DetachedStartTests(unittest.TestCase):
                       "pathlib.Path(sys.argv[1] + '.tmp').write_text("
                       "'%d %d' % (os.getpid(), sid)); "
                       "os.replace(sys.argv[1] + '.tmp', sys.argv[1])")
-            # the caller waits for nothing: the standard library prints a `ResourceWarning`
-            # when it collects the object of a process that still runs; it is no failure
-            pid = platform.start_detached([sys._base_executable, "-I", "-c", script, str(marker)],
-                                          folder, dict(os.environ))
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ResourceWarning)
+                pid = platform.start_detached(
+                    [sys._base_executable, "-I", "-c", script, str(marker)], folder,
+                    dict(os.environ))
             self.assertGreater(pid, 0)
             deadline = time.monotonic() + 30
             while not marker.exists() and time.monotonic() < deadline:

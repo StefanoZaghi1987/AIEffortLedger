@@ -67,14 +67,21 @@ def json_document(outcome: Outcome, action_name: str, language: str) -> dict:
     `command`, `warnings`, and `configuration_errors`, each warning and each configuration
     error with `code`, `values`, and `message`, its text in the language. This is the one
     composition of the document of a command: `emit` writes it with `--json`, and a report
-    with `--freeze` keeps it as a frozen report (command-line.md › Frozen reports)."""
-    return {
-        **outcome.document,
+    with `--freeze` keeps it as a frozen report (command-line.md › Frozen reports). The
+    outcome of a stopped action gives the envelope of its stop: `command`, `warnings`,
+    `configuration_errors`, and `error` with the code, the values, and the text of the stop
+    error, in place of the keys of a document."""
+    error = _stop_error(outcome)
+    document = {
+        **(outcome.document if error is None else {}),
         "command": action_name,
         "warnings": [_with_text(entry, language) for entry in outcome.warnings],
         "configuration_errors": [
             _with_text(entry, language) for entry in outcome.configuration_errors],
     }
+    if error is not None:
+        document["error"] = _with_text(error, language)
+    return document
 
 
 def emit(
@@ -112,10 +119,7 @@ def emit(
     if not outcome.lines_written:
         write_lines(outcome.warnings, outcome.configuration_errors, language, stderr)
     if error is not None:
-        envelope = {
-            **json_document(outcome._replace(document={}), action_name, language),
-            "error": _with_text(error, language),
-        }
+        envelope = json_document(outcome, action_name, language)
         if as_json:
             _write(stdout, json.dumps(envelope, ensure_ascii=False) + "\n")
         _write(stderr, f"error: {envelope['error']['message']}\n")

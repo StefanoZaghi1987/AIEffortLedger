@@ -3418,6 +3418,40 @@ class TestIngestDetach(unittest.TestCase):
                              "new_events": 0, "sessions_held_back": 0}],
                 "command": "ingest", "warnings": [], "configuration_errors": []})
 
+    def test_a_stopped_copy_writes_the_document_of_its_stop(self) -> None:
+        """A copy that stops — on the lock that stays held past the limit, or on a person
+        configuration that it cannot read — writes the JSON document of its stop, the one
+        that `ingest --json` prints for that stop, to `last_detached.json` in place of the
+        document of the command, and stops with the exit code 1 (command-line.md ›
+        Commands, › JSON documents; architecture.md › Files of a machine)."""
+        with support.TemporaryFolder() as base:
+            world, context, fake = detached_world(base)
+            kept = inside_folder(context, world.store) / LAST_DETACHED_FILE
+            copy = context._replace(environ={**world.environ, DETACHED_VARIABLE: "1"})
+            held_lock = platform.LockUnavailable(inside_folder(context, world.store) / "lock")
+            with mock.patch.object(store_actions, "start_detached", fake):
+                support.run_main(context, "ingest", "--detach", "--json")
+            with mock.patch.object(store_actions, "run_ingestion", side_effect=held_lock):
+                code, shown, _ = support.run_main(copy, "ingest", "--store", str(world.store),
+                                                  "--json")
+            self.assertEqual(code, 1)
+            held = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertEqual(held, json.loads(shown))
+            self.assertNotIn("detached", held)
+            self.assertEqual(held["error"]["code"], "lock_unavailable")
+            with mock.patch.object(store_actions, "start_detached", fake):
+                support.run_main(context, "ingest", "--detach", "--json")
+            (world.store / PERSON_FILE).write_text("[report\n", encoding="utf-8")
+            code, shown, _ = support.run_main(copy, "ingest", "--store", str(world.store),
+                                              "--json")
+            self.assertEqual(code, 1)
+            held = json.loads(kept.read_text(encoding="utf-8"))
+            self.assertEqual(held, json.loads(shown))
+            self.assertEqual(
+                (held["command"], held["warnings"], held["configuration_errors"],
+                 held["error"]["code"]),
+                ("ingest", [], [], "configuration_unreadable"))
+
 
 class SignalingStart(FakeStart):
     """A fake of `platform.start_detached` whose copy is real and signals when it ends: the
@@ -3881,8 +3915,7 @@ class TestStoreActions(unittest.TestCase):
                                                         "--language", "en"])
                     read = [one for one in json.loads(shown)["entries"]
                             if one["entry"] == entry][-1]
-                    # the envelope of `json_document` (`cli/output.py:72-76`): no field of
-                    # the entry
+                    # the envelope of `json_document`: no field of the entry
                     keys = [key for key in written if key not in ("entry", "command", "warnings",
                                                                   "configuration_errors")]
                     self.assertEqual({key: read[key] for key in keys},
