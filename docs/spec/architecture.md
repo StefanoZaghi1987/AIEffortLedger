@@ -296,3 +296,8 @@ branch. The steps, in this order:
 - The table of Project structure against the repository: the row of `docs/` names specifications, ADRs, and research,
   and no row names `backlog/`, while the repository tracks `docs/plans/`, the implementation plans, and `backlog/`,
   the tasks of Backlog.md. To decide: a row or a cell for each, or a sentence that says which parts the table lists.
+- The detached copy and its streams (Runtime): the page says that a run of `ingest` that finds the variable
+  `AI_EFFORT_LEDGER_DETACHED` prints nothing, while the code writes each `warning:` line, and the `error:` line of a
+  stop, to the standard error for the copy too (`cli/output.py` › `emit`); the copy runs with its three streams on
+  the null device, so no person sees them. To decide: the sentence says that the copy shows nothing to a person, or
+  the copy writes nothing to its streams.
