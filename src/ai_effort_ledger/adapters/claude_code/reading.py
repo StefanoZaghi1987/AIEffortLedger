@@ -1,6 +1,7 @@
 """The reading of the files of a session: each line of a file is one JSON record with its line
-number, a last line without a line break waits for the settle time, and the lines of a file
-that give no record warn, the first 10 by name and one warning with the count of all of them;
+number, a last line without a line break waits for the settle time, and the records of a file
+that give no event — a line that gives no record, or a record that the mapping finds invalid —
+warn, the first 10 by name and one warning with the count of all of them;
 the records of a session become the complete events that their rows give
 (claude-code-adapter.md › Native logs, › Records and events, › Complete events;
 ingestion.md › Adapters)."""
@@ -20,8 +21,8 @@ from .subagents import deduplicate, link_subagents
 from .tables import RECORD_TYPES
 
 _NAMED_INVALID_RECORDS = 10
-"""The lines of one file that give no record and name their line; the lines after them stay in
-one warning that counts all the lines of the file that give no record."""
+"""The records of one file that give no event and name their line; the records after them stay
+in one warning that counts all the records of the file that give no event."""
 
 
 class ReadContext(NamedTuple):
@@ -64,15 +65,30 @@ def read_file(
     A file that is gone at the reading is a file the agent tool deleted after the selection
     named the session: it gives no record, no unread line, and one warning that names it.
     """
+    records, unread, invalid, placed = _read_lines(path, settled)
+    named = _invalid_warnings(path, invalid)
+    placed.extend((warning["values"]["line"], warning)
+                  for warning in named[:_NAMED_INVALID_RECORDS])
+    placed.sort(key=lambda item: item[0])
+    return records, unread, [warning for _, warning in placed] + named[_NAMED_INVALID_RECORDS:]
+
+
+def _read_lines(
+    path: Path, settled: bool
+) -> tuple[list[tuple[int, dict]], bool, list[int], list[tuple[int, dict]]]:
+    """Read the lines of one file as `read_file` does: the records with their line number,
+    whether a last line without a line break stayed unread, the number of every line that
+    gives no record, and the other warnings of the file, each with the line that gave it."""
     try:
         data = path.read_bytes()
     except OSError:
-        return [], False, [{"code": "native_log_gone", "values": {"file": str(path)}}]
+        return [], False, [], [(0, {"code": "native_log_gone", "values": {"file": str(path)}})]
     records: list[tuple[int, dict]] = []
-    warnings: list[dict] = []
+    invalid: list[int] = []
+    warnings: list[tuple[int, dict]] = []
     unread = False
     if not data:
-        return records, unread, warnings
+        return records, unread, invalid, warnings
     *complete, last = data.split(b"\n")
     if last:
         if settled:
@@ -80,24 +96,31 @@ def read_file(
         else:
             unread = True
     seen: set[tuple[str, str]] = set()
-    invalid = 0
     for number, raw in enumerate(complete, start=1):
         try:
             record: Any = json.loads(raw.decode("utf-8"))
         except ValueError:
             record = None
         if not isinstance(record, dict):
-            invalid += 1
-            if invalid <= _NAMED_INVALID_RECORDS:
-                warnings.append(
-                    {"code": "invalid_record", "values": {"file": str(path), "line": number}})
+            invalid.append(number)
             continue
         records.append((number, record))
-        _warn_unknown_type(record, seen, warnings)
-    if invalid > _NAMED_INVALID_RECORDS:
+        warning = _unknown_type(record, seen)
+        if warning is not None:
+            warnings.append((number, warning))
+    return records, unread, invalid, warnings
+
+
+def _invalid_warnings(path: Path, lines: Sequence[int]) -> list[dict]:
+    """The warnings of the lines of one file whose records give no event, in the order of the
+    lines: the first 10 by name, and one warning with the count of all of them when the file
+    holds more."""
+    warnings = [{"code": "invalid_record", "values": {"file": str(path), "line": line}}
+                for line in lines[:_NAMED_INVALID_RECORDS]]
+    if len(lines) > _NAMED_INVALID_RECORDS:
         warnings.append({"code": "invalid_records_summary",
-                         "values": {"file": str(path), "count": invalid}})
-    return records, unread, warnings
+                         "values": {"file": str(path), "count": len(lines)}})
+    return warnings
 
 
 def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> ReadResult:
@@ -118,7 +141,10 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
     mapping — a record without a valid instant, or a meta record, skips first. A
     record whose message is not an object, or a record of a type that gives events whose
     `timestamp` is absent or is not an instant with an offset, warns like a line that is not
-    valid JSON, with the file that the reading names. A file of a session that is gone at
+    valid JSON: the mapping names the order of its file, the reading the path, and the
+    records of a file that give no event, from either cause, are counted together, the
+    first 10 in the order of their lines by name and one warning with the count of all of
+    them when the file holds more. A file of a session that is gone at
     the reading — the agent tool deleted it after the selection named the session — gives
     no event, no unread line, and one warning that names the file.
 
@@ -164,12 +190,13 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
         for copy in copies:
             copy_files = _files_of(copy)
             copy_rows: list[SessionRecord] = []
+            invalid: dict[int, list[int]] = {}
             for order, (agent, path) in enumerate(copy_files, start=len(files)):
-                records, line_unread, file_warnings = read_file(path, settled)
+                records, line_unread, invalid[order], placed = _read_lines(path, settled)
                 unread = unread or line_unread
                 copy_rows.extend(
                     SessionRecord(agent, order, number, record) for number, record in records)
-                for warning in file_warnings:
+                for _, warning in placed:
                     _add_warning(warning, seen, warnings)
             files.extend(copy_files)
             copy_rows, copy_warnings = deduplicate(copy_rows)
@@ -178,11 +205,17 @@ def read_sessions(sessions: Sequence[SessionFiles], context: ReadContext) -> Rea
             rows.append(copy_rows)
             mapped.append(copy_events)
             counted.append(records_of(copy_events, copy_rows))
+            for warning in session_warnings:
+                if warning["code"] == "invalid_record":
+                    values = warning["values"]
+                    invalid.setdefault(values["file"], []).append(values["line"])
+            for order, lines in invalid.items():
+                warnings.extend(_invalid_warnings(files[order][1], sorted(lines)))
             for warning in copy_warnings:
                 _add_warning(warning, seen, warnings)
             for warning in session_warnings:
                 if warning["code"] == "invalid_record":
-                    _name_file(warning, files)
+                    continue
                 _add_warning(warning, seen, warnings)
                 if warning["code"] == "unknown_tool_name":
                     unknown_tools.add(warning["values"]["tool"])
@@ -297,15 +330,6 @@ def _launch_folder(session: SessionFiles) -> Path:
     return next(iter(session.subagents.values())).parent.parent.parent
 
 
-def _name_file(warning: dict, files: Sequence[tuple[str, Path]]) -> None:
-    """Name the file in an `invalid_record` warning of the mapping: the mapping knows only the
-    order of the file among the files of the session, the reading knows its path."""
-    file = warning["values"].get("file")
-    if isinstance(file, int) and 0 <= file < len(files):
-        _, path = files[file]
-        warning["values"]["file"] = str(path)
-
-
 def _add_warning(warning: dict, seen: set[tuple[str, str]], warnings: list[dict]) -> None:
     """Append the warning unless a warning of the same value came before it."""
     key = _warning_key(warning)
@@ -316,20 +340,17 @@ def _add_warning(warning: dict, seen: set[tuple[str, str]], warnings: list[dict]
     warnings.append(warning)
 
 
-def _warn_unknown_type(
-    record: dict, seen: set[tuple[str, str]], warnings: list[dict]
-) -> None:
-    """One warning for each record type and format version that the adapter does not know."""
+def _unknown_type(record: dict, seen: set[tuple[str, str]]) -> dict | None:
+    """The warning of a record whose type and format version the adapter does not know, the
+    first time that the pair comes; `None` for a known type or a pair already seen."""
     kind = record.get("type", "")
     version = record.get("version", "")
     key = (str(kind), str(version))
     if (isinstance(kind, str) and kind in RECORD_TYPES) or key in seen:
-        return
+        return None
     seen.add(key)
-    warnings.append({
-        "code": "unknown_record_type",
-        "values": {"type": str(kind), "version": str(version)},
-    })
+    return {"code": "unknown_record_type",
+            "values": {"type": str(kind), "version": str(version)}}
 
 
 def _warning_key(warning: dict) -> tuple[str, str] | None:

@@ -142,6 +142,42 @@ def _read_session(
         return adapter.read_sessions(sessions, context)
 
 
+def _read_lines(
+    main: Sequence[str | dict], subagents: Mapping[str, Sequence[str | dict]]
+) -> tuple[adapters.ReadResult, dict[str, str]]:
+    """The result of reading one session of identifier `session-1` whose files the helper
+    writes by hand, line by line: a text is a line as it stands, a record is a line of JSON
+    with the session and the cwd. The files are settled before the reading; the second value
+    names the path of each file by its agent, `""` for the main agent."""
+    adapter = claude_code.ClaudeCodeAdapter()
+    moment = support.utc(_MOMENT)
+    context = adapters.ReadContext("machine-one", moment, _SETTLE, _no_owner)
+    with support.TemporaryFolder() as folder:
+        launch = folder / "projects" / support.LAUNCH_FOLDER
+        paths = {"": launch / "session-1.jsonl"}
+        paths.update((name, launch / "session-1" / "subagents" / f"agent-{name}.jsonl")
+                     for name in subagents)
+        past = moment.timestamp() - _SETTLE
+        for agent, lines in [("", main), *subagents.items()]:
+            written = [line if isinstance(line, str) else json.dumps(
+                dict(line, sessionId="session-1", cwd=str(folder / "work"))) for line in lines]
+            paths[agent].parent.mkdir(parents=True, exist_ok=True)
+            paths[agent].write_text("".join(line + "\n" for line in written), encoding="utf-8")
+            os.utime(paths[agent], (past, past))
+        sessions = adapter.sessions("claude-code", folder / "projects")
+        result = adapter.read_sessions(sessions, context)
+    return result, {agent: str(path) for agent, path in paths.items()}
+
+
+def _invalid_warnings(warnings: list[dict]) -> list[tuple[str, str, int]]:
+    """The code, the file, and the line or the count of each warning about the records of a
+    file that give no event."""
+    return [(warning["code"], warning["values"]["file"],
+             warning["values"].get("line", warning["values"].get("count")))
+            for warning in warnings
+            if warning["code"] in ("invalid_record", "invalid_records_summary")]
+
+
 def _response_copies(
     main_usage: dict, agent_usage: dict, call_id: str, uuid_value: str, message_id: str
 ) -> tuple[dict, dict]:
@@ -825,6 +861,65 @@ class TestReadSessions(unittest.TestCase):
             self.assertEqual(settled.held_back, set())
             self.assertEqual(_places(settled.warnings), [
                 (str(main), 2), (str(main), 3), (str(agent), 2), (str(agent), 3)])
+
+    def test_invalid_records_are_merged_by_line_and_capped_by_file(self) -> None:
+        """The records of a file that give no event because the mapping finds them invalid
+        count with the lines that give no record: the reading names the first 10 of the
+        file and one warning counts all of them (claude-code-adapter.md › Native logs)."""
+        records = [{"type": "assistant", "message": "invented", "uuid": f"u-{number}",
+                    "timestamp": "2026-11-19T08:00:00.000Z"} for number in range(12)]
+        warnings = _read_session(records, {}).warnings
+        named = [warning for warning in warnings if warning["code"] == "invalid_record"]
+        summary = [warning for warning in warnings if warning["code"] == "invalid_records_summary"]
+        self.assertEqual([warning["values"]["line"] for warning in named], list(range(1, 11)))
+        self.assertEqual(len(named), 10)
+        self.assertEqual([(warning["values"]["file"],
+                           warning["values"]["count"]) for warning in summary],
+                         [(named[0]["values"]["file"], 12)])
+
+    def test_lines_that_are_not_json_are_capped_by_file_in_a_reading(self) -> None:
+        """Twelve lines that are not JSON give, through the reading of the session, the first
+        10 lines by name and one summary of 12."""
+        result, paths = _read_lines([f"a line {number} that is not JSON"
+                                     for number in range(1, 13)], {})
+        self.assertEqual(_invalid_warnings(result.warnings),
+                         [("invalid_record", paths[""], line) for line in range(1, 11)]
+                         + [("invalid_records_summary", paths[""], 12)])
+
+    def test_lines_and_records_without_an_instant_merge_in_their_order(self) -> None:
+        """Six lines that are not JSON and six records without a valid instant, in either
+        order and interleaved, give the first 10 lines of the file in their order and one
+        summary of 12."""
+        layouts = {
+            "lines first": [number <= 6 for number in range(1, 13)],
+            "records first": [number > 6 for number in range(1, 13)],
+            "lines odd": [number % 2 == 1 for number in range(1, 13)],
+            "records odd": [number % 2 == 0 for number in range(1, 13)],
+        }
+        for layout, not_json in layouts.items():
+            with self.subTest(layout=layout):
+                lines = [f"a line {number} that is not JSON" if bad else
+                         {"type": "user", "uuid": f"n-{number}", "timestamp": "no instant",
+                          "message": {"role": "user", "content": "Invented text."}}
+                         for number, bad in enumerate(not_json, start=1)]
+                result, paths = _read_lines(lines, {})
+                self.assertEqual(
+                    _invalid_warnings(result.warnings),
+                    [("invalid_record", paths[""], line) for line in range(1, 11)]
+                    + [("invalid_records_summary", paths[""], 12)])
+
+    def test_the_cap_of_the_named_records_is_by_file(self) -> None:
+        """Two files of a session with 8 invalid records each give 16 named records and no
+        summary: the 10 named records are counted in each file, not in the session."""
+        files = {agent: [f"a line {number} that is not JSON" if number % 2 else
+                         {"type": "assistant", "message": "invented",
+                          "uuid": f"{agent}-{number}", "timestamp": _INSTANT}
+                         for number in range(1, 9)]
+                 for agent in ("main", "a1")}
+        result, paths = _read_lines(files["main"], {"a1": files["a1"]})
+        self.assertEqual(_invalid_warnings(result.warnings),
+                         [("invalid_record", paths[agent], line)
+                          for agent in ("", "a1") for line in range(1, 9)])
 
     def test_a_file_gone_after_the_selection_warns_and_gives_no_event(self) -> None:
         """The agent tool can delete a file of a session between the selection that found
