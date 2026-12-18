@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from .. import days, reports
 from ..attribution import Attribution, attribute, effective_category, project_names
-from ..configuration import PersonConfiguration, ReportParameters
+from ..configuration import PersonConfiguration, ReportParameters, parse_first_day_of_week
 from ..declared import DECLARED_DAY, Bucket, DayFigures, day_figures, proposal
 from ..events import Event
 from ..index import LocalIndex
@@ -35,10 +35,11 @@ __all__ = [
 ]
 
 _REPORT_PARAMETERS = ("idle_gap", "minimum_attention", "stale_limit", "headless_prompts",
-                      "timesheet_granularity", "language")
+                      "timesheet_granularity", "language", "first_day_of_week")
 """The report parameters that a command of the figures takes as options, the keys that
-`resolve_parameters` reads (command-line.md › Form): the five that change the figures,
-and `language`, which the record of the report holds (metrics.md › Reproducibility)."""
+`resolve_parameters` reads (command-line.md › Form): the five that change the figures of
+a day, the first day of the week, which places the weeks of a report, and `language`; the
+record of the report holds each (metrics.md › Reproducibility)."""
 
 
 class Figures(NamedTuple):
@@ -55,7 +56,8 @@ def report_options(options: argparse.Namespace) -> dict[str, object]:
     """The report parameters of a command line, as `resolve_parameters` reads them
     (configuration.md › Order): the value of each parameter that the command line gives,
     and None for the ones that it does not. The words `yes` and `no` that the parser
-    holds for `--headless-prompts` become the truth value that the parameter holds.
+    holds for `--headless-prompts` become the truth value that the parameter holds, and
+    the name of a day of `--first-day-of-week` its ISO 8601 number, which the record holds.
     `language` is the value of `--language` when the command line gives the option, and
     None when it does not, so that the person configuration or the default gives it, the
     value that `main` resolved into the language of the output."""
@@ -64,6 +66,8 @@ def report_options(options: argparse.Namespace) -> dict[str, object]:
         value = getattr(options, name, None)
         if name == "headless_prompts" and value is not None:
             value = value == "yes"
+        if name == "first_day_of_week" and value is not None:
+            value = parse_first_day_of_week(value)
         if name == "language" and not getattr(options, "language_given", False):
             value = None
         given[name] = value

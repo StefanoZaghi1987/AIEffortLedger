@@ -5,6 +5,7 @@ stale_limit 4:00 predefinito
 headless_prompts false predefinito
 timesheet_granularity 0:15 predefinito
 language it opzione
+first_day_of_week 1 predefinito
 settle_time 4:00 predefinito
 preferred_remotes ["origin"] predefinito
 voci

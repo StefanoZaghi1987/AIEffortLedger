@@ -1512,7 +1512,8 @@ class TestMain(unittest.TestCase):
             self.assertEqual(code, 0)
             for word in ("--from", "--to", "--freeze", "--note", "--idle-gap",
                          "--minimum-attention", "--stale-limit", "--headless-prompts",
-                         "--timesheet-granularity", "--store", "--json", "--language"):
+                         "--timesheet-granularity", "--first-day-of-week", "--store", "--json",
+                         "--language"):
                 self.assertIn(word, stdout.getvalue(), word)
             self.assertEqual(stderr.getvalue(), "")
 
@@ -2083,6 +2084,55 @@ class TestLanguageOfThePerson(support.FixtureStores):
             code, shown, error = support.run_main(context, "declared", "list", "2026-11-20")
             self.assertEqual((code, shown), (1, ""))
             self.assertTrue(error.startswith("error: The configuration file "), error)
+
+
+class TestFirstDayOfWeekOfThePerson(support.FixtureStores):
+    """The first day of the week takes its value through the layers of configuration.md ›
+    Order — `--first-day-of-week`, then `[report] first_day_of_week` of the person
+    configuration, then Monday — and the record of the report holds its ISO 8601 number
+    (command-line.md › Form; metrics.md › Reproducibility)."""
+
+    STORES = ("manual_entries",)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls._context = cls._contexts["manual_entries"]
+        path = support.fixture_store_folder(cls._homes["manual_entries"]) / PERSON_FILE
+        text = path.read_text(encoding="utf-8") + "\n[report]\nfirst_day_of_week = 6\n"
+        path.write_text(text, encoding="utf-8")
+        cls._day = support.FIXTURE_DAY_ONE.isoformat()
+
+    def test_the_option_overrides_the_person_configuration(self) -> None:
+        for given, number in (((), 6), (("--first-day-of-week", "sunday"), 7),
+                              (("--first-day-of-week", "Lunedì"), 1)):
+            with self.subTest(given=given):
+                code, shown, error = support.run_main(
+                    self._context, "report", "day", self._day, *given, "--json")
+                self.assertEqual(code, 0, error)
+                document = json.loads(shown)
+                self.assertEqual(document["record"]["parameters"]["first_day_of_week"], number)
+
+    def test_a_first_day_of_week_that_is_no_day_is_a_wrong_value(self) -> None:
+        refused = {"key": "--first-day-of-week", "value": "mon"}
+        for action in (("report", "day", self._day),
+                       ("report", "timesheet", "--from", self._day, "--to", self._day),
+                       ("timesheet", "show", self._day), ("sessions", self._day)):
+            with self.subTest(action=action):
+                code, shown, error = support.run_main(
+                    self._context, *action, "--first-day-of-week", "mon", "--json")
+                self.assertEqual((code, error),
+                                 (2, "error: " + language.message("wrong_value", refused, "en")
+                                  + "\n"))
+                self.assertEqual(json.loads(shown)["error"]["code"], "wrong_value")
+                self.assertEqual(json.loads(shown)["error"]["values"], refused)
+
+    def test_config_show_names_the_layer_of_the_first_day_of_week(self) -> None:
+        code, shown, error = support.run_main(self._context, "config", "show", "--json")
+        self.assertEqual((code, error), (0, ""))
+        parameters = {one["name"]: one for one in json.loads(shown)["parameters"]}
+        self.assertEqual(parameters["first_day_of_week"],
+                         {"name": "first_day_of_week", "value": 6, "layer": "person"})
 
 
 class TestStopErrors(unittest.TestCase):
@@ -3681,6 +3731,7 @@ class TestStoreActions(unittest.TestCase):
                         f"headless_prompts false {layer('default')}",
                         f"timesheet_granularity 0:15 {layer('default')}",
                         f"language {chosen} {layer('option')}",
+                        f"first_day_of_week 1 {layer('default')}",
                         f"settle_time 4:00 {layer('default')}",
                         f"preferred_remotes [\"origin\"] {layer('default')}",
                         language.label("entries", chosen),

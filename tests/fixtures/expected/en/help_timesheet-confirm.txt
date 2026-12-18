@@ -2,7 +2,8 @@ usage: ai-effort-ledger timesheet confirm [--store FOLDER] [--json] [--language 
                                           [--total DURATION] [--set VALUE] [--note TEXT]
                                           [--idle-gap DURATION] [--minimum-attention DURATION]
                                           [--stale-limit DURATION] [--headless-prompts {yes,no}]
-                                          [--timesheet-granularity DURATION] DAY
+                                          [--timesheet-granularity DURATION]
+                                          [--first-day-of-week WEEK DAY] DAY
 
 write a timesheet confirmation of a day
 
@@ -22,3 +23,4 @@ options:
   --stale-limit DURATION            the stale limit of the figures
   --headless-prompts {yes,no}       whether the figures count headless prompts as human signals
   --timesheet-granularity DURATION  the granularity of the proposal of the timesheet
+  --first-day-of-week WEEK DAY      the first day of the week of the report, such as monday

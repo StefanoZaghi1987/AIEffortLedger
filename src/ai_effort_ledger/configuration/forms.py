@@ -11,11 +11,12 @@ seconds of a local time — follows the version of the interpreter and of no doc
 no reader takes its verdict on a person's text.
 
 The values of an entry that the reader and the command line check alike live here too: a
-tool category, an absolute folder, and a range of days (configuration.md › Format,
-› Matching, › Writes).
+tool category, an absolute folder, a range of days, and the first day of the week
+(configuration.md › Format, › Matching, › Writes).
 """
 
 import re
+import unicodedata
 from datetime import date, datetime
 
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -30,6 +31,17 @@ TOOL_CATEGORIES: frozenset[str] = frozenset(
 """The tool categories of the event schema, copied from `events.FIXED_VALUES`, because
 `configuration` does not depend on `events`; the test that imports both modules keeps the
 copy equal to the original."""
+
+_WEEK_DAYS: dict[str, int] = {
+    name: number
+    for names in (("monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+                   "sunday"),
+                  ("lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato",
+                   "domenica"))
+    for number, name in enumerate(names, start=1)
+}
+"""The ISO 8601 number of each day, 1 (Monday) to 7 (Sunday), by its English and its
+Italian name, in lower case and without accents (command-line.md › Form)."""
 
 
 def is_day(text: str) -> bool:
@@ -92,3 +104,17 @@ def is_day_range(first: str, last: str) -> bool:
     if not (is_day(first) and is_day(last)):
         return False
     return date.fromisoformat(last) >= date.fromisoformat(first)
+
+
+def parse_first_day_of_week(text: str) -> int:
+    """The ISO 8601 number of the day, 1 (Monday) to 7 (Sunday), that the text names: the
+    name of a day in English or in Italian, without regard to case and with or without its
+    accent, such as `monday` or `lunedì` (command-line.md › Form). Any other text raises
+    ValueError."""
+    decomposed = unicodedata.normalize("NFD", text.casefold())
+    folded = "".join(character for character in decomposed
+                     if not unicodedata.combining(character))
+    try:
+        return _WEEK_DAYS[folded]
+    except KeyError:
+        raise ValueError(f"{text!r} names no day of the week") from None

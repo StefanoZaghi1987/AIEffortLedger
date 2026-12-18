@@ -18,6 +18,7 @@ from ..configuration import (
     is_local_instant,
     is_offset_instant,
     parse_duration,
+    parse_first_day_of_week,
 )
 from ..events import version_key
 from ..language import LANGUAGES, help_text
@@ -56,6 +57,7 @@ _PLACEHOLDERS: dict[str, str] = {
     "tool": "<agent tool>", "category": "<tool category>", "session": "<id>",
     "duration": "<duration>", "value": "<value of a timesheet entry>", "key": "<key>",
     "version": "<version>", "source": "<source>", "entry": "<entry>", "event": "<event_uid>",
+    "week_day": "<week day>",
 }
 """The placeholder of the value of each metavar in English, as command-line.md writes it,
 by the key of the metavar: a stop error of a wrong use names a positional, and an option
@@ -694,7 +696,8 @@ def _report_parameters(
 ) -> None:
     """The report parameters as options of a command that computes figures
     (command-line.md › Form): each read as text and checked after the parse, the four
-    durations in the forms of a duration, which their placeholder names."""
+    durations in the forms of a duration, which their placeholder names, and the first day
+    of the week as the name of a day."""
     reader.add_argument(
         "--idle-gap", default=argparse.SUPPRESS, metavar=_metavar("duration", language),
         help=help_text("help_option_idle_gap", language))
@@ -716,6 +719,11 @@ def _report_parameters(
         metavar=_metavar("duration", language),
         help=help_text("help_option_timesheet_granularity", language))
     values["timesheet_granularity"] = ("--timesheet-granularity", read_duration)
+    reader.add_argument(
+        "--first-day-of-week", default=argparse.SUPPRESS,
+        metavar=_metavar("week_day", language),
+        help=help_text("help_option_first_day_of_week", language))
+    values["first_day_of_week"] = ("--first-day-of-week", parse_first_day_of_week)
 
 
 def build_arguments(output_language: str = "en") -> argparse.ArgumentParser:

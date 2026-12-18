@@ -11,6 +11,7 @@ from .forms import (
     is_hour,
     is_local_instant,
     is_offset_instant,
+    parse_first_day_of_week,
 )
 from .machine import (
     MachineConfiguration,
@@ -74,6 +75,7 @@ __all__ = [
     "is_local_instant",
     "is_offset_instant",
     "parse_duration",
+    "parse_first_day_of_week",
     "pattern_matches",
     "read_machine_configuration",
     "read_person_configuration",

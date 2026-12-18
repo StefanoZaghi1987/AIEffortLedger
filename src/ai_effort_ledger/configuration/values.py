@@ -136,7 +136,8 @@ class ReportParameters:
     """The report parameters of one report, with the defaults of the ledger.
 
     The person configuration gives the default of each, and an option of the command can
-    change one for one command (configuration.md › Order).
+    change one for one command (configuration.md › Order). `first_day_of_week` is the ISO
+    8601 number of the day, 1 (Monday) to 7 (Sunday).
     """
 
     idle_gap: int = 600
@@ -145,6 +146,7 @@ class ReportParameters:
     headless_prompts: bool = False
     timesheet_granularity: int = 900
     language: str = "en"
+    first_day_of_week: int = 1
 
 
 def _load(path: Path) -> tuple[dict[str, object], str]:

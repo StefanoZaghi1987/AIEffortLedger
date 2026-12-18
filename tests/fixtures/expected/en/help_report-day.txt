@@ -2,7 +2,8 @@ usage: ai-effort-ledger report day [--store FOLDER] [--json] [--language {en,it}
                                    [--freeze] [--note TEXT] [--idle-gap DURATION]
                                    [--minimum-attention DURATION] [--stale-limit DURATION]
                                    [--headless-prompts {yes,no}]
-                                   [--timesheet-granularity DURATION] DAY
+                                   [--timesheet-granularity DURATION]
+                                   [--first-day-of-week WEEK DAY] DAY
 
 the human time, the agent time, and the blocked time of a day
 
@@ -21,3 +22,4 @@ options:
   --stale-limit DURATION            the stale limit of the figures
   --headless-prompts {yes,no}       whether the figures count headless prompts as human signals
   --timesheet-granularity DURATION  the granularity of the proposal of the timesheet
+  --first-day-of-week WEEK DAY      the first day of the week of the report, such as monday

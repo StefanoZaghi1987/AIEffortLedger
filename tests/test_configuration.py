@@ -15,7 +15,7 @@ from ai_effort_ledger.platform import salted_hash
 from ai_effort_ledger.store import files as store_files
 
 _PARAMETERS = ("idle_gap", "minimum_attention", "stale_limit", "headless_prompts",
-               "timesheet_granularity", "language")
+               "timesheet_granularity", "language", "first_day_of_week")
 
 # The person configuration of the tests, written by hand with invented values; the days
 # and the instants are neutral examples.
@@ -88,7 +88,7 @@ provider = "example-provider"
 from = 2026-01-01
 
 [report]
-first_day_of_week = "mon"
+first_day_of_week = "monday"
 """
 
 _REMOVED_PHASE = """\
@@ -304,8 +304,9 @@ class TestConfiguration(unittest.TestCase):
         defaults = configuration.ReportParameters()
         self.assertEqual(
             (defaults.idle_gap, defaults.minimum_attention, defaults.stale_limit,
-             defaults.headless_prompts, defaults.timesheet_granularity, defaults.language),
-            (600, 60, 14400, False, 900, "en"))
+             defaults.headless_prompts, defaults.timesheet_granularity, defaults.language,
+             defaults.first_day_of_week),
+            (600, 60, 14400, False, 900, "en", 1))
         parameters, layers = configuration.resolve_parameters({}, person)
         self.assertEqual(parameters, configuration.ReportParameters())
         self.assertEqual(layers, {name: "default" for name in _PARAMETERS})
@@ -336,6 +337,7 @@ class TestConfiguration(unittest.TestCase):
             "headless_prompts": "option",
             "timesheet_granularity": "default",
             "language": "person",
+            "first_day_of_week": "default",
         })
 
     def test_single_values_are_the_keys_the_file_holds(self) -> None:
@@ -373,7 +375,7 @@ class TestConfiguration(unittest.TestCase):
         self.assertEqual(person.work_items, [])
         self.assertEqual(person.identity_rules, [])
         self.assertEqual(person.category_rules, [])
-        self.assertEqual(person.report, {"first_day_of_week": "mon"})
+        self.assertEqual(person.report, {"first_day_of_week": 1})
 
     def _left_out(self, key: str, path: Path, line: int) -> dict:
         """The warning of one key that the reader leaves out (configuration.md › Format)."""
@@ -487,6 +489,61 @@ class TestConfiguration(unittest.TestCase):
                 path.write_text(text.replace('"fr"', f'"{language}"'), encoding="utf-8")
                 person = configuration.read_person_configuration(folder)
                 self.assertEqual(person.report["language"], language)
+
+    def test_first_day_of_week_reads_a_number_or_the_name_of_a_day(self) -> None:
+        """The key holds the ISO 8601 number of the day, or the name of a day in English or
+        in Italian, whose accent and case do not count; the reader keeps the number
+        (configuration.md › Format; command-line.md › Form)."""
+        cases = (("6", 6), ('"sabato"', 6), ('"Saturday"', 6), ('"lunedì"', 1),
+                 ('"lunedi"', 1), ('"Domenica"', 7))
+        for written, number in cases:
+            with self.subTest(written=written), support.TemporaryFolder() as folder:
+                text = f"{_MINIMAL}\n[report]\nfirst_day_of_week = {written}\n"
+                person = _person(folder, text)
+                self.assertEqual(person.report["first_day_of_week"], number)
+                parameters, layers = configuration.resolve_parameters({}, person)
+                self.assertEqual(parameters.first_day_of_week, number)
+                self.assertEqual(layers["first_day_of_week"], "person")
+
+    def test_a_first_day_of_week_outside_the_week_is_unreadable_at_its_key_line(self) -> None:
+        """A number outside 1 to 7, a text that names no day, and a value of another type
+        make the file unreadable at the line of the key (configuration.md › Format)."""
+        for written in ("0", "8", '"mon"', "true", "6.0", '""'):
+            with self.subTest(written=written), support.TemporaryFolder() as folder:
+                path = folder / "configuration.toml"
+                path.write_text(f"{_MINIMAL}\n[report]\nfirst_day_of_week = {written}\n",
+                                encoding="utf-8")
+                with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                    configuration.read_person_configuration(folder)
+                self.assertEqual(stopped.exception.values, {"path": str(path), "line": 6})
+
+    def test_the_default_is_monday(self) -> None:
+        """The first day of the week is Monday by default, as in ISO 8601 (metrics.md ›
+        Days)."""
+        self.assertEqual(configuration.ReportParameters().first_day_of_week, 1)
+        with support.TemporaryFolder() as folder:
+            person = _person(folder, _MINIMAL)
+        self.assertNotIn("first_day_of_week", person.report)
+        parameters, layers = configuration.resolve_parameters({}, person)
+        self.assertEqual(parameters.first_day_of_week, 1)
+        self.assertEqual(layers["first_day_of_week"], "default")
+
+    def test_parse_first_day_of_week_names_the_fourteen_days(self) -> None:
+        """Each of the seven English and the seven Italian names gives the ISO 8601 number
+        of its day, in any case and with or without its accent; any other text raises
+        ValueError (command-line.md › Form)."""
+        names = (("monday", "lunedì"), ("tuesday", "martedì"), ("wednesday", "mercoledì"),
+                 ("thursday", "giovedì"), ("friday", "venerdì"), ("saturday", "sabato"),
+                 ("sunday", "domenica"))
+        for number, (english, italian) in enumerate(names, start=1):
+            for name in (english, italian, english.upper(), italian.upper(),
+                         italian.replace("ì", "i"), english.capitalize()):
+                with self.subTest(name=name):
+                    self.assertEqual(configuration.parse_first_day_of_week(name), number)
+        for text in ("", "mon", "lun", "1", "7", " monday", "monday ", "mondays",
+                     "montag"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                configuration.parse_first_day_of_week(text)
 
     def test_a_key_of_the_report_table_is_left_out_at_its_key_line(self) -> None:
         """A key of the `[report]` table that the Format section does not name is left

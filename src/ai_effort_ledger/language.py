@@ -23,6 +23,7 @@ HELP_KEYS: frozenset[str] = frozenset({
     "metavar_work_item", "metavar_repository", "metavar_branch", "metavar_tool",
     "metavar_category", "metavar_session", "metavar_duration", "metavar_value",
     "metavar_key", "metavar_version", "metavar_source", "metavar_entry", "metavar_event",
+    "metavar_week_day",
     "help_setup", "help_schedule", "help_schedule_show", "help_schedule_create",
     "help_schedule_remove", "help_ingest", "help_machine", "help_machine_label",
     "help_config", "help_config_show", "help_config_add", "help_sessions", "help_timesheet",
@@ -35,7 +36,8 @@ HELP_KEYS: frozenset[str] = frozenset({
     "help_option_store", "help_option_json", "help_option_language", "help_option_idle_gap",
     "help_option_minimum_attention", "help_option_stale_limit",
     "help_option_headless_prompts", "help_option_timesheet_granularity",
-    "help_option_label", "help_option_schedule", "help_option_native_logs",
+    "help_option_first_day_of_week", "help_option_label", "help_option_schedule",
+    "help_option_native_logs",
     "help_option_time", "help_option_zone", "help_option_from_instant",
     "help_option_from_period", "help_option_from_entry", "help_option_to_instant",
     "help_option_to_day", "help_option_hour", "help_option_id", "help_option_name",
@@ -610,6 +612,7 @@ _HELP: dict[str, dict[str, str]] = {
     "metavar_source": {"en": "source", "it": "sorgente"},
     "metavar_entry": {"en": "entry", "it": "voce"},
     "metavar_event": {"en": "event identifier", "it": "identificativo dell'evento"},
+    "metavar_week_day": {"en": "week day", "it": "giorno della settimana"},
     "help_setup": {
         "en": "prepare the ledger on a machine",
         "it": "preparare il ledger su una macchina",
@@ -766,6 +769,10 @@ _HELP: dict[str, dict[str, str]] = {
     "help_option_timesheet_granularity": {
         "en": "the granularity of the proposal of the timesheet",
         "it": "la granularità della proposta del registro attività",
+    },
+    "help_option_first_day_of_week": {
+        "en": "the first day of the week of the report, such as monday",
+        "it": "il primo giorno della settimana del report, per esempio lunedì",
     },
     "help_option_label": {
         "en": "the label of the machine",

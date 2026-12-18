@@ -591,10 +591,22 @@ class TestHelpTexts(unittest.TestCase):
             "metavar_key": ("key", "chiave"),
             "metavar_entry": ("entry", "voce"),
             "metavar_version": ("version", "versione"),
+            "metavar_week_day": ("week day", "giorno della settimana"),
         }
         for key, (english, italian) in cases.items():
             self.assertEqual(help_text(key, "en"), english, key)
             self.assertEqual(help_text(key, "it"), italian, key)
+
+    def test_the_first_day_of_week_has_its_help_and_its_placeholder(self) -> None:
+        """The option `--first-day-of-week` has its help and its metavar in both languages,
+        and the help names the first day of the week by its glossary term (GLOSSARY ›
+        First day of the week; command-line.md › Form)."""
+        for key in ("help_option_first_day_of_week", "metavar_week_day"):
+            self.assertIn(key, HELP_KEYS)
+        self.assertIn("first day of the week",
+                      help_text("help_option_first_day_of_week", "en"))
+        self.assertIn("primo giorno della settimana",
+                      help_text("help_option_first_day_of_week", "it"))
 
     def test_the_help_of_schedule_names_both_answers(self) -> None:
         """`--schedule yes` creates the scheduled ingestion without asking, and `--schedule

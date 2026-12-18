@@ -11,7 +11,14 @@ from typing import NamedTuple, TypeVar
 from zoneinfo import ZoneInfo
 
 from ..language import LANGUAGES
-from .forms import is_absolute_folder, is_category, is_day, is_hour, is_offset_instant
+from .forms import (
+    is_absolute_folder,
+    is_category,
+    is_day,
+    is_hour,
+    is_offset_instant,
+    parse_first_day_of_week,
+)
 from .values import (
     ConfigurationUnreadable,
     DayStartEntry,
@@ -41,8 +48,7 @@ _SINGLE_KEYS = frozenset({"preferred_remotes", "settle_time", "report"})
 _NAMED_REPORT_KEYS = frozenset({
     "idle_gap", "minimum_attention", "stale_limit", "headless_prompts",
     "timesheet_granularity", "language", "first_day_of_week"})
-"""The keys of the `[report]` table that the Format section names; `first_day_of_week`
-is the one key of the table of a later phase."""
+"""The keys of the `[report]` table that the Format section names."""
 
 _ENTRY_KEYS = {
     "time_zone": frozenset({"zone", "from"}),
@@ -453,9 +459,11 @@ def _report_table(
     """The `[report]` table of the defaults of the report parameters, with the warnings of
     the keys that it left out: a key that the Format section does not name is left out at
     the line of its key. The other keys are checked for the types that the parameters
-    read: a duration for each duration, a flag for `headless_prompts`, and one of
-    `LANGUAGES` for `language`, as the option `--language` takes; a value outside these
-    forms stops the reader at the line of its key."""
+    read: a duration for each duration, a flag for `headless_prompts`, one of `LANGUAGES`
+    for `language`, as the option `--language` takes, and for `first_day_of_week` a whole
+    number from 1 to 7 or the name of a day, as the option `--first-day-of-week` takes,
+    which the table keeps as its number; a value outside these forms stops the reader at
+    the line of its key."""
     table = data.get("report", {})
     if not isinstance(table, dict):
         raise _fault(path, text, "report")
@@ -469,4 +477,22 @@ def _report_table(
     language = table.get("language")
     if language is not None and language not in LANGUAGES:
         raise _fault(path, text, "language")
+    if "first_day_of_week" in table:
+        table["first_day_of_week"] = _first_day_of_week(
+            table["first_day_of_week"], path, text)
     return dict(table), warnings
+
+
+def _first_day_of_week(value: object, path: Path, text: str) -> int:
+    """The ISO 8601 number of the first day of the week of the `[report]` table: a whole
+    number from 1 (Monday) to 7 (Sunday), or a string that names a day in the form of the
+    value of `--first-day-of-week` (configuration.md › Format); any other value makes the
+    file unreadable at the line of the key."""
+    if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 7:
+        return value
+    if isinstance(value, str):
+        try:
+            return parse_first_day_of_week(value)
+        except ValueError:
+            pass
+    raise _fault(path, text, "first_day_of_week")

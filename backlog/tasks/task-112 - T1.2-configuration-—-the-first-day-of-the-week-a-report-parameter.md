@@ -1,9 +1,10 @@
 ---
 id: TASK-112
 title: 'T1.2: configuration — the first day of the week, a report parameter'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:35'
+updated_date: '2026-12-18 22:18'
 labels: []
 milestone: m-11
 dependencies:
@@ -63,3 +64,9 @@ Execute Task T1.2 of `docs/plans/phase-2-implementation.md` (Milestone 1); the t
 - [ ] #2 The items of its Covers line hold, each proved by the tests or the checks that the task names: behaviours A2a-02, A2b-01, A2c-07; debt Q-44; criteria C9
 - [ ] #3 The full suite and `python -I tests/style.py` pass, and the reviewer compared the task with the sections of its Spec line
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Landed on feat-phase-2-implementation by the commit 'Task T1.2: ...' (squash of 1 commit(s)). Review: APPROVED round 1, 0 findings (Python 3.11 and 3.13 on the help files). After the merge: suite 1229 tests OK; style exit 0.
+<!-- SECTION:NOTES:END -->

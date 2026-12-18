@@ -413,7 +413,7 @@ class ReportRecordTests(unittest.TestCase):
         a configuration error is carried as produced, its values unchanged."""
         record = reports.report_record(
             ReportParameters(idle_gap=300, stale_limit=7200, headless_prompts=True,
-                             timesheet_granularity=1800, language="it"),
+                             timesheet_granularity=1800, language="it", first_day_of_week=6),
             _person(),
             _selection(),
             [_CONFLICT],
@@ -427,7 +427,8 @@ class ReportRecordTests(unittest.TestCase):
         self.assertEqual(record["tzdata"], "2026a")
         self.assertEqual(record["parameters"], {
             "idle_gap": 300, "minimum_attention": 60, "stale_limit": 7200,
-            "headless_prompts": True, "timesheet_granularity": 1800, "language": "it"})
+            "headless_prompts": True, "timesheet_granularity": 1800, "language": "it",
+            "first_day_of_week": 6})
         self.assertEqual(record["identity_rules"], [{
             "project": _ALPHA, "repository": _ALPHA, "folder": "D:\\Work\\Product\\alpha",
             "branch": "main", "from": "2026-06-01", "to": "2026-06-30"}])
@@ -1494,6 +1495,17 @@ class FrozenReportTests(unittest.TestCase):
         self.assertEqual(figure_rows, [])
         self.assertEqual(changed, [
             {"path": "parameters.idle_gap", "frozen": 600, "now": 300}])
+
+    def test_changed_compares_only_the_members_both_records_hold(self) -> None:
+        """The record of a frozen report of 0.1.1 holds no first day of the week; a record
+        of now that holds it shows no row for it, and a member that both records hold keeps
+        its row (command-line.md › Frozen reports)."""
+        old = {"parameters": {"idle_gap": 600}, "identity_rules": [], "category_rules": [],
+               "dated_facts": {"time_zones": [], "day_starts": []}}
+        now = {"parameters": {"idle_gap": 300, "first_day_of_week": 1}, "identity_rules": [],
+               "category_rules": [], "dated_facts": {"time_zones": [], "day_starts": []}}
+        rows = reports.differences({"record": old}, {"record": now})[1]
+        self.assertEqual(rows, [{"path": "parameters.idle_gap", "frozen": 600, "now": 300}])
 
     def test_changed_shows_the_version_and_leaves_out_the_language(self) -> None:
         """`changed` holds the row of the version of the ledger, `ledger`, when the two

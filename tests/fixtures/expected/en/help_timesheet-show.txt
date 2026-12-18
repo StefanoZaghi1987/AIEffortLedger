@@ -1,7 +1,8 @@
 usage: ai-effort-ledger timesheet show [--store FOLDER] [--json] [--language {en,it}] [-h]
                                        [--idle-gap DURATION] [--minimum-attention DURATION]
                                        [--stale-limit DURATION] [--headless-prompts {yes,no}]
-                                       [--timesheet-granularity DURATION] DAY
+                                       [--timesheet-granularity DURATION]
+                                       [--first-day-of-week WEEK DAY] DAY
 
 show the timesheet proposal or the timesheet entries of a day
 
@@ -18,3 +19,4 @@ options:
   --stale-limit DURATION            the stale limit of the figures
   --headless-prompts {yes,no}       whether the figures count headless prompts as human signals
   --timesheet-granularity DURATION  the granularity of the proposal of the timesheet
+  --first-day-of-week WEEK DAY      the first day of the week of the report, such as monday

@@ -5,6 +5,7 @@ stale_limit 4:00 default
 headless_prompts false default
 timesheet_granularity 0:15 default
 language en default
+first_day_of_week 1 default
 settle_time 4:00 default
 preferred_remotes ["origin"] default
 Entries

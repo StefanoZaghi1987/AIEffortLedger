@@ -2,7 +2,8 @@ uso: ai-effort-ledger timesheet confirm [--store CARTELLA] [--json] [--language 
                                         [--total DURATA] [--set VALORE] [--note TESTO]
                                         [--idle-gap DURATA] [--minimum-attention DURATA]
                                         [--stale-limit DURATA] [--headless-prompts {yes,no}]
-                                        [--timesheet-granularity DURATA] GIORNO
+                                        [--timesheet-granularity DURATA]
+                                        [--first-day-of-week GIORNO DELLA SETTIMANA] GIORNO
 
 scrivere una conferma del registro attività di un giorno
 
@@ -10,16 +11,22 @@ argomenti:
   GIORNO
 
 opzioni:
-  --store CARTELLA                usare un'altra cartella dell'archivio solo per questo comando
-  --json                          scrivere il risultato come un documento JSON
-  --language {en,it}              la lingua dell'output
-  -h, --help                      mostra questo aiuto ed esce
-  --total DURATA                  il tempo persona totale del giorno
-  --set VALORE                    il valore di una voce del registro attività, come
-                                  progetto=valore
-  --note TESTO                    una nota per l'evento o per il report
-  --idle-gap DURATA               la soglia di inattività delle figure, per esempio 10min
-  --minimum-attention DURATA      l'attenzione minima delle figure
-  --stale-limit DURATA            il limite di stallo delle figure
-  --headless-prompts {yes,no}     se le figure contano i prompt headless come segnali umani
-  --timesheet-granularity DURATA  la granularità della proposta del registro attività
+  --store CARTELLA                          usare un'altra cartella dell'archivio solo per
+                                            questo comando
+  --json                                    scrivere il risultato come un documento JSON
+  --language {en,it}                        la lingua dell'output
+  -h, --help                                mostra questo aiuto ed esce
+  --total DURATA                            il tempo persona totale del giorno
+  --set VALORE                              il valore di una voce del registro attività, come
+                                            progetto=valore
+  --note TESTO                              una nota per l'evento o per il report
+  --idle-gap DURATA                         la soglia di inattività delle figure, per esempio
+                                            10min
+  --minimum-attention DURATA                l'attenzione minima delle figure
+  --stale-limit DURATA                      il limite di stallo delle figure
+  --headless-prompts {yes,no}               se le figure contano i prompt headless come segnali
+                                            umani
+  --timesheet-granularity DURATA            la granularità della proposta del registro attività
+  --first-day-of-week GIORNO DELLA SETTIMANA
+                                            il primo giorno della settimana del report, per
+                                            esempio lunedì
