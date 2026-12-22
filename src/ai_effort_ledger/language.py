@@ -84,6 +84,7 @@ WARNING_CODES: frozenset[str] = frozenset({
     "ambiguous_session_folder",
     "session_copies_differ",
     "configuration_entry_unknown",
+    "model_without_provider",
 })
 
 CONFIGURATION_ERROR_CODES: frozenset[str] = frozenset({
@@ -324,6 +325,12 @@ _TEXTS: dict[str, dict[str, str]] = {
         "it": "La configurazione personale {file} contiene alla riga {line} la chiave {key}, che"
               " questa versione non conosce o che la sua voce non accetta; la chiave resta fuori"
               " e le altre chiavi si applicano.",
+    },
+    "model_without_provider": {
+        "en": "The provider table gives no provider for the model {model} on a day of its use;"
+              " the cost of its outputs of that day is unknown.",
+        "it": "La tabella dei fornitori non dà nessun fornitore al modello {model} in un giorno"
+              " del suo uso; il costo dei suoi output di quel giorno non è noto.",
     },
     "lock_unavailable": {
         "en": "The lock of the store is not available: another process holds {path}.",

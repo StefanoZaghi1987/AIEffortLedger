@@ -306,17 +306,18 @@ week, such as `2026-W01`. The rule applies to the whole report.
 ## Cost
 
 Cost is computed from Phase 2. List-price cost uses the token usage, the request counts, and the price factors of each
-agent output with the price table valid on its date, keyed by provider and model identifier (ADR 0007, ADR 0024). The
-price table is layered: the shipped rows are its first layer, and a price, or the multiplier of one value of a price
-factor, of a row of the person wins over the one of the shipped row with the same provider, model, `input_length_above`,
-and token category, request type, or value of a price factor, in the interval in which the row of the person is valid
-and when it has the currency of the shipped row; a row of the person in another currency replaces the whole shipped row
-while it is valid ([configuration.md](configuration.md) › Format). The provider of a model comes from the provider table
-by its exact identifier; the table follows the same layers, because the native log of a session names the model, not the
-provider (ADR 0007). A token category, a request type, or a value of a price factor without a price makes the cost
-unknown, never zero and never a guess; a token category with a count of 0 needs no price; the report warns
-`model_without_price` for every model in use with no valid price and `model_without_provider` for every model identifier
-with no provider. A model with no provider has no valid price, so the report gives both warnings for it.
+agent output with the price table valid on the local day of the output, keyed by provider and model identifier (ADR
+0007, ADR 0024). The price table is layered: the shipped rows are its first layer, and a price, or the multiplier of one
+value of a price factor, of a row of the person wins over the one of the shipped row with the same provider, model,
+`input_length_above`, and token category, request type, or value of a price factor, in the interval in which the row of
+the person is valid and when it has the currency of the shipped row; a row of the person in another currency replaces
+the whole shipped row while it is valid ([configuration.md](configuration.md) › Format). The provider of a model comes
+from the provider table valid on that local day, by its exact identifier; the table follows the same layers, because the
+native log of a session names the model, not the provider (ADR 0007). A token category, a request type, or a value of a
+price factor without a price makes the cost unknown, never zero and never a guess; a token category with a count of 0
+needs no price; the report warns `model_without_price` for every model in use with no valid price and
+`model_without_provider` for every model identifier with no provider. A model with no provider has no valid price, so
+the report gives both warnings for it.
 
 A row of the price table holds, for one provider and one model from a local date, the price of each token category per
 million tokens, the price of each request type per request, and a price multiplier for each value of a price factor that
@@ -326,8 +327,8 @@ other; plus the sum, over its request types, of the count times the price of the
 counts as absent. A value of a price factor without a multiplier in the row is a value without a price, so the shipped
 rows give the multiplier 1 to each value that does not change the price, such as `standard`. A row can also hold a
 threshold of input length: an agent output whose input length is above the threshold of one or more rows of its provider
-and model that are valid on its date takes the row with the highest of those thresholds, and any other output takes the
-row without one. A row with a threshold prices alone: a token category, a request type, or a value of a price factor
+and model that are valid on its local day takes the row with the highest of those thresholds, and any other output takes
+the row without one. A row with a threshold prices alone: a token category, a request type, or a value of a price factor
 that it does not price has no price, also when the row without a threshold prices it. Declared token usage with a model
 is priced by the row without a threshold, without request counts and price factors, valid on the local day of the part:
 the day of its `timestamp` when it has no interval, and the local day of each part of its interval when it has one.

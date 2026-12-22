@@ -76,6 +76,14 @@ class TestLanguage(unittest.TestCase):
                          {"frozen_other_machine_with_label": "frozen_other_machine"})
         self.assertTrue(set(TEXT_VARIANTS.values()) <= STOP_CODES)
 
+    def test_the_texts_of_the_cost_warnings_name_their_values(self) -> None:
+        """A warning of a cost names the model in both languages (command-line.md › JSON
+        documents)."""
+        for code, names in (("model_without_provider", {"model"}),):
+            for language in LANGUAGES:
+                with self.subTest(code=code, language=language):
+                    self.assertEqual(_placeholders(_TEXTS[code][language]), names)
+
     def test_codes_are_the_table_of_the_spec(self) -> None:
         self.assertEqual(
             WARNING_CODES,
@@ -96,6 +104,7 @@ class TestLanguage(unittest.TestCase):
                 "lost_events",
                 "machine_label_unreadable",
                 "manual_entry_overlap",
+                "model_without_provider",
                 "multi_tool_result_permission",
                 "native_log_gone",
                 "newer_schema_version",

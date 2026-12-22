@@ -1,9 +1,10 @@
 ---
 id: TASK-121
 title: 'T1.8: cost — the module, and the layered provider table'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:37'
+updated_date: '2026-12-22 20:52'
 labels: []
 milestone: m-11
 dependencies:
