@@ -1,6 +1,6 @@
 # State: cost-tables
 
-Updated: 2026-12-22 21:52 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
+Updated: 2026-12-22 21:56 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
 Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 
 **Run:** open
@@ -8,7 +8,7 @@ Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 This file says where the run is **now**. Overwrite it. Git keeps the history. If it disagrees with the code or the
 checks, trust them and correct this file.
 
-**Last verified commit:** `bd0494f` · **Next step:** build T1.8
+**Last verified commit:** `21fe944` · **Next step:** build T1.9
 
 ## Units
 
@@ -17,8 +17,8 @@ States: not started, in progress, blocked, failed, done. "Done" needs a check re
 | Unit | State | Check result, commit, and review if asked | Worker |
 |---|---|---|---|
 | T1.4 | done | full suite: 1247 tests OK; static check 0; `bd0494f`; review: 1 finding, fixed | |
-| T1.8 | in progress | from `bd0494f` | |
-| T1.9 | not started | | |
+| T1.8 | done | full suite: 1254 tests OK; static check 0; review: no finding; `21fe944` | |
+| T1.9 | in progress | from `21fe944` | |
 | T1.10 | not started | | |
 
 ## Decisions to confirm
