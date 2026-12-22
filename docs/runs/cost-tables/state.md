@@ -1,6 +1,6 @@
 # State: cost-tables
 
-Updated: 2026-12-22 21:45 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
+Updated: 2026-12-22 21:52 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
 Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 
 **Run:** open
@@ -8,7 +8,7 @@ Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 This file says where the run is **now**. Overwrite it. Git keeps the history. If it disagrees with the code or the
 checks, trust them and correct this file.
 
-**Last verified commit:** `5eb7e29` (1235 tests OK, static check 0) · **Next step:** build T1.4
+**Last verified commit:** `bd0494f` · **Next step:** build T1.8
 
 ## Units
 
@@ -16,14 +16,17 @@ States: not started, in progress, blocked, failed, done. "Done" needs a check re
 
 | Unit | State | Check result, commit, and review if asked | Worker |
 |---|---|---|---|
-| T1.4 | not started | | |
-| T1.8 | not started | | |
+| T1.4 | done | full suite: 1247 tests OK; static check 0; `bd0494f`; review: 1 finding, fixed | |
+| T1.8 | in progress | from `bd0494f` | |
 | T1.9 | not started | | |
 | T1.10 | not started | | |
 
 ## Decisions to confirm
 
-None so far.
+| Decision | Reason | If it is wrong |
+|---|---|---|
+| T1.4: a price row whose only table is empty, such as `tokens = {}`, is accepted | The specification asks for "at least one of" the tables and says nothing on an empty one | One condition in `_price`, and one test |
+| T1.4: `config show` does not list the price and provider rows yet | The plan gives this to T3.1 and T3.2, although a global constraint asks it of the task that adds the entry | `_entries` of `cli/store_actions.py` |
 
 ## Open questions
 
