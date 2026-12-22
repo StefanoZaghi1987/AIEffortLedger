@@ -11,8 +11,8 @@ space for `T`, the seconds of a local time — follows the version of the interp
 no document, so no reader takes its verdict on a person's text.
 
 The values of an entry that the reader and the command line check alike live here too: a
-tool category, an absolute folder, a range of days, and the first day of the week
-(configuration.md › Format, › Matching, › Writes).
+tool category, an absolute folder, a range of days, the first day of the week, a
+currency, a decimal, and a whole number (configuration.md › Format, › Matching, › Writes).
 """
 
 import re
@@ -26,6 +26,13 @@ _OFFSET_INSTANT = re.compile(
 _HOUR = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 _MONTH = re.compile(r"[0-9]{4}-(?:0[1-9]|1[0-2])")
 _DRIVE_FOLDER = re.compile(r"[A-Za-z]:[/\\]")
+_WHOLE_NUMBER = re.compile(r"[0-9]+")
+
+# The forms of `events.DECIMAL_TEXT` and `events.CURRENCY_TEXT`, copied, because
+# `configuration` does not depend on `events`; a table that the tests of both modules read
+# keeps the copies equal to the originals.
+_DECIMAL = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+_CURRENCY = re.compile(r"[A-Z]{3}")
 
 TOOL_CATEGORIES: frozenset[str] = frozenset(
     {"edit", "execute", "read", "search", "web", "delegate", "decide", "other"})
@@ -101,6 +108,23 @@ def is_month(text: str) -> bool:
 def is_category(value: str) -> bool:
     """Whether the value is one of the eight tool categories of the event schema."""
     return value in TOOL_CATEGORIES
+
+
+def is_currency(text: str) -> bool:
+    """Whether the text has the form of a currency: three capital letters `A`–`Z`
+    (command-line.md › Form)."""
+    return _CURRENCY.fullmatch(text) is not None
+
+
+def is_decimal(text: str) -> bool:
+    """Whether the text is a decimal: digits with an optional `.` and more digits, of any
+    number (command-line.md › Form)."""
+    return _DECIMAL.fullmatch(text) is not None
+
+
+def is_whole_number(text: str) -> bool:
+    """Whether the text is a whole number: one or more digits alone."""
+    return _WHOLE_NUMBER.fullmatch(text) is not None
 
 
 def is_absolute_folder(folder: str) -> bool:

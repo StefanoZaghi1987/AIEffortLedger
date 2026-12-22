@@ -650,6 +650,18 @@ def cells(text: str) -> list[list[str]]:
             for line in text.split("\n")]
 
 
+CURRENCY_TEXTS: tuple[tuple[str, bool], ...] = (
+    ("USD", True), ("EUR", True), ("usd", False), ("US", False), ("USDX", False))
+"""Texts with the one verdict that every check of a currency gives them: `events` and
+`configuration` hold the form apart, and the tests of both read this table."""
+
+DECIMAL_TEXTS: tuple[tuple[str, bool], ...] = (
+    ("0", True), ("12.50", True), ("20.123456789", True), (".5", False), ("1e3", False),
+    ("\u0661\u0662", False))
+"""Texts with the one verdict that every check of a decimal gives them, as
+`CURRENCY_TEXTS`; the last text holds two digits outside ASCII."""
+
+
 class FormText(NamedTuple):
     """One text of the shared table of the forms, with the verdict of each form: whether
     the text is a day `YYYY-MM-DD`, a local instant `YYYY-MM-DDTHH:MM`, an RFC 3339

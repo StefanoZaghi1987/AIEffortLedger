@@ -1,9 +1,10 @@
 ---
 id: TASK-114
 title: 'T1.4: configuration — the readers of [[price]] and [[model_provider]]'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:36'
+updated_date: '2026-12-22 20:44'
 labels: []
 milestone: m-11
 dependencies:

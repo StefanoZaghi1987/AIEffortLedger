@@ -14,9 +14,12 @@ from ..language import LANGUAGES
 from .forms import (
     is_absolute_folder,
     is_category,
+    is_currency,
     is_day,
+    is_decimal,
     is_hour,
     is_offset_instant,
+    is_whole_number,
     parse_first_day_of_week,
 )
 from .values import (
@@ -37,7 +40,7 @@ PERSON_FILE = "configuration.toml"
 DEFAULT_SETTLE_TIME = 14400
 """The settle time of a person who names none: 4 hours (GLOSSARY › Settle time)."""
 
-_LATER_PHASE = frozenset({"label_key", "cost_source", "price", "model_provider"})
+_LATER_PHASE = frozenset({"label_key", "cost_source"})
 """The entries that the Format section of configuration.md names for a later phase:
 valid in any version of the ledger, with no effect before their phase."""
 
@@ -57,6 +60,9 @@ _ENTRY_KEYS = {
     "work_item": frozenset({"project", "id", "name"}),
     "identity_rule": frozenset({"repository", "folder", "branch", "from", "to", "project"}),
     "category_rule": frozenset({"tool", "category"}),
+    "price": frozenset({"provider", "model", "currency", "from", "input_length_above",
+                        "tokens", "requests", "price_factors"}),
+    "model_provider": frozenset({"model", "provider", "from"}),
 }
 """The keys that the Keys column of the Format section names for each entry the reader
 reads, by the name of the entry: the reader of an entry leaves out every other key of it.
@@ -114,17 +120,52 @@ class CategoryRule(NamedTuple):
     line: int
 
 
+class PriceRow(NamedTuple):
+    """The prices of one model of a provider, valid from a local day (ADR 0028).
+
+    `first` is the `from` key of the entry (`from` is a Python keyword). The prices are the
+    decimal texts of the file: `tokens` per million tokens of each token category,
+    `requests` per request of each request type, and `price_factors` the price multiplier
+    of each value of each price factor; a table that the entry does not hold is empty. With
+    `input_length_above`, the row applies only to an agent output whose input length is
+    above it.
+    """
+
+    provider: str
+    model: str
+    currency: str
+    first: date
+    input_length_above: int | None
+    tokens: dict[str, str]
+    requests: dict[str, str]
+    price_factors: dict[str, dict[str, str]]
+    line: int
+
+
+class ProviderRow(NamedTuple):
+    """The provider that serves a model identifier, valid from a local day: `first` is the
+    `from` key of the entry (`from` is a Python keyword)."""
+
+    model: str
+    provider: str
+    first: date
+    line: int
+
+
 class PersonConfiguration(NamedTuple):
     """The settings and rules that the person owns: the dated facts of the time zones and
     of the day start hours, the names of projects and work items, the identity rules and
-    the category rules, and the single values (configuration.md › Layers).
+    the category rules, the single values, and the price rows and the provider rows of the
+    person (configuration.md › Layers).
 
     `single_values` names the single values that the file holds; a value that the file
     does not hold is the default of the ledger (configuration.md › Order), so a command
     shows the layer of each single value without reading the file again. `warnings` holds
     one `configuration_entry_unknown` for each key that the reader left out, in the order
-    of the lines of the file; a tuple, because the default of a NamedTuple is shared by
-    every instance built without it.
+    of the lines of the file. `prices` and `providers` hold their rows in the order of the
+    file; two rows of one key and one start are no error of the reader, but of the command
+    that needs the list (configuration.md › Format). The three are tuples, because the
+    default of a NamedTuple is shared by every instance built without it.
     """
 
     time_zones: list[TimeZoneEntry]
@@ -138,6 +179,8 @@ class PersonConfiguration(NamedTuple):
     report: dict[str, object]
     single_values: frozenset[str] = frozenset()
     warnings: tuple[dict, ...] = ()
+    prices: tuple[PriceRow, ...] = ()
+    providers: tuple[ProviderRow, ...] = ()
 
 
 def read_person_configuration(store_folder: Path) -> PersonConfiguration:
@@ -175,6 +218,8 @@ def read_person_configuration(store_folder: Path) -> PersonConfiguration:
     work_items = read("work_item", _work_item)
     identity_rules = read("identity_rule", _identity_rule)
     category_rules = read("category_rule", _category_rule)
+    prices = read("price", _price)
+    providers = read("model_provider", _provider)
     preferred_remotes = _preferred_remotes(data, path, text)
     settle_time = _settle_time(data, path, text)
     report, left_out = _report_table(data, path, text)
@@ -191,6 +236,8 @@ def read_person_configuration(store_folder: Path) -> PersonConfiguration:
         report=report,
         single_values=frozenset(data) & _SINGLE_KEYS,
         warnings=tuple(sorted(warnings, key=lambda warning: warning["values"]["line"])),
+        prices=tuple(prices),
+        providers=tuple(providers),
     )
 
 
@@ -425,6 +472,98 @@ def _category_rule(entry: dict[str, object], path: Path, line: int) -> CategoryR
     if not is_category(category):
         raise ConfigurationUnreadable(path, line)
     return CategoryRule(_text(entry, "tool", path, line), category, line)
+
+
+def _price(entry: dict[str, object], path: Path, line: int) -> PriceRow:
+    """One price row, with at least one of its three tables (configuration.md › Format).
+    The keys inside the tables are names of token categories, request types, price factors,
+    and their values, so any key is accepted; their values are decimal text."""
+    if not any(key in entry for key in ("tokens", "requests", "price_factors")):
+        raise ConfigurationUnreadable(path, line)
+    currency = _text(entry, "currency", path, line)
+    if not is_currency(currency):
+        raise ConfigurationUnreadable(path, line)
+    factors = _table(entry.get("price_factors", {}), path, line)
+    return PriceRow(
+        provider=_text(entry, "provider", path, line),
+        model=_text(entry, "model", path, line),
+        currency=currency,
+        first=_day(entry, "from", path, line),
+        input_length_above=_optional_whole_number(entry, "input_length_above", path, line),
+        tokens=_decimals(entry.get("tokens", {}), path, line),
+        requests=_decimals(entry.get("requests", {}), path, line),
+        price_factors={factor: _decimals(multipliers, path, line)
+                       for factor, multipliers in factors.items()},
+        line=line,
+    )
+
+
+def _table(value: object, path: Path, line: int) -> dict[str, object]:
+    """The inline table that the value is."""
+    if isinstance(value, dict):
+        return value
+    raise ConfigurationUnreadable(path, line)
+
+
+def _decimals(value: object, path: Path, line: int) -> dict[str, str]:
+    """The decimal texts of an inline table, by their names."""
+    texts: dict[str, str] = {}
+    for name, text in _table(value, path, line).items():
+        if not (isinstance(text, str) and is_decimal(text)):
+            raise ConfigurationUnreadable(path, line)
+        texts[name] = text
+    return texts
+
+
+def _optional_whole_number(
+    entry: dict[str, object], key: str, path: Path, line: int,
+) -> int | None:
+    """The whole number that the key holds, a TOML integer or a basic string of digits, or
+    None when the key is absent."""
+    value = entry.get(key)
+    if value is None:
+        return None
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    if isinstance(value, str) and is_whole_number(value):
+        try:
+            return int(value)
+        except ValueError:   # more digits than Python converts
+            pass
+    raise ConfigurationUnreadable(path, line)
+
+
+def _price_key(row: PriceRow) -> tuple[str, str, int | None, date]:
+    """What two price rows of one dated list may not share: the key of the row and its
+    first day (configuration.md › Format)."""
+    return row.provider, row.model, row.input_length_above, row.first
+
+
+def _describe_price(row: PriceRow) -> str:
+    """The text that names one price row."""
+    above = "" if row.input_length_above is None else f" above {row.input_length_above}"
+    return (f"price {row.provider} {row.model} {row.currency}{above}"
+            f" from {row.first.isoformat()}")
+
+
+def _provider(entry: dict[str, object], path: Path, line: int) -> ProviderRow:
+    """One provider row: a model identifier, the provider that serves it, and a day."""
+    return ProviderRow(
+        _text(entry, "model", path, line),
+        _text(entry, "provider", path, line),
+        _day(entry, "from", path, line),
+        line,
+    )
+
+
+def _provider_key(row: ProviderRow) -> tuple[str, date]:
+    """What two provider rows of one dated list may not share, as `_price_key`."""
+    return row.model, row.first
+
+
+def _describe_provider(row: ProviderRow) -> str:
+    """The text that names one provider row."""
+    return f"model_provider {row.model} {row.provider} from {row.first.isoformat()}"
 
 
 def _preferred_remotes(data: dict[str, object], path: Path, text: str) -> list[str]:

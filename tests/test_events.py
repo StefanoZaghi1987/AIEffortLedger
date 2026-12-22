@@ -37,6 +37,14 @@ class TestEvents(unittest.TestCase):
     """The values, the encoding, the keys, and the events that a command writes act as the schema
     says."""
 
+    def test_currency_and_decimal_texts_have_the_verdict_of_the_shared_tables(self) -> None:
+        for text, accepted in support.CURRENCY_TEXTS:
+            with self.subTest(currency=text):
+                self.assertEqual(events.CURRENCY_TEXT.fullmatch(text) is not None, accepted)
+        for text, accepted in support.DECIMAL_TEXTS:
+            with self.subTest(decimal=text):
+                self.assertEqual(events.DECIMAL_TEXT.fullmatch(text) is not None, accepted)
+
     def test_instant_reads_back_equal(self) -> None:
         self.assertEqual(events.format_instant(support.utc("2026-11-19T08:30:00.125")),
                          "2026-11-19T08:30:00.125Z")

@@ -11,6 +11,7 @@ from unittest import mock
 import support
 from ai_effort_ledger import configuration, events
 from ai_effort_ledger.configuration import forms, values, writes
+from ai_effort_ledger.configuration import person as person_file
 from ai_effort_ledger.platform import salted_hash
 from ai_effort_ledger.store import files as store_files
 
@@ -81,6 +82,10 @@ type = "subscription"
 provider = "example-provider"
 model = "example-model"
 currency = "EUR"
+from = 2026-01-01
+tokens = { input = "4" }
+requests = { web_search = "0.01" }
+price_factors = { speed = { fast = "2" } }
 
 [[model_provider]]
 model = "example-model"
@@ -194,6 +199,24 @@ def _person(folder: Path, text: str) -> configuration.PersonConfiguration:
     """Write the person configuration text into the store folder and read it back."""
     (folder / "configuration.toml").write_text(text, encoding="utf-8")
     return configuration.read_person_configuration(folder)
+
+
+_PROVIDER_ROW = """\
+[[model_provider]]
+model = "model-a"
+provider = "provider-a.example"
+from = 2026-12-01
+"""
+
+
+def _price(**changed: str | None) -> str:
+    """The text of a price row with one table, each given key with the TOML value given,
+    or without the key when the value is None."""
+    held: dict[str, str | None] = {
+        "provider": '"provider-a.example"', "model": '"model-a"', "currency": '"EUR"',
+        "from": "2026-12-01", "tokens": '{ input = "4" }'} | changed
+    lines = [f"{key} = {value}\n" for key, value in held.items() if value is not None]
+    return "[[price]]\n" + "".join(lines)
 
 
 class TestConfiguration(unittest.TestCase):
@@ -678,6 +701,141 @@ class TestConfiguration(unittest.TestCase):
         with support.TemporaryFolder() as folder:
             person = _person(folder, _LATER_PHASES)
         self.assertEqual(person.warnings, ())
+
+    def test_price_rows_read_with_their_tables(self) -> None:
+        """A price row reads with its three tables as the texts of the file, any number of
+        decimals included (configuration.md › Format)."""
+        text = (
+            "[[price]]\n"
+            'provider = "provider-a.example"\n'
+            'model = "model-a"\n'
+            'currency = "USD"\n'
+            "from = 2026-12-01\n"
+            "input_length_above = 200000\n"
+            'tokens = { input = "4", output = "20.123456789" }\n'
+            'requests = { web_search = "0.01" }\n'
+            'price_factors = { speed = { fast = "2", standard = "1" } }\n'
+        )
+        with support.TemporaryFolder() as folder:
+            person = _person(folder, _MINIMAL + "\n" + text)
+        self.assertEqual(person.prices, (configuration.PriceRow(
+            provider="provider-a.example", model="model-a", currency="USD",
+            first=date(2026, 12, 1), input_length_above=200000,
+            tokens={"input": "4", "output": "20.123456789"},
+            requests={"web_search": "0.01"},
+            price_factors={"speed": {"fast": "2", "standard": "1"}}, line=5),))
+        self.assertEqual(person.warnings, ())
+
+    def test_a_row_written_as_config_add_writes_it_reads_the_same(self) -> None:
+        """The day and the whole number of a price row are TOML values or basic strings,
+        the same row to the reader (configuration.md › Format)."""
+        rows = []
+        for first, above in (("2026-12-01", "200000"), ('"2026-12-01"', '"200000"')):
+            with support.TemporaryFolder() as folder:
+                rows.append(_person(folder, _price(**{
+                    "from": first, "input_length_above": above})).prices)
+        self.assertEqual(rows[0], rows[1])
+        self.assertEqual((rows[0][0].first, rows[0][0].input_length_above),
+                         (date(2026, 12, 1), 200000))
+
+    def test_an_absent_key_of_a_price_row_reads_empty(self) -> None:
+        """A price row needs one of its three tables; the others read as empty, and a row
+        without a threshold holds None."""
+        with support.TemporaryFolder() as folder:
+            row = _person(folder, _price()).prices[0]
+        self.assertEqual((row.input_length_above, row.tokens, row.requests, row.price_factors),
+                         (None, {"input": "4"}, {}, {}))
+
+    def test_a_price_row_without_a_table_is_unreadable(self) -> None:
+        """An entry with none of its three tables is without a key that it needs."""
+        self._unreadable_entry(_price(tokens=None))
+
+    def test_a_price_row_with_a_value_of_a_wrong_form_is_unreadable(self) -> None:
+        """A value of the wrong form, and an entry without a key that it needs, make the
+        file unreadable at the line of the entry (configuration.md › Format)."""
+        cases = (
+            ("currency", '"usd"'), ("currency", None),
+            ("tokens", "{ input = 4 }"), ("tokens", '{ input = "-4" }'), ("tokens", '"4"'),
+            ("requests", '{ web_search = "x" }'),
+            ("price_factors", '{ speed = "2" }'),
+            ("price_factors", "{ speed = { fast = 2 } }"),
+            ("input_length_above", '"200000.5"'), ("input_length_above", "200000.5"),
+            ("input_length_above", "-1"), ("input_length_above", "true"),
+            ("input_length_above", f'"{"1" * 5000}"'),
+            ("from", '"2026-13-01"'), ("from", None),
+            ("model", '""'), ("provider", '""'), ("provider", None),
+        )
+        for key, value in cases:
+            with self.subTest(key=key, value=value):
+                self._unreadable_entry(_price(**{key: value}))
+
+    def test_provider_rows_read(self) -> None:
+        """A provider row gives the provider of a model from a local day."""
+        with support.TemporaryFolder() as folder:
+            person = _person(folder, _MINIMAL + "\n" + _PROVIDER_ROW)
+        self.assertEqual(person.providers, (configuration.ProviderRow(
+            "model-a", "provider-a.example", date(2026, 12, 1), 5),))
+        self.assertEqual(person.warnings, ())
+
+    def test_a_provider_row_with_a_wrong_or_absent_value_is_unreadable(self) -> None:
+        for old, new in (('"model-a"', '""'), ('provider = "provider-a.example"\n', ""),
+                         ("2026-12-01", '"2026-12"')):
+            with self.subTest(new=new):
+                self._unreadable_entry(_PROVIDER_ROW.replace(old, new))
+
+    def test_the_price_and_provider_readers_leave_out_an_unknown_key(self) -> None:
+        """A key that the Format table does not name for a price or a provider row is left
+        out with its warning; the keys inside the three tables of a price are never
+        unknown (ADR 0030)."""
+        price = _price(tokens='{ any_category = "4" }',
+                       price_factors='{ any_factor = { any_value = "2" } }')
+        for field, text in (("prices", price), ("providers", _PROVIDER_ROW)):
+            with self.subTest(entry=field), support.TemporaryFolder() as folder:
+                person = _person(folder, text + 'extra = "x"\n')
+                self.assertEqual(person.warnings, (
+                    self._left_out("extra", folder / "configuration.toml", 1),))
+                self.assertEqual(len(getattr(person, field)), 1)
+
+    def test_two_rows_of_one_key_and_one_start_are_a_dated_fact_conflict(self) -> None:
+        """The key of a price row is its provider, model, and threshold, and that of a
+        provider row its model; two rows of one key from one day give the texts of the
+        two (configuration.md › Format)."""
+        price = _price(currency='"USD"')
+        with support.TemporaryFolder() as folder:
+            rows = _person(folder, "\n".join((
+                price, _price(currency='"EUR"'), _PROVIDER_ROW,
+                _PROVIDER_ROW.replace("provider-a", "provider-b"))))
+        self.assertEqual(
+            configuration.dated_fact_conflict(
+                rows.prices, person_file._price_key, person_file._describe_price),
+            ("price provider-a.example model-a USD from 2026-12-01",
+             "price provider-a.example model-a EUR from 2026-12-01"))
+        self.assertEqual(
+            configuration.dated_fact_conflict(
+                rows.providers, person_file._provider_key, person_file._describe_provider),
+            ("model_provider model-a provider-a.example from 2026-12-01",
+             "model_provider model-a provider-b.example from 2026-12-01"))
+        apart = "\n".join((
+            price, _price(input_length_above="200000"), _price(**{"from": "2026-12-02"}),
+            _price(model='"model-b"'), _price(provider='"provider-b.example"'),
+            _PROVIDER_ROW, _PROVIDER_ROW.replace("12-01", "12-02"),
+            _PROVIDER_ROW.replace("model-a", "model-b")))
+        with support.TemporaryFolder() as folder:
+            rows = _person(folder, apart)
+        self.assertIsNone(configuration.dated_fact_conflict(
+            rows.prices, person_file._price_key, person_file._describe_price))
+        self.assertIsNone(configuration.dated_fact_conflict(
+            rows.providers, person_file._provider_key, person_file._describe_provider))
+        self.assertEqual(person_file._describe_price(rows.prices[1]),
+                         "price provider-a.example model-a EUR above 200000 from 2026-12-01")
+
+    def _unreadable_entry(self, entry: str) -> None:
+        """The entry, after the entries of `_MINIMAL`, makes the file unreadable at the
+        line of its header."""
+        with support.TemporaryFolder() as folder:
+            with self.assertRaises(configuration.ConfigurationUnreadable) as stopped:
+                _person(folder, _MINIMAL + "\n" + entry)
+        self.assertEqual(stopped.exception.values["line"], 5)
 
     def test_every_entry_reader_leaves_out_a_key_the_format_does_not_name(self) -> None:
         """Every reader of an entry leaves out a key that the Keys column of the Format
@@ -1167,6 +1325,23 @@ class TestConfigurationWrites(unittest.TestCase):
         kept, wrote = configuration.refresh_machine(value, None, lambda: "fedcba9876543210")
         self.assertFalse(wrote)
         self.assertEqual(kept, value)
+
+    def test_currency_and_decimal_forms_equal_events(self) -> None:
+        """The forms that `forms.py` copies from `events` give each text of the shared
+        tables the verdict that the original gives it (tests/test_events.py)."""
+        for text, accepted in support.CURRENCY_TEXTS:
+            with self.subTest(currency=text):
+                self.assertEqual(configuration.is_currency(text), accepted)
+        for text, accepted in support.DECIMAL_TEXTS:
+            with self.subTest(decimal=text):
+                self.assertEqual(configuration.is_decimal(text), accepted)
+
+    def test_a_whole_number_is_digits_alone(self) -> None:
+        for text, accepted in (("0", True), ("200000", True), ("", False), ("1.0", False),
+                               ("-1", False), ("+1", False), ("1_000", False), (" 1", False),
+                               ("\u0661\u0662", False)):
+            with self.subTest(text=text):
+                self.assertEqual(configuration.is_whole_number(text), accepted)
 
     def test_category_constant_equals_events(self) -> None:
         # the copied constant equals events.FIXED_VALUES["tool_category"]; the test
