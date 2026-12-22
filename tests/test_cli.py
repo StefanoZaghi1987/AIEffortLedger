@@ -639,6 +639,18 @@ class TestEmit(unittest.TestCase):
             self.assertEqual(emit(outcome, "ingest", False, "en", stdout, stderr), expected,
                              code)
 
+    def test_the_two_cost_warnings_give_the_exit_code_3(self) -> None:
+        """An outcome that holds `model_without_price` or `model_without_provider` exits 3,
+        and one without them exits 0 (command-line.md › Exit codes)."""
+        price = {"code": "model_without_price",
+                 "values": {"model": "model-a", "unpriced": ["input"]}}
+        provider = {"code": "model_without_provider", "values": {"model": "model-a"}}
+        for warnings, expected in (([price], 3), ([provider], 3), ([], 0)):
+            with self.subTest(warnings=warnings):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                self.assertEqual(emit(Outcome({}, warnings, [], False), "ingest", False, "en",
+                                      stdout, stderr), expected)
+
     def test_json_document_composes_the_document_once(self) -> None:
         """`json_document` composes the JSON document of a command from the outcome: the
         keys of the document of the outcome, then `command`, `warnings`, and

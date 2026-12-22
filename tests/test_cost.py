@@ -1,5 +1,5 @@
-"""Tests of the cost module: the provider table, the price table, and the list-price cost of
-an agent output. Every row and every identifier is invented:
+"""Tests of the cost module: the provider table, the price table, the list-price cost of an
+agent output, and the figures of cost. Every row and every identifier is invented:
 no price and no provider of a release stands in a test."""
 
 import unittest
@@ -311,6 +311,80 @@ class ListPriceCostsTests(unittest.TestCase):
             {"code": "model_without_price", "values": {"model": "model-c", "unpriced": []}},
             {"code": "model_without_provider", "values": {"model": "model-b"}},
             {"code": "model_without_provider", "values": {"model": "model-c"}}])
+
+
+class CostFigureTests(unittest.TestCase):
+    """The figures by model and currency, and the totals by currency (metrics.md › Cost;
+    command-line.md › Reports, › JSON documents)."""
+
+    @staticmethod
+    def _figures(
+        **outputs_of: Sequence[tuple[str, str | None, str | None]],
+    ) -> dict[str, list[cost.CostFigure]]:
+        """The figures of each named bucket, from the model, the currency, and the cost of
+        its outputs, and those of the person, which holds every output."""
+        costs, keys = {}, {}
+        for bucket, outputs in outputs_of.items():
+            keys[bucket] = []
+            for number, (model, currency, amount) in enumerate(outputs):
+                key = event_key(_output(f"{bucket}-{number}"))
+                costs[key] = cost.OutputCost(
+                    model, currency, None if amount is None else Decimal(amount))
+                keys[bucket].append(key)
+        return cost.list_price_figures(costs, {**keys, "person": list(costs)})
+
+    def test_a_figure_sums_its_known_costs_and_is_unknown_when_they_total_zero(self) -> None:
+        for costs, expected in (([Decimal("4"), None], Decimal("4")), ([None], None),
+                                ([Decimal("0")], Decimal("0")), ([Decimal("0"), None], None),
+                                ([None, Decimal("4")], Decimal("4")), ([], Decimal("0"))):
+            with self.subTest(costs=costs):
+                self.assertEqual(cost.sum_of_costs(costs), expected)
+
+    def test_a_sum_is_exact_beyond_the_default_precision(self) -> None:
+        self.assertEqual(
+            cost.sum_of_costs([Decimal("1e20"), Decimal("1e-20")]),
+            Decimal("100000000000000000000.00000000000000000001"))
+
+    def test_costs_in_different_currencies_never_combine(self) -> None:
+        figures = self._figures(one=[
+            ("model-a", "USD", "4"), ("model-b", "EUR", "3"), ("model-a", "USD", "0.5"),
+            ("model-b", "USD", "1")])["one"]
+        self.assertEqual(figures, [
+            cost.CostFigure("model-a", "USD", Decimal("4.5")),
+            cost.CostFigure("model-b", "EUR", Decimal("3")),
+            cost.CostFigure("model-b", "USD", Decimal("1"))])
+        self.assertEqual(cost.totals_by_currency(figures),
+                         {"EUR": Decimal("3"), "USD": Decimal("5.5")})
+
+    def test_the_figures_of_the_buckets_add_up_to_the_person(self) -> None:
+        """An unknown part takes no part in a sum: the person holds the known one."""
+        figures = self._figures(first=[("model-a", "USD", None)],
+                                second=[("model-a", "USD", "4")],
+                                third=[("model-a", "USD", "0.25"), ("model-a", "USD", None)])
+        self.assertEqual(figures["first"], [cost.CostFigure("model-a", "USD", None)])
+        self.assertEqual(figures["person"], [
+            cost.CostFigure("model-a", "USD", Decimal("4.25"))])
+        parts = [one for bucket in ("first", "second", "third") for one in figures[bucket]]
+        self.assertEqual(cost.sum_of_costs(one.cost for one in parts),
+                         figures["person"][0].cost)
+
+    def test_the_rows_come_in_code_point_order_and_the_row_without_a_currency_last(
+            self) -> None:
+        figures = self._figures(one=[
+            ("model-a", None, None), ("model-a", "USD", "1"), ("model-B", "USD", "1"),
+            ("model-a", "EUR", "1"), ("model-B", None, None)])["one"]
+        self.assertEqual([(one.model, one.currency) for one in figures], [
+            ("model-B", "USD"), ("model-B", None),
+            ("model-a", "EUR"), ("model-a", "USD"), ("model-a", None)])
+
+    def test_an_output_without_a_row_is_a_row_with_no_currency_and_an_unknown_cost(
+            self) -> None:
+        figures = self._figures(one=[("model-a", None, None), ("model-b", "USD", None)],
+                                empty=[])
+        self.assertEqual(figures["one"], [cost.CostFigure("model-a", None, None),
+                                          cost.CostFigure("model-b", "USD", None)])
+        self.assertEqual(cost.totals_by_currency(figures["one"]), {"USD": None})
+        self.assertEqual(figures["empty"], [])
 
 
 if __name__ == "__main__":

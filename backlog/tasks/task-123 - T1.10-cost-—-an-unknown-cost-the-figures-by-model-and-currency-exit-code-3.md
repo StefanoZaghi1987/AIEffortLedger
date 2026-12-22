@@ -1,9 +1,10 @@
 ---
 id: TASK-123
 title: 'T1.10: cost — an unknown cost, the figures by model and currency, exit code 3'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:38'
+updated_date: '2026-12-22 21:11'
 labels: []
 milestone: m-11
 dependencies:
