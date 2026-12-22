@@ -1,15 +1,14 @@
 # State: cost-tables
 
-Updated: 2026-12-22 22:21 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
+Updated: 2026-12-22 22:37 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
 Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 
-**Run:** open
+**Run:** closed by the user, 2026-12-22: the four units are done and the branch is merged
 
 This file says where the run is **now**. Overwrite it. Git keeps the history. If it disagrees with the code or the
 checks, trust them and correct this file.
 
-**Last verified commit:** `54a1910` · **Next step:** the user reads [debrief.md](debrief.md), then decides on push and
-merge
+**Last verified commit:** `54a1910` · **Next step:** none in this run
 
 ## Units
 
@@ -32,7 +31,7 @@ States: not started, in progress, blocked, failed, done. "Done" needs a check re
 
 ## Open questions
 
-The two questions of [debrief.md](debrief.md): the push of the branch and its merge. They block no unit.
+None.
 
 ## Checks not run and refused actions
 

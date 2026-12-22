@@ -4,7 +4,7 @@ Date: 2026-12-22 · Run brief: [run-brief.md](run-brief.md) · Last verified com
 
 **In short:** The ledger reads price rows and provider rows, and the new module `cost` computes the list-price cost of
 each agent output, with figures by model and currency. No command shows a cost yet: `report period` calls the module
-from T1.14. The branch is local; nothing is pushed or merged.
+from T1.14. The user decided to merge the branch and to push it.
 
 **Why the run ended:** plan finished, the four units of this run
 
@@ -32,13 +32,8 @@ At the end: 1279 tests OK and static check 0 on Windows (Python of the virtual e
 
 ## Questions for you
 
-1. **Push the branch?** It exists on this computer only. A copy of the project that is made from GitHub does not hold
-   it.
-   - Push `feat-phase-2-cost`, recommended: the work is safe, and the workflow checks the six jobs.
-   - Keep it local: nothing is public yet, but the work is lost with this computer.
-2. **When to merge into `feat-phase-2-implementation`?** That branch waits for gate G2, when nothing may land.
-   - After G2, recommended: the test of the gate keeps the commits that it expects.
-   - Now: the next units start from it sooner, but the test of G2 is disturbed.
+None open. On 2026-12-22 the user decided to merge the branch into `feat-phase-2-implementation` and to push that branch.
+The approved plan permits it: a gate holds only the tasks that depend on it.
 
 ## Not done, not checked, or changed
 
@@ -60,4 +55,4 @@ in after about three weeks, with severity
 
 ## Next step
 
-The user answers the two questions. The next unit of the plan that builds on this work is T1.11, the shipped rows.
+The next session of the phase goes on with the plan. T1.11, the shipped rows, builds on this work.
