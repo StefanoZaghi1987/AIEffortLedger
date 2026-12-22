@@ -3,9 +3,10 @@ id: TASK-122
 title: >-
   T1.9: cost — the layered price table and the list-price cost of an agent
   output
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15 08:38'
+updated_date: '2026-12-22 20:57'
 labels: []
 milestone: m-11
 dependencies:

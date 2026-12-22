@@ -84,6 +84,7 @@ WARNING_CODES: frozenset[str] = frozenset({
     "ambiguous_session_folder",
     "session_copies_differ",
     "configuration_entry_unknown",
+    "model_without_price",
     "model_without_provider",
 })
 
@@ -325,6 +326,12 @@ _TEXTS: dict[str, dict[str, str]] = {
         "it": "La configurazione personale {file} contiene alla riga {line} la chiave {key}, che"
               " questa versione non conosce o che la sua voce non accetta; la chiave resta fuori"
               " e le altre chiavi si applicano.",
+    },
+    "model_without_price": {
+        "en": "The model {model} has agent outputs with no valid price, so their cost is"
+              " unknown; without a price: {unpriced}.",
+        "it": "Il modello {model} ha output dell'agente senza un prezzo valido, quindi il loro"
+              " costo non è noto; senza prezzo: {unpriced}.",
     },
     "model_without_provider": {
         "en": "The provider table gives no provider for the model {model} on a day of its use;"
@@ -937,20 +944,22 @@ names a value holds it as `{name}`."""
 
 class _Written:
     """The values of a code as its text interpolates them: a list value is written as its
-    items joined by `", "`, and every other value as it is."""
+    items joined by `", "`, a list without items as `-`, and every other value as it is."""
 
     def __init__(self, values: Mapping[str, object]) -> None:
         self.values = values
 
     def __getitem__(self, key: str) -> object:
         value = self.values[key]
-        return ", ".join(str(item) for item in value) if isinstance(value, list) else value
+        if isinstance(value, list):
+            return ", ".join(str(item) for item in value) or "-"
+        return value
 
 
 def message(key: str, values: Mapping[str, object], language: str) -> str:
     """The text that the key names — a code, or a variant of a code of `TEXT_VARIANTS` — in
     the language, with the values of the code interpolated in; a list value is written as
-    its items, joined by `", "`."""
+    its items, joined by `", "`, or as `-` when it holds none."""
     return _TEXTS[key][language].format_map(_Written(values))
 
 

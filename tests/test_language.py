@@ -79,7 +79,8 @@ class TestLanguage(unittest.TestCase):
     def test_the_texts_of_the_cost_warnings_name_their_values(self) -> None:
         """A warning of a cost names the model in both languages (command-line.md › JSON
         documents)."""
-        for code, names in (("model_without_provider", {"model"}),):
+        for code, names in (("model_without_provider", {"model"}),
+                            ("model_without_price", {"model", "unpriced"})):
             for language in LANGUAGES:
                 with self.subTest(code=code, language=language):
                     self.assertEqual(_placeholders(_TEXTS[code][language]), names)
@@ -104,6 +105,7 @@ class TestLanguage(unittest.TestCase):
                 "lost_events",
                 "machine_label_unreadable",
                 "manual_entry_overlap",
+                "model_without_price",
                 "model_without_provider",
                 "multi_tool_result_permission",
                 "native_log_gone",
@@ -267,6 +269,15 @@ class TestLanguage(unittest.TestCase):
             " adattatore, o una seconda volta per lo stesso strumento; il ledger la legge"
             " una sola volta, per la prima delle registrazioni: claude-code, claude-desktop.")
         self.assertEqual(values["tools"], ["claude-code", "claude-desktop"])  # unchanged
+
+    def test_a_list_without_items_is_written_as_a_hyphen(self) -> None:
+        for language, text in (
+                ("en", "The model model-c has agent outputs with no valid price, so their cost"
+                       " is unknown; without a price: -."),
+                ("it", "Il modello model-c ha output dell'agente senza un prezzo valido, quindi"
+                       " il loro costo non è noto; senza prezzo: -.")):
+            self.assertEqual(message(
+                "model_without_price", {"model": "model-c", "unpriced": []}, language), text)
 
     def test_italian_states_use_glossary_terms(self) -> None:
         root = Path(__file__).resolve().parents[1]

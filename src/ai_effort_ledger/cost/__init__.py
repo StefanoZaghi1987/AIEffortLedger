@@ -1,16 +1,32 @@
 """The cost of the agent outputs of a report: the provider of a model from the layered
-provider table (metrics.md › Cost, ADR 0007).
+provider table, and the list-price cost of each output from the layered price table
+(metrics.md › Cost, ADR 0007, ADR 0028).
 
-The imports name the four modules that the row of `cost` in architecture.md › Modules
-lists: the static check compares the row with them from the first file of the package.
+The figures by bucket take the buckets of `declared`, whose name is imported here: the
+static check compares the row of `cost` in architecture.md › Modules with the imports.
 """
 
-from ..configuration import PersonConfiguration, PriceRow, ProviderRow
-from ..days import LocalDays
 from ..declared import Bucket
-from ..events import Event
+from .list_price import (
+    OutputCost,
+    OutputCosts,
+    Priced,
+    PriceTable,
+    ValidRow,
+    input_length,
+    list_price_cost,
+    list_price_costs,
+)
 from .tables import ProviderTable
 
 __all__ = [
+    "OutputCost",
+    "OutputCosts",
+    "PriceTable",
+    "Priced",
     "ProviderTable",
+    "ValidRow",
+    "input_length",
+    "list_price_cost",
+    "list_price_costs",
 ]
