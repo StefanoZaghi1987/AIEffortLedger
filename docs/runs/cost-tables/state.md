@@ -1,6 +1,6 @@
 # State: cost-tables
 
-Updated: 2026-12-22 22:10 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
+Updated: 2026-12-22 22:21 · Plan: [phase-2-implementation.md](../../plans/phase-2-implementation.md) ·
 Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 
 **Run:** open
@@ -8,7 +8,8 @@ Run brief: [run-brief.md](run-brief.md) · Branch: `feat-phase-2-cost`
 This file says where the run is **now**. Overwrite it. Git keeps the history. If it disagrees with the code or the
 checks, trust them and correct this file.
 
-**Last verified commit:** `eed7a5d` · **Next step:** build T1.10
+**Last verified commit:** `54a1910` · **Next step:** the user reads [debrief.md](debrief.md), then decides on push and
+merge
 
 ## Units
 
@@ -19,7 +20,7 @@ States: not started, in progress, blocked, failed, done. "Done" needs a check re
 | T1.4 | done | full suite: 1247 tests OK; static check 0; `bd0494f`; review: 1 finding, fixed | |
 | T1.8 | done | full suite: 1254 tests OK; static check 0; review: no finding; `21fe944` | |
 | T1.9 | done | full suite: 1272 tests OK; static check 0; review: 1 finding, fixed; `eed7a5d` | |
-| T1.10 | in progress | from `eed7a5d` | |
+| T1.10 | done | full suite: 1279 tests OK on Windows and in WSL; static check 0; final review of the whole change: no finding; `54a1910` | |
 
 ## Decisions to confirm
 
@@ -31,11 +32,11 @@ States: not started, in progress, blocked, failed, done. "Done" needs a check re
 
 ## Open questions
 
-None so far.
+The two questions of [debrief.md](debrief.md): the push of the branch and its merge. They block no unit.
 
 ## Checks not run and refused actions
 
-- None so far.
+- None.
 
 ## New work found
 
