@@ -32,8 +32,8 @@ At the end: 1279 tests OK and static check 0 on Windows (Python of the virtual e
 
 ## Questions for you
 
-None open. On 2026-12-22 the user decided to merge the branch into `feat-phase-2-implementation` and to push that branch.
-The approved plan permits it: a gate holds only the tasks that depend on it.
+None open. On 2026-12-22 the user decided to merge the branch into `feat-phase-2-implementation` and to push it. The
+approved plan permits this: a gate holds only the tasks that depend on it.
 
 ## Not done, not checked, or changed
 
